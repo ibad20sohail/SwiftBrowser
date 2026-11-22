@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Swift</string>
+    <string name="url_hint">Search or type web address</string>
+    <string name="find_hint">Find in page</string>
+    <string name="incognito_title">Incognito tab</string>
+    <string name="incognito_body">Incognito tabs keep no history. Their cookies and site data are deleted when the last one closes. Downloads and bookmarks stay.</string>
+    <string name="shortcut_new_tab">New tab</string>
+    <string name="shortcut_incognito">Incognito tab</string>
+    <string name="shortcut_scan">Scan QR code</string>
+    <string name="tile_vpn">Swift VPN</string>
+    <string name="tile_vpn_connecting">Connecting…</string>
+    <string name="tile_new_tab">New tab</string>
+    <string name="widget_search">Swift search</string>
+    <string name="widget_hint">Search</string>
+</resources>

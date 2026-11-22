@@ -1,0 +1,30 @@
+{
+  "manifest_version": 2,
+  "name": "Swift Helper",
+  "version": "1.21.1",
+  "description": "Video detection, playback speed, video gestures, continue watching, tap tracking, reader view, the Google account signed in, websites' colours for the address bar and lighter styles for slow sites, for the Swift browser.",
+  "browser_specific_settings": {
+    "gecko": { "id": "helper@swiftbrowser.app" }
+  },
+  "background": { "scripts": ["background.js"] },
+  "content_security_policy": "default-src 'self'; script-src 'self'; img-src 'self' data: blob: https: http:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline' blob:; media-src 'self' blob: data: https: http:; frame-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'",
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_start"
+    }
+  ],
+  "permissions": [
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons",
+    "webRequest",
+    "webNavigation",
+    "tabs",
+    "storage",
+    "<all_urls>"
+  ]
+}

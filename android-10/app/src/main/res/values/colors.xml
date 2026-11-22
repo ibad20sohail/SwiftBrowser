@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Swift's light palette. Flat colours only: nothing here costs anything to draw. -->
+<resources>
+    <color name="accent">#FF1B66E4</color>
+    <color name="on_accent">#FFFFFFFF</color>
+    <color name="accent_container">#FFDCE7FF</color>
+    <color name="on_accent_container">#FF0B3A8F</color>
+
+    <color name="toolbar_bg">#FFFFFFFF</color>
+    <color name="page_bg">#FFFFFFFF</color>
+    <!-- 3.0.12: page_bg of the light and the dark look, fixed (Android 13+'s start screen chosen by Swift's look). -->
+    <color name="splash_light_bg">#FFFFFFFF</color>
+    <color name="splash_dark_bg">#FF15171C</color>
+    <color name="surface_alt">#FFEFF2F7</color>
+    <color name="sheet_bg">#FFFFFFFF</color>
+    <color name="text_primary">#FF1A1C21</color>
+    <color name="text_secondary">#FF5C6370</color>
+    <color name="divider">#FFE6E9EF</color>
+    <color name="outline">#FFD3D8E0</color>
+    <color name="scrim">#66000000</color>
+    <color name="badge_bg">#FFD93025</color>
+    <color name="shield_on">#FF188038</color>
+    <color name="shield_off">#FF80868B</color>
+    <color name="overlay_bg">#CC000000</color>
+
+    <!-- Home page -->
+    <color name="home_bg">#FFFFFFFF</color>
+    <color name="home_search_bg">#FFEFF2F7</color>
+    <color name="home_search_stroke">#00000000</color>
+    <color name="tile_bg">#FFEFF2F7</color>
+
+    <!-- Tab switcher -->
+    <color name="switcher_bg">#FFF3F5F9</color>
+    <color name="tab_card_bg">#FFFFFFFF</color>
+    <color name="tab_thumb_bg">#FFE9EDF3</color>
+    <color name="toggle_selected">#FFDCE7FF</color>
+
+    <!-- Settings and lists -->
+    <color name="settings_bg">#FFF3F5F9</color>
+    <color name="card_bg">#FFFFFFFF</color>
+
+    <!-- Pull to refresh, edge swipe -->
+    <color name="ptr_bg">#FFFFFFFF</color>
+
+    <!-- Incognito looks the same in light and dark mode: a dark violet slate. -->
+    <color name="incognito_bg">#FF1E1B2E</color>
+    <color name="incognito_toolbar">#FF1E1B2E</color>
+    <color name="incognito_url">#FF2F2A47</color>
+    <color name="incognito_text">#FFECE9F7</color>
+    <color name="incognito_hint">#FFA7A2C2</color>
+
+    <!-- Tab group colours (1.6), as in Chrome. -->
+    <color name="group_grey">#FF5F6368</color>
+    <color name="group_blue">#FF1A73E8</color>
+    <color name="group_red">#FFD93025</color>
+    <color name="group_yellow">#FFE37400</color>
+    <color name="group_green">#FF1E8E3E</color>
+    <color name="group_pink">#FFD01884</color>
+    <color name="group_purple">#FF9334E6</color>
+    <color name="group_cyan">#FF007B83</color>
+
+    <!-- Accent colours (1.9): Settings → Look & screen. Each has a strong colour, the colour on top
+         of it, a soft container and the colour on the container. Blue is the default (as above). -->
+    <color name="accent_blue">#FF1B66E4</color>
+    <color name="on_accent_blue">#FFFFFFFF</color>
+    <color name="accent_blue_container">#FFDCE7FF</color>
+    <color name="on_accent_blue_container">#FF0B3A8F</color>
+    <color name="accent_green">#FF1E7D45</color>
+    <color name="on_accent_green">#FFFFFFFF</color>
+    <color name="accent_green_container">#FFD3F2DE</color>
+    <color name="on_accent_green_container">#FF0A3D20</color>
+    <!-- The Floating look's violet (the default accent): Swift for Android 10. -->
+    <color name="accent_violet">#FF5B4BF5</color>
+    <color name="on_accent_violet">#FFFFFFFF</color>
+    <color name="accent_violet_container">#FFECE9FF</color>
+    <color name="on_accent_violet_container">#FF2A1F8F</color>
+    <color name="accent_purple">#FF7A4CD9</color>
+    <color name="on_accent_purple">#FFFFFFFF</color>
+    <color name="accent_purple_container">#FFEADDFF</color>
+    <color name="on_accent_purple_container">#FF2E1066</color>
+    <color name="accent_orange">#FFC2570C</color>
+    <color name="on_accent_orange">#FFFFFFFF</color>
+    <color name="accent_orange_container">#FFFFDCC7</color>
+    <color name="on_accent_orange_container">#FF4A1E00</color>
+    <color name="accent_red">#FFC62845</color>
+    <color name="on_accent_red">#FFFFFFFF</color>
+    <color name="accent_red_container">#FFFFD9DD</color>
+    <color name="on_accent_red_container">#FF5A0716</color>
+    <color name="accent_teal">#FF00796B</color>
+    <color name="on_accent_teal">#FFFFFFFF</color>
+    <color name="accent_teal_container">#FFC5EEE8</color>
+    <color name="on_accent_teal_container">#FF00332D</color>
+
+    <!-- Deleting and warnings. -->
+    <color name="danger">#FFC5221F</color>
+    <color name="danger_container">#FFFCE8E6</color>
+    <color name="on_danger_container">#FF8C1D18</color>
+    <color name="skeleton">#FFE9ECF1</color>
+</resources>

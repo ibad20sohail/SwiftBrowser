@@ -1,0 +1,436 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- The page fills this area; the toolbar floats on top and slides away while scrolling. -->
+        <FrameLayout
+            android:id="@+id/content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <com.swiftbrowser.ui.GestureFrameLayout
+                android:id="@+id/gesture_layer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <com.swiftbrowser.ui.SwiftGeckoView
+                    android:id="@+id/gecko"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+            </com.swiftbrowser.ui.GestureFrameLayout>
+
+            <com.swiftbrowser.ui.HomeView
+                android:id="@+id/home"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/toolbar_height"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/crash_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/toolbar_height"
+                android:background="@color/page_bg"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="32dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/crash_icon"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_error" />
+
+                <TextView
+                    android:id="@+id/crash_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:gravity="center"
+                    android:text="This tab crashed"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_title" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/crash_reload"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Reload" />
+            </LinearLayout>
+
+            <!-- Fades out over the page when a new tab opens. -->
+            <View
+                android:id="@+id/page_cover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/toolbar_height"
+                android:background="@color/page_bg"
+                android:visibility="gone" />
+
+            <!-- The next or previous tab, sliding in while the toolbar is swiped sideways. -->
+            <FrameLayout
+                android:id="@+id/swipe_peek"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/toolbar_height"
+                android:background="@color/page_bg"
+                android:elevation="6dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/swipe_peek_image"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitStart" />
+
+                <TextView
+                    android:id="@+id/swipe_peek_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:paddingStart="32dp"
+                    android:paddingEnd="32dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/text_title" />
+            </FrameLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/suggestions"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/toolbar_height"
+                android:background="@color/toolbar_bg"
+                android:clipToPadding="false"
+                android:paddingBottom="8dp"
+                android:visibility="gone" />
+
+            <!-- 3.0.12: Swift's shape loader (LoadingIndicator): still while pulled, moving while the page reloads. -->
+            <com.swiftbrowser.ui.LoadingIndicator
+                android:id="@+id/ptr_indicator"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_ptr"
+                android:elevation="4dp"
+                android:importantForAccessibility="no"
+                android:padding="7dp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/hud"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_hud"
+                android:drawablePadding="10dp"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:paddingStart="20dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="14dp"
+                android:textColor="#FFFFFFFF"
+                android:textSize="@dimen/text_title"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@+id/app_bar"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/floating_bar_height"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:layout_gravity="top">
+
+                <LinearLayout
+                    android:id="@+id/toolbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginBottom="6dp"
+                    android:background="@color/toolbar_bg"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="8dp">
+
+                    <!-- 3.0: the toolbar's buttons are 48 dp to tap (they were 40, the profile 30);
+                         what they draw is the same size. 3.0.1: 44 dp wide (toolbar_button_width). -->
+                    <FrameLayout
+                        android:layout_width="@dimen/toolbar_button_width"
+                        android:layout_height="48dp">
+
+                        <TextView
+                            android:id="@+id/profile_chip"
+                            android:layout_width="@dimen/toolbar_button_width"
+                            android:layout_height="48dp"
+                            android:layout_gravity="center"
+                            android:background="@drawable/bg_profile_chip"
+                            android:gravity="center"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="@dimen/text_body_secondary"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:id="@+id/incognito_icon"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="Incognito"
+                            android:src="@drawable/ic_incognito"
+                            android:visibility="gone"
+                            app:tint="@color/incognito_text" />
+                    </FrameLayout>
+
+                    <ImageButton
+                        android:id="@+id/home_btn"
+                        style="@style/Swift.ToolbarButton"
+                        android:layout_marginEnd="2dp"
+                        android:contentDescription="Home"
+                        android:src="@drawable/ic_home" />
+
+                    <LinearLayout
+                        android:id="@+id/url_box"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_url"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="9dp"
+                        android:paddingEnd="2dp">
+
+                        <!-- 18 dp drawn, in a 24 dp box: the circle behind "not secure" fits it. -->
+                        <ImageView
+                            android:id="@+id/url_icon"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="5dp"
+                            android:importantForAccessibility="no"
+                            android:padding="3dp"
+                            android:src="@drawable/ic_google_g" />
+
+                        <EditText
+                            android:id="@+id/url_edit"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@null"
+                            android:hint="@string/url_hint"
+                            android:imeOptions="actionGo|flagNoExtractUi"
+                            android:importantForAutofill="no"
+                            android:inputType="textUri"
+                            android:selectAllOnFocus="true"
+                            android:singleLine="true"
+                            android:textColor="@color/text_primary"
+                            android:textColorHint="@color/text_secondary"
+                            android:textSize="@dimen/text_body" />
+
+                        <!-- 2.1: the VPN is on (or should be); tapping it opens the VPN sheet. -->
+                        <TextView
+                            android:id="@+id/vpn_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginEnd="6dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:gravity="center"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:text="VPN"
+                            android:textSize="@dimen/text_small"
+                            android:visibility="gone" />
+
+                        <ImageButton
+                            android:id="@+id/url_mic"
+                            android:layout_width="40dp"
+                            android:layout_height="match_parent"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Search by voice"
+                            android:src="@drawable/ic_mic"
+                            android:visibility="gone" />
+
+                        <!-- 2.2: scan a QR code. -->
+                        <ImageButton
+                            android:id="@+id/url_scan"
+                            android:layout_width="40dp"
+                            android:layout_height="match_parent"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Scan a QR code"
+                            android:src="@drawable/ic_qr"
+                            android:visibility="gone" />
+
+                        <ImageButton
+                            android:id="@+id/url_clear"
+                            android:layout_width="40dp"
+                            android:layout_height="match_parent"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="Clear"
+                            android:src="@drawable/ic_close"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <FrameLayout
+                        android:id="@+id/video_btn"
+                        android:layout_width="@dimen/toolbar_button_width"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="Videos on this page"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_download"
+                            app:tint="?attr/colorPrimary" />
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:id="@+id/tabs_btn"
+                        android:layout_width="@dimen/toolbar_button_width"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="Tabs">
+
+                        <TextView
+                            android:id="@+id/tabs_count"
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:background="@drawable/bg_tab_count"
+                            android:gravity="center"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/text_small"
+                            android:textStyle="bold" />
+                    </FrameLayout>
+
+                    <ImageButton
+                        android:id="@+id/menu_btn"
+                        style="@style/Swift.ToolbarButton"
+                        android:contentDescription="Menu"
+                        android:src="@drawable/ic_menu" />
+                </LinearLayout>
+
+                <!-- A hairline between the toolbar and the page (both are often white). -->
+                <View
+                    android:id="@+id/toolbar_divider"
+                    android:visibility="gone"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_gravity="bottom"
+                    android:background="@color/divider" />
+
+                <ProgressBar
+                    android:id="@+id/progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_gravity="bottom"
+                    android:max="1000"
+                    android:progressTint="?attr/colorPrimary"
+                    android:visibility="invisible" />
+            </FrameLayout>
+        </FrameLayout>
+
+        <!-- 3.0.12: a plain frame around the find bar: it rides with the keyboard (BottomGlide)
+             while the bar itself fades in and out. -->
+        <FrameLayout
+            android:id="@+id/find_bar_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:id="@+id/find_bar"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/toolbar_height"
+                android:background="@color/toolbar_bg"
+                android:foregroundGravity="top|fill_horizontal"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/find_edit"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_url"
+                    android:drawablePadding="10dp"
+                    android:drawableTint="@color/text_secondary"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:hint="@string/find_hint"
+                    android:imeOptions="actionSearch|flagNoExtractUi"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:singleLine="true"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_secondary"
+                    android:textSize="@dimen/text_body" />
+
+                <TextView
+                    android:id="@+id/find_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="4dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/text_caption" />
+
+                <ImageButton
+                    android:id="@+id/find_prev"
+                    style="@style/Swift.ToolbarButton"
+                    android:contentDescription="Previous"
+                    android:src="@drawable/ic_up" />
+
+                <ImageButton
+                    android:id="@+id/find_next"
+                    style="@style/Swift.ToolbarButton"
+                    android:contentDescription="Next"
+                    android:src="@drawable/ic_down" />
+
+                <ImageButton
+                    android:id="@+id/find_close"
+                    style="@style/Swift.ToolbarButton"
+                    android:layout_marginEnd="4dp"
+                    android:contentDescription="Close"
+                    android:src="@drawable/ic_close" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- The tab grid, made the first time it opens (2.3). -->
+    <ViewStub
+        android:id="@+id/tab_switcher_stub"
+        android:inflatedId="@+id/tab_switcher"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout="@layout/stub_tab_switcher" />
+
+    <!-- 3.0.13: no start-up cover any more: a page waiting for the ad blocker as Swift starts shows
+         Swift's colour (page_cover) and Load now comes as a message (MainActivity.updateAdBlockWait). -->
+</FrameLayout>

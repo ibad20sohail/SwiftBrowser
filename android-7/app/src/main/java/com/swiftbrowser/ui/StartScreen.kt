@@ -1,0 +1,102 @@
+package com.swiftbrowser.ui
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import com.swiftbrowser.R
+
+/**
+ * Swift's start screen (2.7): the logo in your accent on your background. Android's own screen could
+ * only be white (it is drawn before Swift starts), so Swift draws this one itself as soon as it can,
+ * builds the browser behind it, then glides the logo into the home page's. 3.0.13: only when Swift
+ * opens on the home page, and quicker; opening on a site shows the browser at once (StartRules), so
+ * the loader and its steps that were here for that are gone.
+ */
+class StartScreen(activity: Activity) {
+    private val background = ColorDrawable(Palette.color(activity, R.color.page_bg))
+
+    private val mark = ImageView(activity).apply {
+        setImageDrawable(Ui.logo(activity))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    val view: FrameLayout = FrameLayout(activity).apply {
+        background = this@StartScreen.background
+        // Touches don't reach the browser being built behind it.
+        isClickable = true
+        val size = Ui.dp(activity, 96)
+        addView(mark, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+        keepCentred(activity, this, listOf(mark))
+    }
+
+    /**
+     * Glides the logo onto [target] (the home page's logo) while the background fades to the page
+     * behind; without one it just fades. [done] after it has gone.
+     */
+    fun finish(target: View?, done: () -> Unit) {
+        val to = target?.takeIf { it.isShown && it.width > 0 }
+        to?.alpha = 0f
+        mark.pivotX = 0f
+        mark.pivotY = 0f
+        val shift = mark.translationY
+        val from = IntArray(2)
+        val at = IntArray(2)
+        mark.getLocationInWindow(from)
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            // 3.0.13: quicker (it took Motion.LONG, 300 ms).
+            duration = GLIDE_MS
+            interpolator = Motion.standard
+            addUpdateListener {
+                val f = it.animatedValue as Float
+                // The page shows through quickly; the logo travels the whole time.
+                background.alpha = (255 * (1f - (f * 1.6f).coerceAtMost(1f))).toInt()
+                if (to != null) {
+                    // Read each frame: the home page may still settle as it fills in.
+                    to.getLocationInWindow(at)
+                    val scale = 1f + (to.width.toFloat() / mark.width - 1f) * f
+                    mark.scaleX = scale
+                    mark.scaleY = scale
+                    mark.translationX = (at[0] - from[0]) * f
+                    mark.translationY = shift + (at[1] - from[1]) * f
+                } else {
+                    mark.alpha = 1f - f
+                    mark.scaleX = 1f + 0.15f * f
+                    mark.scaleY = mark.scaleX
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    to?.alpha = 1f
+                    (view.parent as? android.view.ViewGroup)?.removeView(view)
+                    done()
+                }
+            })
+            start()
+        }
+    }
+
+    companion object {
+        /** 3.0.13: the logo's glide into the home page's. */
+        private const val GLIDE_MS = 200L
+
+        /**
+         * Keeps [views] centred on the whole screen rather than on [host], so that they stay put when
+         * the status bar goes (full screen).
+         */
+        fun keepCentred(activity: Activity, host: View, views: List<View>) {
+            val screen = android.graphics.Point().also { activity.windowManager.defaultDisplay.getRealSize(it) }
+            val at = IntArray(2)
+            host.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                v.getLocationOnScreen(at)
+                val shift = screen.y / 2f - (at[1] + v.height / 2f)
+                views.forEach { it.translationY = shift }
+            }
+        }
+    }
+}

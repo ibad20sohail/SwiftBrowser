@@ -1,0 +1,159 @@
+package com.swiftbrowser.ui
+
+import android.app.Activity
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import java.util.WeakHashMap
+
+/**
+ * Swift for Android 10 (targetSdk 36): every screen is laid out behind Android's status and
+ * navigation bars, as Android 15 and later insist on. Each screen's content gets back the room the
+ * bars, the screen's cut-outs and the keyboard take, as padding, so it sits where it always did (the
+ * keyboard's room as adjustResize gave it), on every Android version alike; and Swift paints that
+ * room in the bars' colours itself ([statusColour], [navColour]): Android no longer paints them.
+ *
+ * Installed once per screen ([install], from [Looks.apply], before its views are made). The padding
+ * goes on the window's outer content frame, which stays the parent of what setContentView brings.
+ */
+object EdgeToEdge {
+    private class State(val frame: ViewGroup) {
+        val bands = Bands()
+        /** The room Android's bars, the cut-outs and the keyboard take now (px). */
+        var top = 0
+        var bottom = 0
+        var listeners = mutableListOf<() -> Unit>()
+    }
+
+    private val states = WeakHashMap<Activity, State>()
+
+    /** Colours asked for before the screen was installed (Looks paints the bottom bar early). */
+    private val pendingStatus = WeakHashMap<Activity, Int>()
+    private val pendingNav = WeakHashMap<Activity, Int>()
+
+    fun install(a: Activity) {
+        if (states.containsKey(a)) return
+        val w = a.window
+        WindowCompat.setDecorFitsSystemWindows(w, false)
+        @Suppress("DEPRECATION")
+        run {
+            w.statusBarColor = Color.TRANSPARENT
+            w.navigationBarColor = Color.TRANSPARENT
+        }
+        // Swift paints the bars' room: no scrim of Android's own over it.
+        w.isNavigationBarContrastEnforced = false
+        w.isStatusBarContrastEnforced = false
+        val frame = w.decorView.findViewById<ViewGroup>(android.R.id.content) ?: return
+        val s = State(frame)
+        states[a] = s
+        pendingStatus.remove(a)?.let { s.bands.status = it }
+        pendingNav.remove(a)?.let { s.bands.nav = it }
+        frame.background = s.bands
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottom = maxOf(bars.bottom, ime.bottom)
+            if (v.paddingLeft != bars.left || v.paddingTop != bars.top || v.paddingRight != bars.right || v.paddingBottom != bottom) {
+                v.setPadding(bars.left, bars.top, bars.right, bottom)
+            }
+            s.top = bars.top
+            s.bottom = bottom
+            s.bands.set(bars.left, bars.top, bars.right, bottom)
+            s.listeners.toList().forEach { it() }
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(frame)
+    }
+
+    /** The status bar's room in [colour] (it was Window.statusBarColor). */
+    fun statusColour(a: Activity, colour: Int) {
+        val s = states[a]
+        if (s == null) {
+            pendingStatus[a] = colour
+            return
+        }
+        s.bands.status = colour
+    }
+
+    /** Android's bottom bar's room (and a side one, turned) in [colour] (it was Window.navigationBarColor). */
+    fun navColour(a: Activity, colour: Int) {
+        val s = states[a]
+        if (s == null) {
+            pendingNav[a] = colour
+            return
+        }
+        s.bands.nav = colour
+    }
+
+    /** How much room the bars take at the top and bottom now (px), the keyboard's included at the bottom. */
+    fun top(a: Activity): Int = states[a]?.top ?: 0
+    fun bottom(a: Activity): Int = states[a]?.bottom ?: 0
+
+    /** [listener] runs whenever the room the bars or the keyboard take changes. */
+    fun onChange(a: Activity, listener: () -> Unit) {
+        states[a]?.listeners?.add(listener)
+    }
+
+    /** The view a screen's own views sit in (inside the bars' room), for things that follow it. */
+    fun frame(a: Activity): View? = states[a]?.frame
+
+    /** Paints the bars' room around a screen: the status bar's at the top, Android's bottom (or side) bar's elsewhere. */
+    private class Bands : Drawable() {
+        private val paint = Paint()
+        private var left = 0
+        private var top = 0
+        private var right = 0
+        private var bottom = 0
+
+        var status = Color.TRANSPARENT
+            set(v) {
+                if (field != v) {
+                    field = v
+                    invalidateSelf()
+                }
+            }
+        var nav = Color.TRANSPARENT
+            set(v) {
+                if (field != v) {
+                    field = v
+                    invalidateSelf()
+                }
+            }
+
+        fun set(l: Int, t: Int, r: Int, b: Int) {
+            if (l == left && t == top && r == right && b == bottom) return
+            left = l
+            top = t
+            right = r
+            bottom = b
+            invalidateSelf()
+        }
+
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat()
+            val h = bounds.height().toFloat()
+            if (top > 0) {
+                paint.color = status
+                canvas.drawRect(0f, 0f, w, top.toFloat(), paint)
+            }
+            paint.color = nav
+            if (bottom > 0) canvas.drawRect(0f, h - bottom, w, h, paint)
+            if (left > 0) canvas.drawRect(0f, top.toFloat(), left.toFloat(), h - bottom, paint)
+            if (right > 0) canvas.drawRect(w - right, top.toFloat(), w, h - bottom, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+}

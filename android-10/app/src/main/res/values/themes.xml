@@ -1,0 +1,389 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Every Material component (dialogs, switches, buttons, sheets, snackbars) takes its colours
+         from Swift's palette, light or dark (values-night). -->
+    <style name="Base.Theme.Swift" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">@color/on_accent</item>
+        <item name="colorPrimaryContainer">@color/accent_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_container</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorOnSecondary">@color/on_accent</item>
+        <item name="colorSecondaryContainer">@color/accent_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_container</item>
+        <item name="colorSurface">@color/sheet_bg</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/surface_alt</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorSurfaceContainerLowest">@color/sheet_bg</item>
+        <item name="colorSurfaceContainerLow">@color/sheet_bg</item>
+        <item name="colorSurfaceContainer">@color/sheet_bg</item>
+        <item name="colorSurfaceContainerHigh">@color/sheet_bg</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_alt</item>
+        <!-- No automatic tinting of raised surfaces (dialogs, sheets): Swift's colours as they are. -->
+        <item name="elevationOverlayEnabled">false</item>
+        <!-- Swift for Android 10 (the Floating look): soft shadows a little stronger than Android's, so floating bars and panels stand off the page. -->
+        <item name="android:ambientShadowAlpha">0.07</item>
+        <item name="android:spotShadowAlpha">0.24</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/divider</item>
+        <item name="colorControlNormal">@color/text_secondary</item>
+        <item name="android:colorBackground">@color/page_bg</item>
+        <item name="android:windowBackground">@color/page_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Swift for Android 10: screens are laid out behind Android's bars and keep clear of them themselves (EdgeToEdge). -->
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="bottomSheetDialogTheme">@style/Theme.Swift.BottomSheet</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Swift.Dialog</item>
+        <item name="android:windowAnimationStyle">@style/Swift.WindowAnimations</item>
+        <!-- Every Material button is pressed the same way (res/animator/swift_press). -->
+        <item name="materialButtonStyle">@style/Swift.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Swift.Button.Outlined</item>
+        <item name="borderlessButtonStyle">@style/Swift.Button.Text</item>
+        <!-- 3.0.4: no words split at the end of a line in any text (Android 7 hyphenates by default). -->
+        <item name="android:textViewStyle">@style/Swift.TextView</item>
+        <!-- 3.0.4: title bars' titles in bold (bolder headlines). -->
+        <item name="textAppearanceTitleLarge">@style/Swift.TitleLarge</item>
+        <!-- Swift for Android 10: Swift's font for every text, Android's and Material's own parts too. -->
+        <item name="android:fontFamily">@font/swift_sans</item>
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="textAppearanceDisplayLarge">@style/Swift.Text.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/Swift.Text.DisplayMedium</item>
+        <item name="textAppearanceDisplaySmall">@style/Swift.Text.DisplaySmall</item>
+        <item name="textAppearanceHeadlineLarge">@style/Swift.Text.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/Swift.Text.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/Swift.Text.HeadlineSmall</item>
+        <item name="textAppearanceBodyLarge">@style/Swift.Text.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/Swift.Text.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/Swift.Text.BodySmall</item>
+        <item name="textAppearanceTitleMedium">@style/Swift.Text.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/Swift.Text.TitleSmall</item>
+        <item name="textAppearanceLabelLarge">@style/Swift.Text.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/Swift.Text.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/Swift.Text.LabelSmall</item>
+        <!-- Text buttons in title bars ("Clear all") as written, not in capitals. -->
+        <item name="actionMenuTextAppearance">@style/Swift.ActionMenuText</item>
+        <item name="android:actionMenuTextAppearance">@style/Swift.ActionMenuText</item>
+    </style>
+
+    <style name="Swift.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">@font/swift_sans</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- Swift for Android 10: Material's type scale in Swift's font (titles and labels in its medium). -->
+    <style name="Swift.Text.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="fontFamily">@font/swift_sans</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+    </style>
+    <style name="Swift.Text.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/swift_sans_medium</item>
+        <item name="android:fontFamily">@font/swift_sans_medium</item>
+    </style>
+    <style name="Swift.Text.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="fontFamily">@font/swift_sans_medium</item>
+        <item name="android:fontFamily">@font/swift_sans_medium</item>
+    </style>
+    <style name="Swift.Text.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="fontFamily">@font/swift_sans_medium</item>
+        <item name="android:fontFamily">@font/swift_sans_medium</item>
+    </style>
+    <style name="Swift.Text.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="fontFamily">@font/swift_sans_medium</item>
+        <item name="android:fontFamily">@font/swift_sans_medium</item>
+    </style>
+    <style name="Swift.Text.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="fontFamily">@font/swift_sans_medium</item>
+        <item name="android:fontFamily">@font/swift_sans_medium</item>
+    </style>
+
+    <style name="Swift.ActionMenuText" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:fontFamily">@font/swift_sans_medium</item>
+    </style>
+
+    <!-- Quicker than Android 7's own screen transitions; the screen underneath doesn't move. -->
+    <style name="Swift.WindowAnimations" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/swift_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/swift_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/swift_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/swift_close_exit</item>
+        <!-- The player and Files are screens of their own task: the same motion. -->
+        <item name="android:taskOpenEnterAnimation">@anim/swift_open_enter</item>
+        <item name="android:taskOpenExitAnimation">@anim/swift_hold</item>
+        <item name="android:taskCloseEnterAnimation">@anim/swift_hold</item>
+        <item name="android:taskCloseExitAnimation">@anim/swift_close_exit</item>
+    </style>
+
+    <!-- Dialogs: a fade and a slight scale; sheets: a short slide. Material's own take 400 ms. -->
+    <style name="Swift.DialogAnimation" parent="">
+        <item name="android:windowEnterAnimation">@anim/swift_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/swift_dialog_exit</item>
+    </style>
+
+    <style name="Swift.SheetAnimation" parent="">
+        <item name="android:windowEnterAnimation">@anim/swift_sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/swift_sheet_exit</item>
+    </style>
+
+    <style name="Swift.Button" parent="Widget.Material3.Button">
+        <item name="android:stateListAnimator">@animator/swift_press</item>
+    </style>
+
+    <style name="Swift.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:stateListAnimator">@animator/swift_press</item>
+    </style>
+
+    <style name="Swift.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:stateListAnimator">@animator/swift_press</item>
+    </style>
+
+    <style name="Theme.Swift" parent="Base.Theme.Swift">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- The browser screen's theme in the manifest (2.7): Android shows no screen of its own while
+         Swift starts (it could only be white); Swift draws its start screen in your colours. -->
+    <style name="Theme.Swift.Launch">
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
+
+    <!-- The QR scanner: the library's own screen, moving as Swift's screens do. -->
+    <style name="Swift.Capture" parent="zxing_CaptureTheme">
+        <item name="android:windowAnimationStyle">@style/Swift.WindowAnimations</item>
+    </style>
+
+    <style name="Theme.Swift.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Swift.BottomSheetStyle</item>
+        <item name="android:windowAnimationStyle">@style/Swift.SheetAnimation</item>
+    </style>
+
+    <style name="Swift.BottomSheetStyle" parent="Widget.Material3.BottomSheet.Modal">
+        <!-- The Floating look: clear; the sheet's floating panel inside has the colour (Sheets.sheet). -->
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="shapeAppearance">@style/Swift.SheetShape</item>
+    </style>
+
+    <style name="Swift.SheetShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <!-- Dialogs: Swift's surface colour and slightly tighter corners than Material's default. -->
+    <style name="ThemeOverlay.Swift.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowAnimationStyle">@style/Swift.DialogAnimation</item>
+        <item name="android:checkedTextViewStyle">@style/Swift.DialogChoice</item>
+        <item name="shapeAppearanceOverlay">@style/Swift.DialogShape</item>
+        <item name="colorSurface">@color/sheet_bg</item>
+        <item name="colorSurfaceContainerHigh">@color/sheet_bg</item>
+        <!-- 2.0: the same title and text in every dialog. Choices (radio and tick lists) are
+             normal text, not the grey of secondary text. -->
+        <item name="colorOnSurfaceVariant">@color/text_primary</item>
+        <item name="android:textColorAlertDialogListItem">@color/text_primary</item>
+        <item name="alertDialogStyle">@style/Swift.AlertDialog</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/Swift.DialogTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/Swift.DialogBody</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Swift.DialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Swift.DialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Swift.DialogButton</item>
+    </style>
+
+    <!-- 2.1: plain lists (setItems) in normal text too. -->
+    <style name="Swift.AlertDialog" parent="MaterialAlertDialog.Material3">
+        <item name="listItemLayout">@layout/dialog_list_item</item>
+    </style>
+
+    <!-- Radio lists: the same size as the plain lists beside them (Material's are 16 sp, spaced wider). -->
+    <style name="Swift.DialogChoice" parent="Widget.Material3.CheckedTextView">
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="Swift.DialogShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">30dp</item>
+    </style>
+
+    <!-- 3.0.5: as a bottom sheet's title (the type scale's TITLE, bold), not a size of its own. -->
+    <style name="Swift.DialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:fontFamily">@font/swift_sans</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+
+    <style name="Swift.DialogBody" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+
+    <style name="Swift.DialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:stateListAnimator">@animator/swift_press</item>
+    </style>
+
+    <!-- 48 dp high to tap (2.6); 40 wide, so the address keeps its room. -->
+    <!-- 2.8: the title of Documents, Files, History, Bookmarks and Downloads, a little smaller. -->
+    <style name="Swift.ListTitle" parent="TextAppearance.Material3.TitleLarge">
+        <!-- 3.0.4: the type scale's TITLE, with a line just tall enough for Swift's font, so the line
+             under it fits in the 52 dp bar (Material's 28 sp line cut its letters off). -->
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="lineHeight">24sp</item>
+        <!-- 3.0.4: bolder headlines. -->
+        <item name="android:fontFamily">@font/swift_sans</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Swift.ListSubtitle" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="lineHeight">16sp</item>
+    </style>
+
+    <!-- 3.0: 48 dp wide too (40 before), so every address bar button is finger-sized. -->
+    <style name="Swift.ToolbarButton" parent="">
+        <item name="android:layout_width">@dimen/toolbar_button_width</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+    </style>
+
+    <!-- Accent colour overlays (1.9): applied by every screen before it draws (Looks.apply).
+         Material parts (switches, buttons, chips, dialog buttons, text cursors) follow them. -->
+    <style name="ThemeOverlay.Swift.Accent.Blue" parent="">
+        <item name="colorPrimary">@color/accent_blue</item>
+        <item name="colorOnPrimary">@color/on_accent_blue</item>
+        <item name="colorPrimaryContainer">@color/accent_blue_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_blue_container</item>
+        <item name="colorSecondary">@color/accent_blue</item>
+        <item name="colorOnSecondary">@color/on_accent_blue</item>
+        <item name="colorSecondaryContainer">@color/accent_blue_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_blue_container</item>
+        <item name="colorAccent">@color/accent_blue</item>
+        <item name="colorControlActivated">@color/accent_blue</item>
+        <item name="android:colorAccent">@color/accent_blue</item>
+    </style>
+    <style name="ThemeOverlay.Swift.Accent.Green" parent="">
+        <item name="colorPrimary">@color/accent_green</item>
+        <item name="colorOnPrimary">@color/on_accent_green</item>
+        <item name="colorPrimaryContainer">@color/accent_green_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_green_container</item>
+        <item name="colorSecondary">@color/accent_green</item>
+        <item name="colorOnSecondary">@color/on_accent_green</item>
+        <item name="colorSecondaryContainer">@color/accent_green_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_green_container</item>
+        <item name="colorAccent">@color/accent_green</item>
+        <item name="colorControlActivated">@color/accent_green</item>
+        <item name="android:colorAccent">@color/accent_green</item>
+    </style>
+    <style name="ThemeOverlay.Swift.Accent.Violet" parent="">
+        <item name="colorPrimary">@color/accent_violet</item>
+        <item name="colorOnPrimary">@color/on_accent_violet</item>
+        <item name="colorPrimaryContainer">@color/accent_violet_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_violet_container</item>
+        <item name="colorSecondary">@color/accent_violet</item>
+        <item name="colorOnSecondary">@color/on_accent_violet</item>
+        <item name="colorSecondaryContainer">@color/accent_violet_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_violet_container</item>
+        <item name="colorAccent">@color/accent_violet</item>
+        <item name="colorControlActivated">@color/accent_violet</item>
+        <item name="android:colorAccent">@color/accent_violet</item>
+    </style>
+    <style name="ThemeOverlay.Swift.Accent.Purple" parent="">
+        <item name="colorPrimary">@color/accent_purple</item>
+        <item name="colorOnPrimary">@color/on_accent_purple</item>
+        <item name="colorPrimaryContainer">@color/accent_purple_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_purple_container</item>
+        <item name="colorSecondary">@color/accent_purple</item>
+        <item name="colorOnSecondary">@color/on_accent_purple</item>
+        <item name="colorSecondaryContainer">@color/accent_purple_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_purple_container</item>
+        <item name="colorAccent">@color/accent_purple</item>
+        <item name="colorControlActivated">@color/accent_purple</item>
+        <item name="android:colorAccent">@color/accent_purple</item>
+    </style>
+    <style name="ThemeOverlay.Swift.Accent.Orange" parent="">
+        <item name="colorPrimary">@color/accent_orange</item>
+        <item name="colorOnPrimary">@color/on_accent_orange</item>
+        <item name="colorPrimaryContainer">@color/accent_orange_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_orange_container</item>
+        <item name="colorSecondary">@color/accent_orange</item>
+        <item name="colorOnSecondary">@color/on_accent_orange</item>
+        <item name="colorSecondaryContainer">@color/accent_orange_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_orange_container</item>
+        <item name="colorAccent">@color/accent_orange</item>
+        <item name="colorControlActivated">@color/accent_orange</item>
+        <item name="android:colorAccent">@color/accent_orange</item>
+    </style>
+    <style name="ThemeOverlay.Swift.Accent.Red" parent="">
+        <item name="colorPrimary">@color/accent_red</item>
+        <item name="colorOnPrimary">@color/on_accent_red</item>
+        <item name="colorPrimaryContainer">@color/accent_red_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_red_container</item>
+        <item name="colorSecondary">@color/accent_red</item>
+        <item name="colorOnSecondary">@color/on_accent_red</item>
+        <item name="colorSecondaryContainer">@color/accent_red_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_red_container</item>
+        <item name="colorAccent">@color/accent_red</item>
+        <item name="colorControlActivated">@color/accent_red</item>
+        <item name="android:colorAccent">@color/accent_red</item>
+    </style>
+    <style name="ThemeOverlay.Swift.Accent.Teal" parent="">
+        <item name="colorPrimary">@color/accent_teal</item>
+        <item name="colorOnPrimary">@color/on_accent_teal</item>
+        <item name="colorPrimaryContainer">@color/accent_teal_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_teal_container</item>
+        <item name="colorSecondary">@color/accent_teal</item>
+        <item name="colorOnSecondary">@color/on_accent_teal</item>
+        <item name="colorSecondaryContainer">@color/accent_teal_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_teal_container</item>
+        <item name="colorAccent">@color/accent_teal</item>
+        <item name="colorControlActivated">@color/accent_teal</item>
+        <item name="android:colorAccent">@color/accent_teal</item>
+    </style>
+
+    <!-- 3.0.4: every TextView (from layouts and from code) without hyphenation. -->
+    <style name="Swift.TextView" parent="android:Widget.TextView">
+        <item name="android:hyphenationFrequency">none</item>
+    </style>
+</resources>

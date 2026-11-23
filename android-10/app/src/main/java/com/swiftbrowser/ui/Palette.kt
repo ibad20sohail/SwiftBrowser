@@ -53,8 +53,7 @@ object Palette {
     )
 
     val darkBackgrounds = listOf(
-        // The Floating look's night (the default, Swift for Android 10): a dark with a little violet in it.
-        Background("violet", "Violet night", 0xFF12111F.toInt()),
+        // The first is the stock one: its colours are values-night/colors.xml's (DarkStepsTest).
         Background("grey", "Grey", 0xFF15171C.toInt()),
         Background("black", "Pure black", 0xFF000000.toInt()),
         Background("navy", "Navy", 0xFF0D1322.toInt()),
@@ -329,7 +328,7 @@ object Palette {
      * 3.0: checked against the background chosen ([bgs]: page and surface) and to 4.5:1, as text
      * needs; it was 3:1 against the stock page, so accent text could drop to 2:1 on your own colour.
      */
-    fun customAccent(color: Int, night: Boolean, bgs: List<Int> = listOf(if (night) 0xFF15171C.toInt() else Color.WHITE)): Pair<Int, Int> {
+    fun customAccent(color: Int, night: Boolean, bgs: List<Int> = listOf(if (night) darkBackgrounds[0].seed else Color.WHITE)): Pair<Int, Int> {
         val c = Contrast.readable(color, bgs, Contrast.TEXT, if (night) Color.WHITE else Color.BLACK)
         // Text on it: white in light mode (it has 4.5:1 against a light background, and white is
         // lighter still, so white reads on it too) and a deep shade of it in dark mode. Never another
@@ -464,8 +463,10 @@ object Palette {
     }
 
     /** A Material dialog's background in the chosen sheet colour (call on the builder, before create). */
-    fun dialogBackground(ctx: Context): Drawable =
-        Floating.panel(ctx, color(ctx, R.color.sheet_bg), Ui.R_LARGE, frosted = Floating.canBlur(ctx))
+    fun dialogBackground(ctx: Context): Drawable = GradientDrawable().apply {
+        cornerRadius = Ui.R_LARGE * ctx.resources.displayMetrics.density
+        setColor(color(ctx, R.color.sheet_bg))
+    }
 
     /** After a dialog showed: its buttons and list ticks in the chosen accent, the rest recoloured. */
     fun paintDialog(d: android.app.Dialog) {
@@ -487,9 +488,8 @@ object Palette {
 
     /** A bottom sheet's background in the chosen sheet colour (after setContentView). */
     fun paintSheet(d: com.google.android.material.bottomsheet.BottomSheetDialog) {
-        // Swift for Android 10 (the Floating look): the sheet's own box is clear; its floating panel has the colour (Sheets.sheet).
         d.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
-            ColorStateList.valueOf(Color.TRANSPARENT)
+            ColorStateList.valueOf(color(d.context, R.color.sheet_bg))
     }
 }
 

@@ -154,27 +154,21 @@
             <FrameLayout
                 android:id="@+id/app_bar"
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/floating_bar_height"
-                android:clipChildren="false"
-                android:clipToPadding="false"
+                android:layout_height="@dimen/toolbar_height"
                 android:layout_gravity="top">
 
                 <LinearLayout
                     android:id="@+id/toolbar"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:layout_marginStart="12dp"
-                    android:layout_marginTop="6dp"
-                    android:layout_marginEnd="12dp"
-                    android:layout_marginBottom="6dp"
                     android:background="@color/toolbar_bg"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="6dp"
-                    android:paddingEnd="8dp">
+                    android:paddingStart="4dp"
+                    android:paddingEnd="2dp">
 
                     <!-- 3.0: the toolbar's buttons are 48 dp to tap (they were 40, the profile 30);
-                         what they draw is the same size. 3.0.1: 44 dp wide (toolbar_button_width). -->
+                         what they draw is the same size. 3.0.1: 44 dp wide (toolbar_button_width); Swift for Android 10: 48. -->
                     <FrameLayout
                         android:layout_width="@dimen/toolbar_button_width"
                         android:layout_height="48dp">
@@ -262,7 +256,7 @@
 
                         <ImageButton
                             android:id="@+id/url_mic"
-                            android:layout_width="40dp"
+                            android:layout_width="48dp"
                             android:layout_height="match_parent"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Search by voice"
@@ -272,7 +266,7 @@
                         <!-- 2.2: scan a QR code. -->
                         <ImageButton
                             android:id="@+id/url_scan"
-                            android:layout_width="40dp"
+                            android:layout_width="48dp"
                             android:layout_height="match_parent"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Scan a QR code"
@@ -281,7 +275,7 @@
 
                         <ImageButton
                             android:id="@+id/url_clear"
-                            android:layout_width="40dp"
+                            android:layout_width="48dp"
                             android:layout_height="match_parent"
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="Clear"
@@ -335,7 +329,6 @@
                 <!-- A hairline between the toolbar and the page (both are often white). -->
                 <View
                     android:id="@+id/toolbar_divider"
-                    android:visibility="gone"
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:layout_gravity="bottom"

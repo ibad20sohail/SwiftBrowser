@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="toolbar_height">56dp</dimen>
-    <!-- Swift for Android 10 (the Floating look): the address bar's room, its 60 dp pill floating in it. -->
-    <dimen name="floating_bar_height">72dp</dimen>
     <!-- 3.0.1: the address bar's buttons, 48 dp tall to tap; 44 wide (48 in 3.0), which leaves the
          site's name 16 dp more with four buttons. -->
-    <dimen name="toolbar_button_width">44dp</dimen>
+    <dimen name="toolbar_button_width">48dp</dimen>
 
     <!-- 3.0.5: the same look on every screen (Ui in Kit.kt has the same numbers for code): the side
          margin, title bars and search boxes, and how tall a row is at least. -->

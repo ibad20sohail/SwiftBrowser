@@ -101,11 +101,17 @@ object Messages {
     ) {
         // Long texts stay longer (2.6): about as long as they take to read.
         val reading = 1500L + text.length * 45L
-        val duration = when {
+        val base = when {
             long -> LONG_MS
             action != null -> maxOf(ACTION_MS, reading).coerceAtMost(LONG_MS)
             else -> maxOf(SHORT_MS, reading).coerceAtMost(LONG_MS)
         }
+        // Swift for Android 10: longer when the phone asks for more "Time to take action" (Accessibility).
+        val am = activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        val flags = android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or
+            (if (icon != null) android.view.accessibility.AccessibilityManager.FLAG_CONTENT_ICONS else 0) or
+            (if (action != null) android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS else 0)
+        val duration = am?.getRecommendedTimeoutMillis(base.toInt(), flags)?.toLong()?.coerceAtLeast(base) ?: base
         if (present(activity, text, action, icon, duration, bottomOffset, onAction, onDismiss) == null) onDismiss?.invoke()
     }
 
@@ -192,9 +198,8 @@ object Messages {
             val c = colours(ctx)
             val fg = c.fg
             val accent = c.accent
-            // Swift for Android 10 (the Floating look): a floating pill with a soft shadow.
-            background = Floating.panel(ctx, c.bg, radius = 28)
-            Floating.shadow(this, 6f)
+            background = Ui.shape(ctx, c.bg, Ui.R_MEDIUM, c.stroke)
+            elevation = Ui.dpf(ctx, 6f)
             clipToOutline = true
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             val row = LinearLayout(ctx).apply {

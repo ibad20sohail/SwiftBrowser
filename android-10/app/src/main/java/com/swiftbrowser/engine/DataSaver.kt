@@ -19,7 +19,7 @@ object DataSaver {
     private const val IMAGES_PREF = "permissions.default.image"
     private val main = Handler(Looper.getMainLooper())
 
-    /** On mobile data (and not Wi-Fi) right now. */
+    /** On mobile data (and not Wi-Fi) right now; Swift for Android 10: or on a Wi-Fi that costs data (a phone's hotspot). */
     var onMobileData = false
         private set
     private var applied: Boolean? = null
@@ -89,6 +89,7 @@ object DataSaver {
         wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
         cellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
         internet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+        metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
     )
 
     private fun isMobile(cm: ConnectivityManager, caps: NetworkCapabilities?): Boolean {
@@ -147,8 +148,8 @@ object DataSaver {
 
 /** 3.0: telling mobile data from Wi-Fi, also behind a VPN (DataSaver). Plain, for tests. */
 object MobileData {
-    /** What it needs to know of one network. */
-    class Net(val vpn: Boolean, val wifi: Boolean, val cellular: Boolean, val internet: Boolean = true)
+    /** What it needs to know of one network ([metered]: Android says its data costs). */
+    class Net(val vpn: Boolean, val wifi: Boolean, val cellular: Boolean, val internet: Boolean = true, val metered: Boolean = false)
 
     /**
      * Whether the phone is on mobile data, from the network in use ([active]) and, when that is a
@@ -158,9 +159,15 @@ object MobileData {
      * as Android uses it then.
      */
     fun onMobile(active: Net, others: List<Net>): Boolean {
-        if (!active.vpn) return active.cellular && !active.wifi
+        if (!active.vpn) return costs(active)
         val under = others.filter { !it.vpn && it.internet }
-        if (under.any { it.wifi }) return false
-        return under.any { it.cellular }
+        if (under.any { it.wifi && !it.metered }) return false
+        return under.any { costs(it) }
     }
+
+    /**
+     * Swift for Android 10: data that costs: mobile data, or a Wi-Fi that Android says is metered (a
+     * phone's hotspot, which is that phone's mobile data; it counted as Wi-Fi).
+     */
+    private fun costs(n: Net): Boolean = if (n.wifi) n.metered else n.cellular
 }

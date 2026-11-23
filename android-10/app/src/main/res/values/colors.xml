@@ -19,14 +19,10 @@
     <color name="outline">#FFD3D8E0</color>
     <color name="scrim">#66000000</color>
     <color name="badge_bg">#FFD93025</color>
-    <color name="shield_on">#FF188038</color>
-    <color name="shield_off">#FF80868B</color>
-    <color name="overlay_bg">#CC000000</color>
 
     <!-- Home page -->
     <color name="home_bg">#FFFFFFFF</color>
     <color name="home_search_bg">#FFEFF2F7</color>
-    <color name="home_search_stroke">#00000000</color>
     <color name="tile_bg">#FFEFF2F7</color>
 
     <!-- Tab switcher -->
@@ -69,11 +65,6 @@
     <color name="on_accent_green">#FFFFFFFF</color>
     <color name="accent_green_container">#FFD3F2DE</color>
     <color name="on_accent_green_container">#FF0A3D20</color>
-    <!-- The Floating look's violet (the default accent): Swift for Android 10. -->
-    <color name="accent_violet">#FF5B4BF5</color>
-    <color name="on_accent_violet">#FFFFFFFF</color>
-    <color name="accent_violet_container">#FFECE9FF</color>
-    <color name="on_accent_violet_container">#FF2A1F8F</color>
     <color name="accent_purple">#FF7A4CD9</color>
     <color name="on_accent_purple">#FFFFFFFF</color>
     <color name="accent_purple_container">#FFEADDFF</color>

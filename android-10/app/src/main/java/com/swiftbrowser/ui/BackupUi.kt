@@ -57,10 +57,21 @@ object BackupUi {
         "Added to backup files with your saved addresses, locked with your backup password"
 
     fun foundSummary(a: Activity): String {
+        // Swift for Android 10: Settings asks at every refresh; the file is read again only when it changed.
+        val file = GoogleBackup.file(a)
+        val key = "${file.lastModified()}:${file.length()}"
+        foundCache?.let { (k, text) -> if (k == key) return text }
         val f = GoogleBackup.found(a, withData = false)
-            ?: return "None on this phone. Android brings it back when you install Swift again or on a new phone."
-        return if (f.fromHere) "Swift's own copy from ${day(f.created)}" else "From ${f.device}, ${day(f.created)}"
+        val text = when {
+            f == null -> "None on this phone. Android brings it back when you install Swift again or on a new phone."
+            f.fromHere -> "Swift's own copy from ${day(f.created)}"
+            else -> "From ${f.device}, ${day(f.created)}"
+        }
+        foundCache = key to text
+        return text
     }
+
+    private var foundCache: Pair<String, String>? = null
 
     /** The Google backup's row. */
     fun google(a: Activity, refresh: () -> Unit) {

@@ -27,12 +27,11 @@ class SlimSwitch(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
-    // Swift for Android 10 (the Floating look): a rounder, bigger switch, its track the accent's
-    // gradient toward coral when on, its thumb white with a soft shadow.
     private val trackOff = Palette.color(context, R.color.surface_alt)
     private val outline = Palette.color(context, R.color.outline)
+    private val thumbOff = Palette.color(context, R.color.text_secondary)
     private val trackOn = Palette.color(context, Looks.accent.primary)
-    private val trackOnEnd = Tones.mix(trackOn, Floating.coral(context), 0.3)
+    private val thumbOn = Palette.color(context, Looks.accent.onPrimary)
     private var position = 0f
     private var animator: ValueAnimator? = null
 
@@ -73,37 +72,27 @@ class SlimSwitch(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val w = 46 * density
-        val h = 28 * density
+        val w = 34 * density
+        val h = 20 * density
         val left = (width - w) / 2f
         val top = (height - h) / 2f
         rect.set(left, top, left + w, top + h)
         paint.style = Paint.Style.FILL
-        paint.shader = null
-        paint.color = trackOff
+        paint.color = ColorUtils.blendARGB(trackOff, trackOn, position)
         canvas.drawRoundRect(rect, h / 2, h / 2, paint)
         if (position < 1f) {
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1f * density
-            paint.color = ColorUtils.setAlphaComponent(outline, ((1f - position) * 160).toInt())
+            paint.strokeWidth = 1.5f * density
+            paint.color = ColorUtils.setAlphaComponent(outline, ((1f - position) * 255).toInt())
+            rect.inset(0.75f * density, 0.75f * density)
             canvas.drawRoundRect(rect, h / 2, h / 2, paint)
-            paint.style = Paint.Style.FILL
         }
-        if (position > 0f) {
-            paint.shader = android.graphics.LinearGradient(rect.left, rect.top, rect.right, rect.bottom, trackOn, trackOnEnd, android.graphics.Shader.TileMode.CLAMP)
-            paint.alpha = (position * 255).toInt()
-            canvas.drawRoundRect(rect, h / 2, h / 2, paint)
-            paint.shader = null
-            paint.alpha = 255
-        }
-        // The thumb: white, a soft shadow under it, sliding across.
-        val r = 11f * density
+        paint.style = Paint.Style.FILL
+        paint.color = ColorUtils.blendARGB(thumbOff, thumbOn, position)
+        // The thumb: 10 dp off, 14 dp on.
+        val r = (5f + 2f * position) * density
         val cx = left + h / 2 + (w - h) * position
-        val cy = top + h / 2
-        paint.color = 0x2E000000
-        canvas.drawCircle(cx, cy + 1.2f * density, r + 0.6f * density, paint)
-        paint.color = Color.WHITE
-        canvas.drawCircle(cx, cy, r, paint)
+        canvas.drawCircle(cx, top + h / 2, r, paint)
     }
 }
 
@@ -292,10 +281,7 @@ object Immersive {
 fun android.app.Dialog.showImmersive() = Immersive.show(this)
 
 fun com.google.android.material.dialog.MaterialAlertDialogBuilder.showImmersive(): androidx.appcompat.app.AlertDialog =
-    setBackground(Palette.dialogBackground(context)).create().also {
-        Floating.blurBehind(it.window, context)
-        Immersive.show(it)
-    }
+    setBackground(Palette.dialogBackground(context)).create().also { Immersive.show(it) }
 
 /** Fills its box with the picture's top part (a page's top), cut to width, instead of its middle. */
 class TopCropImageView @JvmOverloads constructor(

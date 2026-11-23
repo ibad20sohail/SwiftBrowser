@@ -11,29 +11,29 @@ class CornersTest {
 
     @Test
     fun anInnerCornerIsTheOuterCornerLessTheGap() {
-        // A card's picture inside it: 22 - 8.
-        assertEquals(14, Corners.nested(22, 8))
+        // A tab card's picture and a Files tile's: 16 - 4.
+        assertEquals(12, Corners.nested(16, 4))
         // A card inside a sheet.
-        assertEquals(22, Corners.nested(30, 8))
+        assertEquals(16, Corners.nested(24, 8))
         // Nothing between them: the same corner.
-        assertEquals(30, Corners.nested(30, 0))
+        assertEquals(24, Corners.nested(24, 0))
     }
 
     @Test
     fun betweenTwoSizesItIsTheNearestOneAndTheSmallerOnATie() {
-        // 22 - 5 = 17: the nearest of the four sizes is 14.
-        assertEquals(14, Corners.nested(22, 5))
-        // 22 - 4 = 18, as far from 14 as from 22: the smaller keeps inside the outer corner.
-        assertEquals(14, Corners.nested(22, 4))
-        // 22 - 11 = 11, as far from 8 as from 14: the smaller.
-        assertEquals(8, Corners.nested(22, 11))
+        // 16 - 5 = 11: the nearest of the four sizes is 12.
+        assertEquals(12, Corners.nested(16, 5))
+        // 16 - 2 = 14, as far from 12 as from 16: the smaller keeps inside the outer corner.
+        assertEquals(12, Corners.nested(16, 2))
+        // 16 - 7 = 9: a group card's small pictures.
+        assertEquals(8, Corners.nested(16, 7))
     }
 
     @Test
     fun eightIsTheSmallest() {
-        // A small picture in a tile: 14 - 8 = 6 would be a size the app doesn't have.
-        assertEquals(Ui.R_XSMALL, Corners.nested(14, 8))
-        assertEquals(Ui.R_XSMALL, Corners.nested(14, 40))
+        // A tab row's picture: 12 - 6 = 6 would be a size the app doesn't have.
+        assertEquals(Ui.R_XSMALL, Corners.nested(12, 6))
+        assertEquals(Ui.R_XSMALL, Corners.nested(12, 40))
     }
 
     @Test

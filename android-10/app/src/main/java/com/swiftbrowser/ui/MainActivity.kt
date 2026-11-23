@@ -416,7 +416,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         EdgeToEdge.install(this)
         Palette.paint(findViewById<View>(android.R.id.content))
         bindViews()
-        toolbarPx = resources.getDimensionPixelSize(R.dimen.floating_bar_height)
+        toolbarPx = resources.getDimensionPixelSize(R.dimen.toolbar_height)
         applyToolbarPosition()
         setupToolbar()
         setupFindBar()
@@ -1056,6 +1056,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     override fun onStart() {
         super.onStart()
         visibleToUser = true
+        taskRoot = isTaskRoot
+        handler.removeCallbacks(restAfterPlaying)
         if (built) started()
     }
 
@@ -1203,13 +1205,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         urlIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         urlIcon.contentDescription = "Site settings"
         // 18 dp to look at (in a 24 dp box), 48 dp to tap (2.6).
-        (urlIcon.parent as View).post {
-            val r = android.graphics.Rect()
-            urlIcon.getHitRect(r)
-            val grow = Ui.dp(this, 12)
-            r.inset(-grow, -grow)
-            (urlIcon.parent as View).touchDelegate = android.view.TouchDelegate(r, urlIcon)
-        }
+        Ui.touchArea(urlIcon, urlIcon.parent as android.view.ViewGroup)
         // The site's icon (or the warning that it isn't secure) opens that site's settings.
         urlIcon.setOnClickListener {
             val tab = current
@@ -1269,12 +1265,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // Drawn above the pull-to-refresh circle, without a shadow on the page.
         appBar.elevation = dp(8f)
         appBar.outlineProvider = null
-        // Swift for Android 10 (the Floating look): the bar is a pill floating over the page with a soft
-        // shadow; the loading line runs inside its lower edge, above it; the menu button is an accent circle.
-        toolbar.background = barPill
-        Floating.shadow(toolbar, 8f)
-        progress.elevation = toolbar.elevation + dp(1f)
-        menuBtn.background = menuButtonBackground()
         com.swiftbrowser.vpn.Vpn.addListener(vpnListener)
         com.swiftbrowser.core.GoogleAccounts.addListener(accountListener)
         shownVpnState = com.swiftbrowser.vpn.Vpn.state
@@ -2055,24 +2045,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /** Whether the bar's buttons have a dark bar's ripple; null until first painted. */
     private var barRippleDark: Boolean? = null
 
-    /** The bar's pill (the Floating look): one shape, recoloured as the bar's colours change; a hairline edge keeps a white pill apart from a white page. */
-    private val barPill by lazy { Floating.panel(this, color(R.color.toolbar_bg), edge = Palette.color(this, R.color.outline)) }
-
-    /** The menu button (the Floating look): a circle in the accent's gradient, with its own ripple. */
-    private fun menuButtonBackground(): android.graphics.drawable.Drawable {
-        val circle = Floating.accentGradient(this).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
-        val sized = android.graphics.drawable.LayerDrawable(arrayOf(circle)).apply {
-            setLayerSize(0, dp(42), dp(42))
-            setLayerGravity(0, android.view.Gravity.CENTER)
-        }
-        return android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), sized, null)
-    }
-
     /** Light ripples on a dark bar, also in the light look (a website's dark colour, incognito): only when that changes. */
     private fun paintBarRipples(dark: Boolean) {
         barRippleDark = dark
         val tint = if (dark) Ui.RIPPLE_ON_DARK else null
-        val buttons = listOf<View>(homeBtn, tabsBtn, videoBtn, urlMic, urlScan, urlClear) + findButtons + extraButtons.values
+        val buttons = listOf<View>(menuBtn, homeBtn, tabsBtn, videoBtn, urlMic, urlScan, urlClear) + findButtons + extraButtons.values
         for (b in buttons) b.background = Ui.rippleBorderless(this, tint)
     }
 
@@ -2172,26 +2149,19 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /** Paints the bar and what belongs to it in [c]: also each step while its colours change. */
     private fun paintBar(c: BarColours) {
         barShown = c
-        // Swift for Android 10 (the Floating look): the bar is a pill in the bar's colour (a website's own
-        // too), floating over the page; over the home page's picture, in the sheets' colour for its ink.
-        val solid = android.graphics.Color.alpha(c.bar) == 255
-        barPill.setColor(if (solid) c.bar else Palette.colorFor(this, c.dark, R.color.sheet_bg))
-        if (toolbar.background !== barPill) toolbar.background = barPill
+        toolbar.setBackgroundColor(c.bar)
         toolbarDivider.setBackgroundColor(c.line)
         EdgeToEdge.statusColour(this, statusColour(c.bar))
         // 3.0.12: Android's own bottom bar: under the address bar in its colour; under a page, Swift's background.
         Looks.paintNavigationBar(this, if (bottomBar) navColour(c.bar) else color(R.color.page_bg))
         // 3.0.5: the picture's share behind a bar that isn't solid; nothing to draw behind a solid one.
-        // 3.0.5: the picture's share behind a bar that isn't solid (the home page's, around the pill); a
-        // page shows around a solid one.
-        val behind = if (!solid) home.barPicture else null
+        val behind = if (android.graphics.Color.alpha(c.bar) < 255) home.barPicture else null
         if (appBar.background !== behind) appBar.background = behind
-        urlShape.setTint(android.graphics.Color.TRANSPARENT)
+        urlShape.setTint(c.pill)
         urlEdit.setTextColor(c.text)
         urlEdit.setHintTextColor(c.icon)
         val icons = ColorStateList.valueOf(c.icon)
-        for (b in listOf(homeBtn, urlClear, urlScan, urlMic)) b.imageTintList = icons
-        menuBtn.imageTintList = ColorStateList.valueOf(Palette.color(this, Looks.accent.onPrimary))
+        for (b in listOf(menuBtn, homeBtn, urlClear, urlScan, urlMic)) b.imageTintList = icons
         if (shownFavicon == null && shownUrlIcon > 0) urlIcon.imageTintList = urlIconTint(shownUrlIcon)
         updateNotSecureBacking()
         if (c.dark != barRippleDark) paintBarRipples(c.dark)
@@ -2534,8 +2504,24 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             override fun onSwitcherClosed() {
                 activateIfSeen()
             }
+
+            // Swift for Android 10: the home page (its picture, cards and news) isn't drawn under the open
+            // grid. See-through, not hidden: whether it shows stays as it is (a view that is fully
+            // see-through isn't drawn at all).
+            override fun onSwitcherCovers(covers: Boolean) {
+                if (covers && home.visibility == View.VISIBLE && home.alpha == 1f && homeLeaving == null) {
+                    home.alpha = 0f
+                    homeUnderGrid = true
+                } else if (!covers && homeUnderGrid) {
+                    homeUnderGrid = false
+                    home.alpha = 1f
+                }
+            }
         }
     }
+
+    /** Swift for Android 10: the home page is see-through under the open tab grid (see onSwitcherCovers). */
+    private var homeUnderGrid = false
 
     /** Holding the tab button: the quick things to do with tabs. */
     private fun tabButtonMenu() {
@@ -2787,9 +2773,21 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // Android's autofill (Google Password Manager) for this tab's kind, before its page is in the view.
             gecko.setAutofillEnabled(com.swiftbrowser.core.GooglePasswords.autofill(prefs.passwordsWithGoogle, tab.incognito))
             if (gecko.session !== session) gecko.setSession(session)
+            prioritize(session)
         } else if (gecko.session != null) {
             gecko.releaseSession()
+            prioritize(null)
         }
+    }
+
+    /** Swift for Android 10: the session told it is the one on show (the engine gives its page's process priority). */
+    private var highSession: org.mozilla.geckoview.GeckoSession? = null
+
+    private fun prioritize(session: org.mozilla.geckoview.GeckoSession?) {
+        if (highSession === session) return
+        highSession?.takeIf { it.isOpen }?.setPriorityHint(org.mozilla.geckoview.GeckoSession.PRIORITY_DEFAULT)
+        highSession = session
+        session?.setPriorityHint(org.mozilla.geckoview.GeckoSession.PRIORITY_HIGH)
     }
 
     override fun onTabsChanged() {
@@ -2964,6 +2962,17 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (switcherOpen) switcher.refreshSound(tab)
         if (tab !== current) return
         updateKeepScreenOn()
+        // Swift for Android 10: out of sight, a page kept active for its video or music (onStop) rests
+        // a little after that stops, and is active again when it plays on (from the notification).
+        if (built && !visibleToUser && prefs.keepPlaying) {
+            handler.removeCallbacks(restAfterPlaying)
+            if (tab.playing) tab.session?.let { if (it.isOpen) it.setActive(true) } else handler.postDelayed(restAfterPlaying, 30_000)
+        }
+    }
+
+    private val restAfterPlaying = Runnable {
+        val tab = current ?: return@Runnable
+        if (!visibleToUser && !tab.playing) tab.session?.let { if (it.isOpen) it.setActive(false) }
     }
 
     /**
@@ -3042,14 +3051,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         appBar.layoutParams = appBar.layoutParams
         // 3.0.5: the home page's picture also fills the bar's room, at whichever end that is.
         home.setBarReach(if (bottomBar) 0 else toolbarPx, if (bottomBar) toolbarPx else 0)
-        // The Floating look: the loading line runs inside the pill's lower edge, at either end of the screen.
-        (progress.layoutParams as FrameLayout.LayoutParams).apply {
-            this.gravity = android.view.Gravity.BOTTOM
-            leftMargin = dp(12 + 26)
-            rightMargin = dp(12 + 26)
-            bottomMargin = dp(7)
+        val edge = if (bottomBar) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
+        for (id in intArrayOf(R.id.toolbar_divider, R.id.progress)) {
+            val v = findViewById<View>(id)
+            (v.layoutParams as FrameLayout.LayoutParams).gravity = edge
+            v.layoutParams = v.layoutParams
         }
-        progress.layoutParams = progress.layoutParams
         // Views that fill the page area leave the toolbar's room at its end of the screen. 3.0.4: the
         // home page, the crash view and the suggestions show without the group strip; the covers
         // over the page leave its room too (placePageCovers).
@@ -4244,6 +4251,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     // ------------------------------------------------------------------ back button
 
     /**
+     * Swift for Android 10: [isTaskRoot] as it was when this screen came on show. Asking Android is a
+     * call to another process, and [backStaysInSwift] is asked before every frame.
+     */
+    private var taskRoot = true
+
+    /**
      * 3.0.12: whether [handleBack] has something to do in Swift (everything but its last step,
      * leaving Swift), for [PredictiveBack]. Kept to the same order and tests as handleBack.
      */
@@ -4251,7 +4264,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // Android sends Swift to the background on its own only when this screen was started from the
         // launcher; started any other way (a link from another app, a shortcut) its Back would close
         // the browser instead, so Swift's own Back stays (it sends Swift to the background too).
-        if (!launcherStart || !isTaskRoot) return true
+        if (!launcherStart || !taskRoot) return true
         val tab = current ?: return true
         // The menu isn't made just to ask (it is made the first time it opens).
         return (quickMenuLazy.isInitialized() && quickMenu.isOpen) || switcherOpen || fullscreenTab != null ||

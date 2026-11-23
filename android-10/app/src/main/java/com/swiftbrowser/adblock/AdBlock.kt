@@ -83,11 +83,13 @@ object AdBlock {
 
     private val BALANCED_LISTS = listOf(
         "user-filters", "ublock-filters", "ublock-badware", "ublock-privacy", "ublock-unbreak",
-        "ublock-quick-fixes", "easylist", "easyprivacy", "urlhaus-1", "plowe-0",
+        "ublock-quick-fixes", "easylist", "easyprivacy", "plowe-0",
     )
     // Every list costs memory and filtering time on a 2 GB phone, so High sticks to ads, pop-ups and
-    // overlays, plus (2.2) the phishing list, so fake login pages are blocked at High too. Annoyance lists are only in Extreme; the malware list
-    // (urlhaus-1) is on at every level.
+    // overlays, plus (2.2) the phishing list, so fake login pages are blocked at High too. Annoyance lists are only in Extreme.
+    // Swift for Android 10: no malware list "urlhaus-1" (uBO's own badware list stays): it was the
+    // biggest list (112,000 rules, about 10 MB in memory), almost all links to Windows files
+    // (.zip, .rar, .exe, .bat), of no use on a phone.
     private val HIGH_EXTRA = listOf(
         "adguard-mobile", "adguard-popup-overlays", "adguard-mobile-app-banners", "curben-phishing",
     )
@@ -365,6 +367,10 @@ object AdBlock {
         val now = System.currentTimeMillis()
         val last = prefs.sp.getLong(LAST_UPDATE_CHECK, 0)
         if (now - last < UPDATE_CHECK_INTERVAL_MS) return
+        // Swift for Android 10: the lists are several MB and rebuilding them keeps the phone busy, so
+        // they wait for Wi-Fi and for the battery saver to end; for 3 days at most.
+        val waiting = com.swiftbrowser.engine.DataSaver.onMobileData || com.swiftbrowser.engine.Power.batterySaverOn
+        if (waiting && now - last < UPDATE_WAIT_MAX_MS) return
         if (updateFilterLists()) {
             prefs.sp.edit().putLong(LAST_UPDATE_CHECK, now).apply()
             L.d("uBO: updating the filter lists (due every 6 h)")
@@ -373,4 +379,5 @@ object AdBlock {
 
     private const val LAST_UPDATE_CHECK = "ubo_last_update_check"
     private const val UPDATE_CHECK_INTERVAL_MS = 6L * 3600 * 1000
+    private const val UPDATE_WAIT_MAX_MS = 3L * 24 * 3600 * 1000
 }

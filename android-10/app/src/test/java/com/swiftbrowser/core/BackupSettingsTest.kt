@@ -15,6 +15,7 @@ class BackupSettingsTest {
         // Sign-ins, the VPN's locations (private keys), and what only the phone knows.
         assertNull(BackupSettings.forBackup("login_never", setOf("bank.example")))
         assertNull(BackupSettings.forBackup("login_offer", true))
+        assertNull(BackupSettings.forBackup("password_check", "x"))
         assertNull(BackupSettings.forBackup("vpn_locations", "[]"))
         assertNull(BackupSettings.forBackup("vpn_wanted", true))
         assertNull(BackupSettings.forBackup("storage_asked", true))
@@ -34,6 +35,9 @@ class BackupSettingsTest {
         assertEquals(BackupSettings.INT to 2, BackupSettings.forBackup("theme_mode", 2))
         assertEquals(BackupSettings.FLOAT to 1.25f, BackupSettings.forBackup("text_scale", 1.25f))
         assertEquals(BackupSettings.STRING to "duckduckgo", BackupSettings.forBackup("search_engine", "duckduckgo"))
+        // Swift for Android 10: who saves passwords, and whether addresses are offered.
+        assertEquals(BackupSettings.BOOLEAN to false, BackupSettings.forBackup("passwords_with_google", false))
+        assertEquals(BackupSettings.BOOLEAN to false, BackupSettings.forBackup("address_offer", false))
         // Sets as sorted lists of texts.
         assertEquals(BackupSettings.SET to listOf("a.com", "b.com"), BackupSettings.forBackup("site_desktop", setOf("b.com", "a.com")))
         // A profile's pinned tiles, by its id.

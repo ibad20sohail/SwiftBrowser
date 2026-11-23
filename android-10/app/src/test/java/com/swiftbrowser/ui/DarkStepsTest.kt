@@ -98,13 +98,14 @@ class DarkStepsTest {
     }
 
     @Test
-    fun theStockGreyIsDarkRolesOfItsSeed() {
+    fun theStockNightIsDarkRolesOfItsSeed() {
         val xml = File("src/main/res/values-night/colors.xml").readText()
         fun stock(name: String): Int {
             val hex = Regex("<color name=\"$name\">#([0-9A-Fa-f]{8})</color>").find(xml)?.groupValues?.get(1) ?: throw AssertionError("$name isn't in colors.xml")
             return hex.toLong(16).toInt()
         }
-        val roles = Palette.darkRoles(0xFF15171C.toInt(), greyDark)
+        // Swift for Android 10: the stock night is Violet night, the first dark background.
+        val roles = Palette.darkRoles(Palette.darkBackgrounds[0].seed, greyDark)
         for ((res, name) in listOf(
             R.color.page_bg to "page_bg", R.color.home_bg to "home_bg", R.color.settings_bg to "settings_bg", R.color.switcher_bg to "switcher_bg",
             R.color.toolbar_bg to "toolbar_bg", R.color.card_bg to "card_bg", R.color.sheet_bg to "sheet_bg", R.color.tab_card_bg to "tab_card_bg",

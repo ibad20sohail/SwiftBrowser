@@ -72,6 +72,24 @@ object Downloads {
     const val WAITING_FOR_WIFI = "Waiting for Wi-Fi"
     private const val HLS_PARALLEL = 4
 
+    /**
+     * Swift for Android 10: a download's notes, changed by its run (a worker thread), by taps (the
+     * main thread) and by the torrent engine's thread, and written down from any of them: every read
+     * and change holds its lock. A plain JSONObject isn't safe so; writing one down while a part was
+     * noted could crash or save a torn copy.
+     */
+    private class SyncedJson(from: JSONObject) : JSONObject(from.toString()) {
+        @Synchronized override fun put(name: String, value: Boolean): JSONObject = super.put(name, value)
+        @Synchronized override fun put(name: String, value: Int): JSONObject = super.put(name, value)
+        @Synchronized override fun put(name: String, value: Long): JSONObject = super.put(name, value)
+        @Synchronized override fun put(name: String, value: Double): JSONObject = super.put(name, value)
+        @Synchronized override fun put(name: String, value: Any?): JSONObject = super.put(name, value)
+        @Synchronized override fun remove(name: String?): Any? = super.remove(name)
+        @Synchronized override fun opt(name: String?): Any? = super.opt(name)
+        @Synchronized override fun has(name: String?): Boolean = super.has(name)
+        @Synchronized override fun toString(): String = super.toString()
+    }
+
     class Item(
         val id: Long,
         val profileId: Long,
@@ -87,11 +105,14 @@ object Downloads {
         /** The page's cookie and sign-in for it; 3.0: let go of once it finished or failed for good. */
         @Volatile var headers: Map<String, String>,
         val pageUrl: String?,
-        @Volatile var extra: JSONObject,
+        extra: JSONObject,
         val created: Long,
         /** Started in an incognito tab (2.6): only in memory, gone from the list when incognito ends. */
         val incognito: Boolean = false,
     ) {
+        /** What a download notes as it goes (parts saved, retries...): see [SyncedJson]. */
+        val extra: JSONObject = SyncedJson(extra)
+
         /** A stream's parts saved, of all of them (3.0: its separate sound track's included). */
         @Volatile var segDone: Int = extra.optInt("seg", 0) + extra.optInt("aseg", 0)
         @Volatile var segTotal: Int = extra.optInt("segTotal", 0)
@@ -390,13 +411,43 @@ object Downloads {
      * its type inside the download folder; anything else stays in the download folder itself.
      */
     /** 2.9.2: where a torrent whose main file is [name] goes: its kind's folder when sorting is on, else null. */
-    fun sortedFolderFor(name: String): File? = directoryFor(name, null).takeIf { prefs.sortDownloads && it != directory() }
+    fun sortedFolderFor(name: String): File? =
+        directoryFor(name, null).takeIf { prefs.sortDownloads && it != directory() && takes(it, null) }
+
+    /**
+     * Swift for Android 10: the download folder when it takes every kind of file (a torrent's files
+     * are of many kinds), else Download/Swift (see [takes]).
+     */
+    fun anyKindDirectory(): File = directory().let { d -> if (takes(d, null)) d else defaultDirectory().takeIf { usable(it) } ?: d }
+
+    /**
+     * Swift for Android 10: whether [dir] takes a file of [kind] ("video", "audio", "image"; null for
+     * any other). On Android 11 and later a media folder of the phone's storage takes only its own
+     * kind: Android refuses any other file there (a PDF downloaded into Movies failed).
+     */
+    private fun takes(dir: File, kind: String?): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 30) return true
+        val phone = Environment.getExternalStorageDirectory().path
+        if (!dir.path.startsWith("$phone/")) return true
+        return when (dir.path.removePrefix(phone).trimStart('/').substringBefore('/').lowercase(java.util.Locale.ROOT)) {
+            "movies" -> kind == "video"
+            "pictures", "dcim" -> kind == "image" || kind == "video"
+            "music", "podcasts", "ringtones", "alarms", "notifications", "audiobooks", "recordings" -> kind == "audio"
+            else -> true
+        }
+    }
 
     private fun directoryFor(name: String, mime: String?): File {
-        val dir = directory()
-        if (!prefs.sortDownloads) return dir
         val ext = name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
         val type = mime?.substringBefore('/')?.lowercase(java.util.Locale.ROOT)
+        val kind = when {
+            type == "video" || ext in VIDEO_EXTS -> "video"
+            type == "audio" || ext in AUDIO_EXTS -> "audio"
+            type == "image" || ext in IMAGE_EXTS -> "image"
+            else -> null
+        }
+        val dir = directory().let { d -> if (takes(d, kind)) d else defaultDirectory().takeIf { usable(it) } ?: d }
+        if (!prefs.sortDownloads) return dir
         val folder = when {
             ext == "apk" -> "Apps"
             type == "video" || ext in VIDEO_EXTS -> "Videos"
@@ -748,6 +799,9 @@ object Downloads {
     fun needsService(): Boolean = synchronized(items) {
         items.values.any { it.status == RUNNING || it.status == CONVERTING || (it.status == QUEUED && !waiting(it)) }
     }
+
+    /** Swift for Android 10: something is coming in over the network now. */
+    fun transferring(): Boolean = synchronized(items) { items.values.any { it.status == RUNNING } }
 
     /** 3.0: really transferring (or converting, or about to try again): what keeps the phone awake. */
     fun busy(): Boolean = synchronized(items) {
@@ -1262,6 +1316,13 @@ object Downloads {
         val keys = ConcurrentHashMap<String, ByteArray>()
         file.parentFile?.mkdirs()
         ensureActive()
+        // Swift for Android 10: a DASH stream that is one whole file (a part with no range) goes
+        // straight into the file as it comes; held in memory as one part, it failed past 64 MB.
+        val whole = media.segments.singleOrNull()?.takeIf { media.init == null && it.rangeLength < 0 && it.key == null }
+        if (whole != null && media.fragmentedMp4) {
+            if (startSeg == 0) fetchWhole(item, run, whole, file, segKey, bytesKey, before, bytesBefore)
+            return@coroutineScope
+        }
         RandomAccessFile(file, "rw").use { raf ->
             raf.setLength(if (startSeg == 0) 0 else startBytes)
             raf.seek(raf.length())
@@ -1312,6 +1373,73 @@ object Downloads {
                 changed()
                 if (next < media.segments.size) enqueue()
             }
+        }
+    }
+
+    /**
+     * Swift for Android 10: [seg], a stream's one whole file, into [file] as it comes, going on from
+     * where a stop left it (a range from there; from the start again when the site sends it all).
+     */
+    private suspend fun fetchWhole(item: Item, run: Run, seg: Hls.Segment, file: File, segKey: String, bytesKey: String, before: Int, bytesBefore: Long) {
+        val extra = item.extra
+        var attempt = 0
+        RandomAccessFile(file, "rw").use { raf ->
+            raf.setLength(extra.optLong(bytesKey, 0).coerceIn(0, raf.length()))
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                try {
+                    val from = raf.length()
+                    val r = fetch(item, seg.url, if (from > 0) "bytes=$from-" else null)
+                    if (r.statusCode !in 200..299) {
+                        GeckoFetch.close(r)
+                        throw DownloadRules.failure(r.statusCode)
+                    }
+                    if (from > 0 && r.statusCode != 206) raf.setLength(0)
+                    raf.seek(raf.length())
+                    r.setReadTimeoutMillis(30_000)
+                    val body = r.body ?: throw IOException("Nothing came")
+                    val expected = plainLength(r)
+                    var got = 0L
+                    run.using(body) {
+                        body.use { input ->
+                            val buf = ByteArray(64 * 1024)
+                            var speedMark = System.currentTimeMillis()
+                            var speedBytes = 0L
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                raf.write(buf, 0, n)
+                                got += n
+                                speedBytes += n
+                                item.done = bytesBefore + raf.filePointer
+                                val now = System.currentTimeMillis()
+                                if (now - speedMark >= 1000) {
+                                    item.bytesPerSecond = speedBytes * 1000 / (now - speedMark)
+                                    speedMark = now
+                                    speedBytes = 0
+                                    extra.put(bytesKey, raf.filePointer)
+                                    changed()
+                                }
+                            }
+                        }
+                    }
+                    if (expected > 0 && got < expected) throw IOException("Connection closed early")
+                    break
+                } catch (e: IOException) {
+                    if (e is DownloadRules.Failure && e.why == Why.PERMANENT) throw e
+                    extra.put(bytesKey, raf.length())
+                    persist(item)
+                    currentCoroutineContext().ensureActive()
+                    attempt++
+                    if (attempt >= 4) throw e
+                    delay(1000L * attempt)
+                }
+            }
+            extra.put(bytesKey, raf.length())
+            extra.put(segKey, 1)
+            item.segDone = before + 1
+            item.done = bytesBefore + raf.length()
+            changed()
         }
     }
 

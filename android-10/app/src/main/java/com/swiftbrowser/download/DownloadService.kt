@@ -144,7 +144,15 @@ class DownloadService : Service() {
                 lock.acquire(WAKE_MS)
                 renewedAt = now
             }
-            if (wifiLock == null) {
+            // Swift for Android 10: Wi-Fi at full power only while something really downloads (not while
+            // a video is put together, or a download waits to try again).
+            if (!Downloads.transferring()) {
+                try {
+                    wifiLock?.let { if (it.isHeld) it.release() }
+                } finally {
+                    wifiLock = null
+                }
+            } else if (wifiLock == null) {
                 val wm = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
                 @Suppress("DEPRECATION")
                 wifiLock = wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "swift:downloads").apply {

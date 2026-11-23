@@ -499,16 +499,46 @@ class Prompts : PromptDelegate {
         val ui = TabManager.ui ?: return GeckoResult.fromValue(prompt.dismiss())
         val result = GeckoResult<PromptResponse>()
         val mimes = prompt.mimeTypes?.filter { it.contains('/') }?.toTypedArray() ?: emptyArray()
-        ui.pickFiles(mimes, prompt.type == FilePrompt.Type.MULTIPLE, prompt.capture != FilePrompt.Capture.NONE) { uris ->
-            val ctx = ui.activity
-            result.complete(
-                when {
-                    uris.isNullOrEmpty() -> prompt.dismiss()
-                    prompt.type == FilePrompt.Type.MULTIPLE -> prompt.confirm(ctx, uris.toTypedArray())
-                    else -> prompt.confirm(ctx, uris[0])
-                },
-            )
+        val pick = {
+            ui.pickFiles(mimes, prompt.type == FilePrompt.Type.MULTIPLE, prompt.capture != FilePrompt.Capture.NONE) { uris ->
+                val ctx = ui.activity
+                result.complete(
+                    when {
+                        uris.isNullOrEmpty() -> prompt.dismiss()
+                        prompt.type == FilePrompt.Type.MULTIPLE -> prompt.confirm(ctx, uris.toTypedArray())
+                        else -> prompt.confirm(ctx, uris[0])
+                    },
+                )
+            }
         }
+        // Swift for Android 10: on Google's page that brings passwords in, the file Swift just made of
+        // them (in Swift's own storage, which Android's picker can't show) is offered first. Only there.
+        val tab = TabManager.bySession(session)
+        val page = tab?.url?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+        val exported = if (tab != null && !tab.incognito && page?.scheme == "https" && page.host == "passwords.google.com") {
+            ExportUi.recentPasswords(ui.activity)
+        } else {
+            null
+        }
+        if (exported == null) {
+            pick()
+            return result
+        }
+        val ctx = ui.activity
+        var answered = false
+        builder(ctx, "Bring in the passwords Swift exported?")
+            .setMessage(exported.name)
+            .setPositiveButton("Use this file") { _, _ ->
+                answered = true
+                result.complete(prompt.confirm(ctx, ExportUi.uri(ctx, exported)))
+            }
+            .setNeutralButton("Another file") { _, _ ->
+                answered = true
+                pick()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener { if (!answered) result.complete(prompt.dismiss()) }
+            .showImmersive()
         return result
     }
 

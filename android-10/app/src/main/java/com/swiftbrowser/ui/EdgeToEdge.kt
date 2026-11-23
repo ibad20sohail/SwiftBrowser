@@ -7,11 +7,11 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.swiftbrowser.R
 import java.util.WeakHashMap
 
 /**
@@ -25,22 +25,22 @@ import java.util.WeakHashMap
  * goes on the window's outer content frame, which stays the parent of what setContentView brings.
  */
 object EdgeToEdge {
-    private class State(val frame: ViewGroup) {
+    /**
+     * A screen's bands, kept on its window's decor view (not in a map by screen: a map's value that
+     * holds the screen's views keeps every closed screen in memory).
+     */
+    private class State {
         val bands = Bands()
-        /** The room Android's bars, the cut-outs and the keyboard take now (px). */
-        var top = 0
-        var bottom = 0
-        var listeners = mutableListOf<() -> Unit>()
     }
 
-    private val states = WeakHashMap<Activity, State>()
+    private fun state(a: Activity): State? = a.window?.peekDecorView()?.getTag(R.id.edge_to_edge) as? State
 
     /** Colours asked for before the screen was installed (Looks paints the bottom bar early). */
     private val pendingStatus = WeakHashMap<Activity, Int>()
     private val pendingNav = WeakHashMap<Activity, Int>()
 
     fun install(a: Activity) {
-        if (states.containsKey(a)) return
+        if (state(a) != null) return
         val w = a.window
         WindowCompat.setDecorFitsSystemWindows(w, false)
         @Suppress("DEPRECATION")
@@ -52,22 +52,23 @@ object EdgeToEdge {
         w.isNavigationBarContrastEnforced = false
         w.isStatusBarContrastEnforced = false
         val frame = w.decorView.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val s = State(frame)
-        states[a] = s
+        val s = State()
+        w.decorView.setTag(R.id.edge_to_edge, s)
         pendingStatus.remove(a)?.let { s.bands.status = it }
         pendingNav.remove(a)?.let { s.bands.nav = it }
         frame.background = s.bands
         ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
+            val shown = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bottom = maxOf(bars.bottom, ime.bottom)
             if (v.paddingLeft != bars.left || v.paddingTop != bars.top || v.paddingRight != bars.right || v.paddingBottom != bottom) {
                 v.setPadding(bars.left, bars.top, bars.right, bottom)
             }
-            s.top = bars.top
-            s.bottom = bottom
             s.bands.set(bars.left, bars.top, bars.right, bottom)
-            s.listeners.toList().forEach { it() }
+            // A side with only a cut-out there (the bars hidden: full screen, a video) is black, as
+            // Android kept it before Android 15, not in the page's colour around the camera.
+            s.bands.cutOnly(shown.left == 0, shown.top == 0, shown.right == 0, shown.bottom == 0 && ime.bottom == 0)
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(frame)
@@ -75,7 +76,7 @@ object EdgeToEdge {
 
     /** The status bar's room in [colour] (it was Window.statusBarColor). */
     fun statusColour(a: Activity, colour: Int) {
-        val s = states[a]
+        val s = state(a)
         if (s == null) {
             pendingStatus[a] = colour
             return
@@ -85,25 +86,13 @@ object EdgeToEdge {
 
     /** Android's bottom bar's room (and a side one, turned) in [colour] (it was Window.navigationBarColor). */
     fun navColour(a: Activity, colour: Int) {
-        val s = states[a]
+        val s = state(a)
         if (s == null) {
             pendingNav[a] = colour
             return
         }
         s.bands.nav = colour
     }
-
-    /** How much room the bars take at the top and bottom now (px), the keyboard's included at the bottom. */
-    fun top(a: Activity): Int = states[a]?.top ?: 0
-    fun bottom(a: Activity): Int = states[a]?.bottom ?: 0
-
-    /** [listener] runs whenever the room the bars or the keyboard take changes. */
-    fun onChange(a: Activity, listener: () -> Unit) {
-        states[a]?.listeners?.add(listener)
-    }
-
-    /** The view a screen's own views sit in (inside the bars' room), for things that follow it. */
-    fun frame(a: Activity): View? = states[a]?.frame
 
     /** Paints the bars' room around a screen: the status bar's at the top, Android's bottom (or side) bar's elsewhere. */
     private class Bands : Drawable() {
@@ -128,6 +117,9 @@ object EdgeToEdge {
                 }
             }
 
+        /** The sides where only a cut-out is (no bar shown): painted black. */
+        private var cut = 0
+
         fun set(l: Int, t: Int, r: Int, b: Int) {
             if (l == left && t == top && r == right && b == bottom) return
             left = l
@@ -137,17 +129,34 @@ object EdgeToEdge {
             invalidateSelf()
         }
 
+        fun cutOnly(l: Boolean, t: Boolean, r: Boolean, b: Boolean) {
+            val v = (if (l) 1 else 0) or (if (t) 2 else 0) or (if (r) 4 else 0) or (if (b) 8 else 0)
+            if (v == cut) return
+            cut = v
+            invalidateSelf()
+        }
+
+        private fun colour(side: Int, c: Int) = if (cut and side != 0) Color.BLACK else c
+
         override fun draw(canvas: Canvas) {
             val w = bounds.width().toFloat()
             val h = bounds.height().toFloat()
             if (top > 0) {
-                paint.color = status
+                paint.color = colour(2, status)
                 canvas.drawRect(0f, 0f, w, top.toFloat(), paint)
             }
-            paint.color = nav
-            if (bottom > 0) canvas.drawRect(0f, h - bottom, w, h, paint)
-            if (left > 0) canvas.drawRect(0f, top.toFloat(), left.toFloat(), h - bottom, paint)
-            if (right > 0) canvas.drawRect(w - right, top.toFloat(), w, h - bottom, paint)
+            if (bottom > 0) {
+                paint.color = colour(8, nav)
+                canvas.drawRect(0f, h - bottom, w, h, paint)
+            }
+            if (left > 0) {
+                paint.color = colour(1, nav)
+                canvas.drawRect(0f, top.toFloat(), left.toFloat(), h - bottom, paint)
+            }
+            if (right > 0) {
+                paint.color = colour(4, nav)
+                canvas.drawRect(w - right, top.toFloat(), w, h - bottom, paint)
+            }
         }
 
         override fun setAlpha(alpha: Int) {}

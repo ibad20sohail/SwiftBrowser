@@ -62,8 +62,6 @@ enum class Accent(
     val containerRes: Int = 0,
     val onContainerRes: Int = 0,
 ) {
-    // The Floating look's violet: the default (Swift for Android 10).
-    VIOLET("violet", "Violet", 0xFF5B4BF5.toInt(), R.style.ThemeOverlay_Swift_Accent_Violet, R.color.accent_violet, R.color.on_accent_violet, R.color.accent_violet_container, R.color.on_accent_violet_container),
     BLUE("blue", "Blue", 0xFF1B66E4.toInt(), R.style.ThemeOverlay_Swift_Accent_Blue, R.color.accent_blue, R.color.on_accent_blue, R.color.accent_blue_container, R.color.on_accent_blue_container),
     INDIGO("indigo", "Indigo", 0xFF4355C9.toInt()),
     PURPLE("purple", "Purple", 0xFF7A4CD9.toInt(), R.style.ThemeOverlay_Swift_Accent_Purple, R.color.accent_purple, R.color.on_accent_purple, R.color.accent_purple_container, R.color.on_accent_purple_container),
@@ -388,11 +386,10 @@ object Ui {
     // rows; SMALL for pictures, tiles and icon boxes; MEDIUM for cards; LARGE for sheets, dialogs and
     // the outer corners of grouped rows. Thin bars and pills stay fully round (half their height),
     // and a shape inside another is a step smaller than the one around it.
-    // Swift for Android 10 (the Floating look): rounder, 8, 14, 22 and 30 (it was 8, 12, 16, 24).
     const val R_XSMALL = 8
-    const val R_SMALL = 14
-    const val R_MEDIUM = 22
-    const val R_LARGE = 30
+    const val R_SMALL = 12
+    const val R_MEDIUM = 16
+    const val R_LARGE = 24
 
     /**
      * 3.0.5: how much something unavailable (a button with nothing to do, a day that can't be
@@ -558,13 +555,22 @@ object Ui {
         }
 
     /**
-     * Swift's logo in the accent colour (2.3): the white comet (2.6) on a circle (2.8, round like the
-     * app icon; a rounded square before) with a soft diagonal gradient. Blue (the default) is exactly
-     * the app icon's blue, so nothing changes colour when Swift starts.
+     * Swift's logo in the accent colour (2.3): the white mark (Swift for Android 10: logo 2B's globe
+     * and orbit) on a circle (2.8, round like the app icon) with a soft diagonal gradient of the accent.
+     * Blue (the default) is exactly the blue of Android's start screen (splash_logo), so nothing changes
+     * colour when Swift starts.
      */
     fun logo(ctx: Context): Drawable {
-        // Swift for Android 10: logo 2B, the globe and orbit on its violet to coral circle, whatever the accent.
-        val colors = intArrayOf(0xFF7B6CFF.toInt(), 0xFFFF8A65.toInt())
+        val accent = Looks.accent
+        val colors = if (accent == Accent.BLUE) {
+            intArrayOf(0xFF5A97FF.toInt(), 0xFF1542C2.toInt())
+        } else {
+            // A very light colour of your own is deepened a little, so the white mark stays clear.
+            var seed = accent.seedColor or 0xFF000000.toInt()
+            var i = 0
+            while (Color.luminance(seed) > 0.3f && i++ < 20) seed = Tones.mix(seed, Color.BLACK, 0.08)
+            intArrayOf(Tones.mix(seed, Color.WHITE, 0.24), Tones.mix(seed, Color.BLACK, 0.22))
+        }
         val size = dp(ctx, 48)
         val circle = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
             shape = GradientDrawable.OVAL
@@ -821,6 +827,8 @@ object Ui {
      * A button in a corner grows inward.
      */
     fun touchArea(target: View, host: ViewGroup, sizeDp: Int = 48) {
+        // Swift for Android 10: several buttons can have theirs in one [host] (a view has one TouchDelegate).
+        val areas = host.getTag(R.id.touch_areas) as? TouchAreas ?: TouchAreas(host).also { host.setTag(R.id.touch_areas, it) }
         host.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (target.width <= 0 || target.visibility != View.VISIBLE) return@addOnLayoutChangeListener
             val r = android.graphics.Rect(0, 0, target.width, target.height)
@@ -831,7 +839,29 @@ object Ui {
             if (r.right > host.width) r.offset(host.width - r.right, 0)
             if (r.top < 0) r.offset(0, -r.top)
             if (r.bottom > host.height) r.offset(0, host.height - r.bottom)
-            host.touchDelegate = android.view.TouchDelegate(r, target)
+            areas.set(target, r)
+            host.touchDelegate = areas
+        }
+    }
+
+    /** Swift for Android 10: the finger-sized places of a host's buttons ([touchArea]): the first one a touch starts in takes it. */
+    private class TouchAreas(host: View) : android.view.TouchDelegate(android.graphics.Rect(), host) {
+        private val areas = LinkedHashMap<View, android.view.TouchDelegate>()
+        private var active: android.view.TouchDelegate? = null
+
+        fun set(target: View, r: android.graphics.Rect) {
+            areas[target] = android.view.TouchDelegate(r, target)
+        }
+
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                active = areas.entries.firstOrNull { (t, d) -> t.visibility == View.VISIBLE && t.isEnabled && d.onTouchEvent(event) }?.value
+                return active != null
+            }
+            val d = active ?: return false
+            val handled = d.onTouchEvent(event)
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP || event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) active = null
+            return handled
         }
     }
 

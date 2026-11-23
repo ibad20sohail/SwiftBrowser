@@ -7,6 +7,7 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -155,7 +156,9 @@ class GestureFrameLayout @JvmOverloads constructor(
                 edgeDownY = ev.y
                 edgeFromLeft = ev.x < edgeWidth
                 val fromRight = ev.x > width - edgeWidth
-                edgeCandidate = (edgeFromLeft || fromRight) && edgeListener?.canEdgeSwipe(edgeFromLeft) == true
+                // Swift for Android 10: not with Android's swipe navigation, whose back swipe has both edges
+                // (a swipe from the right for forward went back instead).
+                edgeCandidate = (edgeFromLeft || fromRight) && !androidSwipesEdges() && edgeListener?.canEdgeSwipe(edgeFromLeft) == true
             }
             MotionEvent.ACTION_POINTER_DOWN -> edgeCandidate = false
             MotionEvent.ACTION_MOVE -> {
@@ -175,6 +178,13 @@ class GestureFrameLayout @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> edgeCandidate = false
         }
         return false
+    }
+
+    /** Whether Android's own back swipe (swipe navigation) takes the screen's side edges. */
+    private fun androidSwipesEdges(): Boolean {
+        val insets = rootWindowInsets ?: return false
+        val g = WindowInsetsCompat.toWindowInsetsCompat(insets, this).getInsets(WindowInsetsCompat.Type.systemGestures())
+        return g.left > 0 || g.right > 0
     }
 
     private fun handleEdge(ev: MotionEvent): Boolean {

@@ -18,13 +18,9 @@
     <color name="outline">#FF414347</color>
     <color name="scrim">#99000000</color>
     <color name="badge_bg">#FFF28B82</color>
-    <color name="shield_on">#FF81C995</color>
-    <color name="shield_off">#FF9AA0A6</color>
-    <color name="overlay_bg">#CC000000</color>
 
     <color name="home_bg">#FF15171C</color>
     <color name="home_search_bg">#FF313237</color>
-    <color name="home_search_stroke">#00000000</color>
     <color name="tile_bg">#FF313237</color>
 
     <color name="switcher_bg">#FF121418</color>
@@ -61,10 +57,6 @@
     <color name="on_accent_green">#FF003920</color>
     <color name="accent_green_container">#FF1C4A30</color>
     <color name="on_accent_green_container">#FFC8F1D6</color>
-    <color name="accent_violet">#FFA69BFF</color>
-    <color name="on_accent_violet">#FF1B1356</color>
-    <color name="accent_violet_container">#FF2E2A57</color>
-    <color name="on_accent_violet_container">#FFE3DFFF</color>
     <color name="accent_purple">#FFCDB4FF</color>
     <color name="on_accent_purple">#FF2E1066</color>
     <color name="accent_purple_container">#FF46307A</color>

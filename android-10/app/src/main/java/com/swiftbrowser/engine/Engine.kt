@@ -31,10 +31,11 @@ object Engine {
     private const val HELPER_URI = "resource://android/assets/extensions/helper/"
 
     /**
-     * Bump when tools/ublock-patch/swift-bridge.js changes: uBO keeps its upstream version number,
-     * so GeckoView would otherwise keep the previously installed copy.
+     * Bump when tools/ublock-patch/swift-bridge.js (or what tools/update_ublock.py changes) changes:
+     * uBO keeps its upstream version number, so GeckoView would otherwise keep the previously
+     * installed copy. 12: Swift for Android 10, without the URLhaus list and the pages Swift never shows.
      */
-    private const val UBO_BRIDGE_REV = 11
+    private const val UBO_BRIDGE_REV = 12
 
     private const val BRANCH = GeckoPreferenceController.PREF_BRANCH_USER
 

@@ -13,7 +13,9 @@ import java.util.Locale
 /**
  * Data used per day (2.6): what Swift sent and received, on mobile data and otherwise, for the last
  * 60 days. Android counts the app's bytes; Swift reads the count every minute while it runs and when
- * the network changes, and adds what was used since to the network it was on.
+ * the network changes, and adds what was used since to the network it was on. Swift for Android 10:
+ * every minute only while one of Swift's screens shows; out of sight, when the network changes (the
+ * count is Android's, so nothing is lost meanwhile).
  */
 object DataUsage {
     private const val PREF = "data_usage"
@@ -47,7 +49,17 @@ object DataUsage {
             sample()
             lastMobile = DataSaver.onMobileData
         }
-        main.postDelayed(tick, EVERY_MS)
+    }
+
+    /** Swift for Android 10: whether any of Swift's screens shows (the minute's count runs only then). */
+    fun inSight(shown: Boolean) {
+        main.removeCallbacks(tick)
+        if (shown) {
+            main.postDelayed(tick, EVERY_MS)
+        } else {
+            sample()
+            save()
+        }
     }
 
     private val tick = object : Runnable {

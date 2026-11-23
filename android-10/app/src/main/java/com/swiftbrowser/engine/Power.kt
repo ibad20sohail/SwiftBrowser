@@ -32,6 +32,9 @@ object Power {
         private set
     private var androidSaver = false
 
+    /** Swift for Android 10: Swift's battery saver is on now, or Android's own. */
+    val batterySaverOn: Boolean get() = saving || androidSaver
+
     /** Told when [saving] changes (MainActivity says so on screen). */
     var listener: ((Boolean) -> Unit)? = null
 
@@ -45,7 +48,11 @@ object Power {
             override fun onReceive(c: Context, i: Intent) {
                 when (i.action) {
                     Intent.ACTION_BATTERY_CHANGED -> {
+                        // Swift for Android 10: Android says so at every change of the battery's warmth and
+                        // voltage too (many times a minute): only a new level or the charger is news.
+                        val was = percent to charging
                         read(i)
+                        if (was == (percent to charging)) return
                         batteryListeners.forEach { it() }
                     }
                     PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> androidSaver = pm.isPowerSaveMode

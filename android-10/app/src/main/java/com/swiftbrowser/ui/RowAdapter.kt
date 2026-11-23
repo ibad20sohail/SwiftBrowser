@@ -16,7 +16,8 @@ class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
     val icon: ImageView = view.findViewById(R.id.row_icon)
     val title: TextView = view.findViewById(R.id.row_title)
     val subtitle: TextView = view.findViewById(R.id.row_subtitle)
-    val action: ImageButton = view.findViewById(R.id.row_action)
+    // Swift for Android 10: a finger-sized place (the button is 44 dp).
+    val action: ImageButton = view.findViewById<ImageButton>(R.id.row_action).also { b -> (b.parent as? ViewGroup)?.let { Ui.touchArea(b, it) } }
 
     /** The ripple this row was given, so it isn't made again on every bind (2.6). */
     private var ripple: android.graphics.drawable.Drawable? = null

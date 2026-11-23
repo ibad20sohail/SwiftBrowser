@@ -17,6 +17,11 @@ class NetworkTest {
         assertTrue(MobileData.onMobile(cellular, emptyList()))
         assertFalse(MobileData.onMobile(wifi, emptyList()))
         assertFalse(MobileData.onMobile(Net(vpn = false, wifi = true, cellular = true), emptyList()))
+        // Swift for Android 10: a phone's hotspot (a Wi-Fi Android says is metered) is mobile data, also behind a VPN.
+        val hotspot = Net(vpn = false, wifi = true, cellular = false, metered = true)
+        assertTrue(MobileData.onMobile(hotspot, emptyList()))
+        assertTrue(MobileData.onMobile(vpn, listOf(hotspot)))
+        assertFalse(MobileData.onMobile(vpn, listOf(hotspot, wifi)))
     }
 
     @Test

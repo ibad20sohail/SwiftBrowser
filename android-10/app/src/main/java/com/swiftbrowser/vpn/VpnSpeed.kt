@@ -10,8 +10,12 @@ import java.util.Locale
  * (VpnSpeedTest); Vpn does the measuring.
  */
 object VpnSpeed {
-    /** Cloudflare's speed server answers over plain http too (no certificates for Android 7 to doubt). */
-    const val URL = "http://speed.cloudflare.com/__down"
+    /**
+     * Cloudflare's speed server. Swift for Android 10: over https (Android 9 and later refuse plain
+     * http to apps like Swift, so the test measured nothing); the ping reuses the connection, so the
+     * secure handshake isn't in it.
+     */
+    const val URL = "https://speed.cloudflare.com/__down"
 
     /** How much a location may download: about 5 seconds at 40 Mbps on Wi-Fi; little on mobile data. */
     const val WIFI_BYTES = 25_000_000L

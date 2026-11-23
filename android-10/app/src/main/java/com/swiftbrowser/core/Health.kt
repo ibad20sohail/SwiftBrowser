@@ -14,6 +14,8 @@ import com.swiftbrowser.tabs.TabManager
  *  - memory every minute while Swift is on screen (the phone's, and each of Swift's processes);
  *  - the engine's own warnings and errors, read from Android's log (an app can read its own).
  * The watchdog and memory notes only run while Swift is on screen, so they cost nothing otherwise.
+ * Swift for Android 10: so does the log's reader (a process of its own, reading all the time); back on
+ * screen, it reads first what was written while Swift was away.
  */
 object Health {
     private const val MB = 1024L * 1024L
@@ -41,20 +43,28 @@ object Health {
      * kept meanwhile (crash lines still are; they don't name sites).
      */
     @Volatile var quiet = false
+        set(v) {
+            field = v
+            if (v) quietWhileAway = true
+        }
+
+    /** Swift for Android 10: incognito was open since the log's reader stopped: what was written meanwhile isn't read. */
+    @Volatile private var quietWhileAway = false
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
-        startEngineLog()
     }
 
-    /** Swift's screen is on screen: the watchdog and the memory notes run. */
+    /** Swift's screen is on screen: the watchdog, the memory notes and the engine log's reader run. */
     fun onScreen(visible: Boolean) {
         if (!::app.isInitialized) return
         if (!visible) {
             watching = false
             generation++
+            stopEngineLog()
             return
         }
+        startEngineLog()
         if (watching) return
         watching = true
         val mine = ++generation
@@ -227,11 +237,37 @@ object Health {
     private fun noise(tag: String, msg: String): Boolean =
         tag in NOISY_TAGS || NOISY_TEXT.any { msg.contains(it) } || msg.startsWith("\" {file:") || STACK_LINE.matches(msg.trim())
 
+    /** Swift for Android 10: the reader's run (a new one each time it starts), and when the last one stopped (ms). */
+    @Volatile private var logRun = 0
+    @Volatile private var logProcess: java.lang.Process? = null
+    @Volatile private var logStopped = 0L
+
+    @Synchronized
+    private fun stopEngineLog() {
+        logRun++
+        logStopped = System.currentTimeMillis()
+        logProcess?.destroy()
+        logProcess = null
+    }
+
+    @Synchronized
     private fun startEngineLog() {
+        if (logProcess != null) return
+        val run = ++logRun
+        val since = if (quietWhileAway) 0L else logStopped
+        quietWhileAway = quiet
         Thread({
             try {
-                // Only Swift's own processes' lines are visible to Swift; warnings and worse, from now on.
-                val p = ProcessBuilder("logcat", "-v", "brief", "-T", "1", "*:W").redirectErrorStream(true).start()
+                // Only Swift's own processes' lines are visible to Swift; warnings and worse, from now on
+                // (Swift for Android 10: or from when the reader last stopped, as seconds since 1970).
+                val from = if (since > 0) String.format(java.util.Locale.US, "%d.%03d", since / 1000, since % 1000) else "1"
+                val p = ProcessBuilder("logcat", "-v", "brief", "-T", from, "*:W").redirectErrorStream(true).start()
+                val current = synchronized(this) { (run == logRun).also { if (it) logProcess = p } }
+                if (!current) {
+                    // Stopped (or started again) meanwhile.
+                    p.destroy()
+                    return@Thread
+                }
                 var minute = 0L
                 var count = 0
                 var last = ""
@@ -258,7 +294,7 @@ object Health {
                     L.engine(level, text)
                 }
             } catch (e: Exception) {
-                L.w("The engine's messages can't be read", e)
+                if (run == logRun) L.w("The engine's messages can't be read", e)
             }
         }, "engine-log").apply {
             isDaemon = true

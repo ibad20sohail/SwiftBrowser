@@ -21,7 +21,7 @@ object SettingsSearch {
      * ("vibrat*": vibrate, vibration).
      */
     val SYNONYMS: Map<String, List<String>> = mapOf(
-        "battery" to listOf("battery saver", "lite", "data saver", "draw pages", "tabs kept", "sleep", "dark"),
+        "battery" to listOf("battery saver", "lite", "data saver", "tabs kept", "sleep", "dark"),
         "music" to listOf("playing", "background", "sleep", "audio"),
         "song" to listOf("playing", "background", "sleep"),
         "sound" to listOf("audio", "volume", "sound", "autoplay", "playing"),
@@ -29,9 +29,9 @@ object SettingsSearch {
         "ads" to listOf("ad", "block", "ublock", "cookie", "pop-up"),
         "advert*" to listOf("ad", "block", "ublock"),
         "popup" to listOf("pop-up", "cookie", "block"),
-        "slow" to listOf("lite", "speed", "draw pages", "tabs kept", "designed"),
-        "fast" to listOf("lite", "speed", "draw pages", "tabs kept"),
-        "smooth" to listOf("lite", "draw pages", "toolbar", "designed"),
+        "slow" to listOf("lite", "speed", "tabs kept"),
+        "fast" to listOf("lite", "speed", "tabs kept"),
+        "smooth" to listOf("lite", "toolbar"),
         "internet" to listOf("data", "wi-fi", "secure", "downloads"),
         "wifi" to listOf("wi-fi", "data"),
         "mobile" to listOf("data", "wi-fi"),
@@ -49,7 +49,7 @@ object SettingsSearch {
         "password" to listOf("site settings", "clear"),
         "location" to listOf("site settings", "vpn"),
         "desktop" to listOf("site settings", "desktop"),
-        "youtube" to listOf("playing", "background", "designed", "autoplay", "video"),
+        "youtube" to listOf("playing", "background", "autoplay", "video"),
         "film" to listOf("continue", "video", "download"),
         "movie" to listOf("continue", "video", "download"),
         "save" to listOf("download", "backup", "data saver"),

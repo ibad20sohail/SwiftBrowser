@@ -208,6 +208,8 @@ class HomeView @JvmOverloads constructor(
         mic = findViewById(R.id.home_mic)
         mic.setOnClickListener { listener?.onVoiceSearch() }
         Ui.pressable(mic, Motion.PRESS_ICON, morph = false)
+        // Swift for Android 10: a finger-sized place (the button is 44 dp).
+        (mic.parent as? ViewGroup)?.let { Ui.touchArea(mic, it) }
         scroll.setFadingEdgeLength(dp(BOTTOM_FADE_DP))
         scroll.setOnScrollChangeListener { _, _, y, _, _ ->
             news?.checkVisible()
@@ -651,6 +653,14 @@ class HomeView @JvmOverloads constructor(
                     true
                 }
                 v.setOnTouchListener { view, ev -> dragTouch(view, ev) }
+                // Swift for Android 10: TalkBack's "long press" (an action, no finger to let go) opens its
+                // menu at once; it started a drag that never ended.
+                androidx.core.view.ViewCompat.replaceAccessibilityAction(
+                    v, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK, "Shortcut options",
+                ) { view, _ ->
+                    listener?.onTileLongClicked(t, view)
+                    true
+                }
                 finishCell(v)
                 v.tag = t
                 tileViews += v

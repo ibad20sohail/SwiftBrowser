@@ -126,8 +126,9 @@ object PasswordsUi {
 
     /**
      * 3.0.11: this profile's passwords as a file in Google Password Manager's columns (PasswordsCsv),
-     * which Chrome and Firefox bring in, in the download folder as backups are. After the screen lock
-     * (one check lasts a minute) and a question that says plainly the file isn't locked.
+     * which Chrome and Firefox bring in. After the screen lock (one check lasts a minute) and a
+     * question that says plainly the file isn't locked. Swift for Android 10: in Swift's own storage
+     * for an hour (ExportUi), not the download folder other apps can read.
      */
     /** Swift's saved passwords into Google Password Manager: the export below, then Google's page that brings the file in ([open]). */
     fun toGoogle(a: Activity, check: (() -> Unit) -> Unit, open: () -> Unit) = export(a, check, open)
@@ -136,16 +137,16 @@ object PasswordsUi {
         check {
             Dialogs.confirm(
                 a, "Export your passwords?",
-                "Swift saves them in a file in your download folder. The file isn't locked: anyone who opens it can read all your " +
-                    "passwords, and other apps on your phone can open it. Delete it once you've moved them.",
+                "Swift makes a file of them that only Swift keeps, for an hour: you share it to where it should go, or give it " +
+                    "to Google's page. The file isn't locked: anyone who gets it can read all your passwords.",
                 "Export", danger = true,
             ) {
                 io.execute {
                     val file = try {
                         val logins = Passwords.read(com.swiftbrowser.core.Profiles.currentId).first
                         if (logins.isEmpty()) null
-                        else com.swiftbrowser.core.Backup.saveToDownloads(
-                            a, "Swift passwords", "csv", com.swiftbrowser.core.PasswordsCsv.write(logins.map { com.swiftbrowser.core.PasswordsCsv.Row(it.origin, it.username, it.password) }),
+                        else ExportUi.savePrivately(
+                            a, ExportUi.PASSWORDS, "csv", com.swiftbrowser.core.PasswordsCsv.write(logins.map { com.swiftbrowser.core.PasswordsCsv.Row(it.origin, it.username, it.password) }),
                         )
                     } catch (e: Exception) {
                         com.swiftbrowser.core.L.w("Passwords couldn't be exported (${e.javaClass.simpleName})")
@@ -156,10 +157,9 @@ object PasswordsUi {
                         if (file == null) {
                             Messages.show(a, "Swift couldn't export your passwords just now. Try again in a moment.", long = true)
                         } else if (then != null) {
-                            val where = com.swiftbrowser.download.Downloads.describe(file.parentFile ?: file)
-                            Messages.show(a, "Saved to $where › ${file.name}. On Google's page choose Import passwords, then this file.", "Open Google", long = true) { then() }
+                            Messages.show(a, "Ready. On Google's page choose Import passwords, then Select file: Swift offers the file.", "Open Google", long = true) { then() }
                         } else {
-                            ExportUi.saved(a, file, "text/csv")
+                            ExportUi.ready(a, file, "text/csv")
                         }
                     }
                 }

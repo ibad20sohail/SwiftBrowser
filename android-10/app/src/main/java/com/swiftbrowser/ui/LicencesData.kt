@@ -94,15 +94,6 @@ internal object LicencesData {
                 "exoplayer-dash, exoplayer-hls, extractor.",
         ),
         Component(
-            name = "desugar_jdk_libs",
-            version = "2.1.5",
-            licence = "GNU General Public License v2.0 with the Classpath Exception",
-            licenceUrl = "https://github.com/google/desugar_jdk_libs/blob/master/LICENSE",
-            home = "https://github.com/google/desugar_jdk_libs",
-            note = "A small part of OpenJDK's Java library (such as dates and times, which the VPN needs), " +
-                "built into the app because the VPN's library asks for it.",
-        ),
-        Component(
             name = "Error Prone annotations",
             version = "2.15.0",
             licence = "Apache License 2.0",

@@ -11,7 +11,10 @@ The patch:
     "page blocked" screen otherwise, and a blocked site (phishing, malware) shows a blank page,
   * makes js/cachestorage.js keep compiled lists and the filter snapshot only in
     uBO's fast IndexedDB cache, not a second time in extension storage (~25 MB),
-  * sizes the element picker for a phone (css/epicker-ui.css).
+  * sizes the element picker for a phone (css/epicker-ui.css),
+  * (Swift for Android 10) leaves out the URLhaus malware list (off by default, its bundled
+    copy gone: 13 MB of mostly Windows file links) and the pages Swift never shows (uBO's
+    popup, logger and devtools page). Run with --trim-only to do just that to the copy there.
 
 uBO's version string is left untouched (a 4-part version would switch uBO into
 dev-build mode). When the bridge changes, bump UBO_BRIDGE_REV in Engine.kt so the
@@ -144,6 +147,40 @@ def check_xpi(data, skip):
     print("Matches the file addons.mozilla.org published for", version)
 
 
+# Swift for Android 10: what Swift never shows or uses (see trim()).
+UNUSED_FILES = [
+    "popup-fenix.html", "js/popup-fenix.js", "css/popup-fenix.css",
+    "logger-ui.html", "js/logger-ui.js", "js/logger-ui-inspector.js", "css/logger-ui.css", "css/logger-ui-inspector.css",
+    "devtools.html", "js/devtools.js",
+]
+UNUSED_DIRS = ["assets/thirdparties/urlhaus-filter"]
+
+
+def trim():
+    """The URLhaus list off by default (uBO selects it on a first start, before Swift's own choice of
+    lists arrives) and without a bundled copy, and the pages Swift never shows, left out."""
+    assets_path = os.path.join(DEST, "assets", "assets.json")
+    with open(assets_path, encoding="utf-8") as f:
+        assets = json.load(f)
+    entry = assets.get("urlhaus-1")
+    if entry is not None:
+        entry["off"] = True
+        urls = entry.get("contentURL")
+        if isinstance(urls, list):
+            entry["contentURL"] = [u for u in urls if not u.startswith("assets/")]
+    with open(assets_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(assets, f, indent="\t", ensure_ascii=False)
+        f.write("\n")
+    for rel in UNUSED_FILES:
+        path = os.path.join(DEST, *rel.split("/"))
+        if os.path.isfile(path):
+            os.remove(path)
+    for rel in UNUSED_DIRS:
+        path = os.path.join(DEST, *rel.split("/"))
+        if os.path.isdir(path):
+            shutil.rmtree(path)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", default="1.77.0")
@@ -156,7 +193,12 @@ def main():
         "--skip-amo-check", action="store_true",
         help="don't compare the XPI's SHA-256 with the one addons.mozilla.org publishes",
     )
+    ap.add_argument("--trim-only", action="store_true", help="only leave out what Swift doesn't use (see trim())")
     args = ap.parse_args()
+    if args.trim_only:
+        trim()
+        print("Trimmed", DEST)
+        return
 
     data = open(args.xpi, "rb").read() if args.xpi else fetch(args.version)
     check_xpi(data, args.skip_amo_check)
@@ -233,6 +275,7 @@ def main():
         with open(picker_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(css.rstrip("\n") + "\n\n" + PICKER_CSS)
 
+    trim()
     print("uBlock Origin", manifest.get("version"), "installed to", DEST)
 
 

@@ -110,7 +110,7 @@ object TorrentSheet {
         a: Activity, link: String, bytes: ByteArray?, dialog: BottomSheetDialog, head: Head, body: LinearLayout,
         added: ((Downloads.Item) -> Unit)?,
     ) {
-        val ti = bytes?.let { runCatching { TorrentInfo.bdecode(it) }.getOrNull() }
+        val ti = bytes?.takeIf { com.swiftbrowser.torrent.TorrentLib.ensure(a) }?.let { runCatching { TorrentInfo.bdecode(it) }.getOrNull() }
         if (ti == null) {
             body.addView(Sheets.note(a, "No one sharing this torrent answered within a minute. You can add it anyway: it starts once someone shares it."))
             body.addView(button(a, "Add anyway") {
@@ -126,7 +126,7 @@ object TorrentSheet {
 
     /** A .torrent file's [data]; 3.0: [incognito] as for [magnet]. */
     fun file(a: Activity, data: ByteArray, incognito: Boolean = false, added: ((Downloads.Item) -> Unit)? = null) {
-        val ti = runCatching { TorrentInfo.bdecode(data) }.getOrNull()
+        val ti = if (com.swiftbrowser.torrent.TorrentLib.ensure(a)) runCatching { TorrentInfo.bdecode(data) }.getOrNull() else null
         if (ti == null || !ti.isValid) {
             Messages.show(a, "This isn't a torrent file Swift can read")
             return

@@ -107,7 +107,7 @@ object Torrents {
     private val worker by lazy { Handler(HandlerThread("torrents").apply { start() }.looper) }
     private val main = Handler(Looper.getMainLooper())
 
-    private var session: SessionManager? = null
+    @Volatile private var session: SessionManager? = null
 
     /** The torrents in libtorrent, by info hash: their row, and their handle once added. */
     private val active = HashMap<String, Long>()
@@ -131,7 +131,8 @@ object Torrents {
     fun init(ctx: Context) {
         app = ctx.applicationContext
         Vpn.addListener { reschedule() }
-        Power.batteryListeners += { reschedule() }
+        // Swift for Android 10: the battery only matters to torrents that run or wait.
+        Power.batteryListeners += { if (Downloads.all().any { it.kind == Downloads.KIND_TORRENT && (it.status == Downloads.RUNNING || it.status == Downloads.QUEUED) }) reschedule() }
     }
 
     private fun dir(): File = File(app.filesDir, "torrents").apply { mkdirs() }
@@ -141,8 +142,8 @@ object Torrents {
     /** 3.0: libtorrent's state between runs (the DHT's known nodes: magnet links find their files sooner). */
     private fun stateFile() = File(dir(), "session.state")
 
-    /** Where torrents save their files: the Torrents folder of the download folder. */
-    fun saveDir(): File = File(Downloads.directory(), "Torrents")
+    /** Where torrents save their files: the Torrents folder of the download folder (one that takes every kind of file). */
+    fun saveDir(): File = File(Downloads.anyKindDirectory(), "Torrents")
 
     fun hashOf(item: Downloads.Item): String? = item.extra.optString("hash").takeIf { it.isNotEmpty() }
 
@@ -173,6 +174,7 @@ object Torrents {
      * the one already there for the same torrent.
      */
     fun add(magnet: String?, data: ByteArray?, wanted: Set<Int>?): Downloads.Item? {
+        if (!TorrentLib.ensure(app)) return null
         val folder = saveDir()
         if (data != null) {
             val ti = try {
@@ -227,6 +229,7 @@ object Torrents {
 
     /** The metadata of [item]'s torrent, once known (blocking: a file read). */
     fun infoOf(item: Downloads.Item): TorrentInfo? {
+        if (!TorrentLib.ensure(app)) return null
         val hash = hashOf(item) ?: return null
         val f = torrentFile(hash)
         return if (f.exists()) runCatching { TorrentInfo(f) }.getOrNull() else null
@@ -295,6 +298,8 @@ object Torrents {
     /** The rows changed (added, paused, resumed) or the rules did: who runs is worked out again. */
     fun reschedule() {
         if (!::app.isInitialized) return
+        // Swift for Android 10: without torrents (and libtorrent stopped) there is nothing to do.
+        if (session == null && Downloads.all().none { it.kind == Downloads.KIND_TORRENT }) return
         worker.post { applyRules() }
     }
 
@@ -578,6 +583,7 @@ object Torrents {
 
     private fun ensureSession(): SessionManager? {
         session?.let { return it }
+        if (!TorrentLib.ensure(app)) return null
         return try {
             val s = SessionManager(false)
             s.addListener(listener)

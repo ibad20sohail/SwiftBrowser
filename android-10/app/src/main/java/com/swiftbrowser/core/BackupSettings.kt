@@ -63,6 +63,8 @@ object BackupSettings {
         // Privacy & security
         "https_only" to BOOLEAN, "secure_dns" to STRING,
         "safer_browsing" to BOOLEAN, "passwords_with_google" to BOOLEAN,
+        // Whether Swift offers to save addresses (the addresses themselves travel with the passwords, locked).
+        "address_offer" to BOOLEAN,
         // Per-site settings (lists of sites; text sizes as "site=size")
         "site_desktop" to SET, "site_autoplay" to SET, "site_location_allow" to SET, "site_location_block" to SET,
         "site_no_lite" to SET, "site_reader" to SET, "site_dark" to SET, "site_text_scale" to SET,
@@ -81,9 +83,10 @@ object BackupSettings {
 
     /**
      * Never in a backup, even if listed by mistake: the Private folder (its PIN check, tries and
-     * files), sign-ins and passwords, the VPN (its locations hold private keys).
+     * files), sign-ins and passwords, the VPN (its locations hold private keys). Swift for Android 10:
+     * "password_", not "password", so the choice of who saves passwords ("passwords_with_google") travels.
      */
-    private val NEVER = listOf("files_private_", "login_", "password", "vpn_")
+    private val NEVER = listOf("files_private_", "login_", "password_", "vpn_")
 
     /** The kind of value [key] holds when it is a setting backups carry, else null. */
     fun kindOf(key: String): String? {

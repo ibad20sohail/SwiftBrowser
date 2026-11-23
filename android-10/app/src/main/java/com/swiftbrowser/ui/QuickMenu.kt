@@ -256,11 +256,14 @@ class QuickMenu(private val a: MainActivity, private val root: FrameLayout) {
 
     init {
         panel.orientation = LinearLayout.VERTICAL
-        // Swift for Android 10 (the Floating look): a panel floating off the screen's edges, all its
-        // corners round, with a soft shadow.
-        panel.background = Floating.panel(a, color(R.color.sheet_bg))
-        Floating.shadow(panel, 16f)
-        panel.clipToOutline = true
+        panel.background = GradientDrawable().apply {
+            setColor(color(R.color.sheet_bg))
+            val r = dp(24).toFloat()
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+        }
+        panel.elevation = dp(16).toFloat()
+        // Its place above the rest, without a shadow: the scrim already sets it apart.
+        panel.outlineProvider = null
         // 3.0: no space under the page dots: their finger-sized places take it.
         panel.setPadding(0, dp(8), 0, 0)
         // Touches between the buttons stay in the menu instead of reaching the page.
@@ -362,9 +365,6 @@ class QuickMenu(private val a: MainActivity, private val root: FrameLayout) {
         panel.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(24)
-            leftMargin = dp(Floating.EDGE)
-            rightMargin = dp(Floating.EDGE)
-            bottomMargin = dp(Floating.EDGE)
         })
         // Turned while open: the menu takes the new screen's width (a phone's width when sideways).
         root.addOnLayoutChangeListener { _, l, _, r, _, oldL, _, oldR, _ ->
@@ -1420,15 +1420,13 @@ class QuickMenu(private val a: MainActivity, private val root: FrameLayout) {
      * its icon is the filled one (3.0.5: without the small tick at its corner).
      */
     private fun roundIcon(icon: Int, active: Boolean, size: Int = 48, fill: Int? = null): Drawable {
-        // Swift for Android 10 (the Floating look): an "off" button in its own soft colour, its icon in it.
-        val own = Floating.iconColour(a.resources.getResourceEntryName(icon))
         val circle = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(fill ?: if (active) onFill() else androidx.core.graphics.ColorUtils.setAlphaComponent(own, 0x26))
+            setColor(fill ?: if (active) onFill() else color(R.color.surface_alt))
         }
         // 3.0.4: on, the icon is filled too (Swift's icons are outlined, filled when on).
         val glyph = ContextCompat.getDrawable(a, OnIcons.of(icon, active))!!.mutate()
-        glyph.setTint(if (active) onInk() else if (fill != null) color(R.color.text_primary) else own)
+        glyph.setTint(if (active) onInk() else color(R.color.text_primary))
         return LayerDrawable(arrayOf(circle, glyph)).apply {
             setLayerSize(0, dp(size), dp(size))
             setLayerSize(1, dp(size * 22 / 48), dp(size * 22 / 48))

@@ -137,12 +137,10 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         prefs = SwiftApp.prefs
         val bg = color(R.color.settings_bg)
-        // Swift for Android 10 (the Floating look): the page is the look's soft gradient, the window's
-        // own (nothing fills the screen twice), with the rows' white cards on it.
-        val backdrop = Floating.backdropColours(this)
-        EdgeToEdge.statusColour(this, backdrop[0])
-        window.setBackgroundDrawable(Floating.backdrop(this))
-        Looks.paintNavigationBar(this, backdrop[2])
+        EdgeToEdge.statusColour(this, bg)
+        // 3.0.4: the page's colour is the window's own: the rows' pieces are drawn over it, and a slow
+        // graphics chip doesn't fill the screen twice under them.
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg))
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -476,7 +474,8 @@ class SettingsActivity : AppCompatActivity() {
             } finally {
                 buildingResults = false
             }
-            results.addView(card)
+            // In the chosen colours, as the topics' pages are.
+            results.addView(Palette.paint(card))
         }
     }
 
@@ -692,7 +691,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         def(Topic.BROWSING, "Pages", "Swipe from the edges", "back forward gesture") {
-            switch(R.drawable.ic_gesture, "Swipe from the edges", { "Swipe in from the left to go back, from the right to go forward" }, checked = { prefs.edgeSwipe }) {
+            switch(R.drawable.ic_gesture, "Swipe from the edges", { "Swipe in from the left to go back, from the right to go forward. Not with Android's swipe navigation: its back swipe has the edges" }, checked = { prefs.edgeSwipe }) {
                 prefs.edgeSwipe = it
             }
         }
@@ -1339,7 +1338,7 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(dp(Ui.ROW_INSET), dp(8), dp(12), dp(8))
         }
         row.addView(ImageView(this).apply {
-            // Swift for Android 10 (the Floating look): a rounded square in the row's own colour (setRowIcon).
+            background = Ui.circle(if (badge) Ui.accentContainer(this@SettingsActivity) else color(R.color.surface_alt))
             setPadding(dp(9), dp(9), dp(9), dp(9))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setRowIcon(this, icon, badge)
@@ -1373,11 +1372,11 @@ class SettingsActivity : AppCompatActivity() {
     /** A row's icon in the text colour, or a search engine's logo in its own colours. */
     private fun setRowIcon(image: ImageView, icon: Int, badge: Boolean) {
         image.setImageResource(icon)
-        val logo = SearchEngine.isLogo(icon)
-        // Every row in its own colour, Settings' topics too (the look's pictures); a search engine's logo keeps its own.
-        val fill = if (logo) color(R.color.surface_alt) else Floating.iconColour(resources.getResourceEntryName(icon))
-        image.background = Ui.shape(this, fill, 12)
-        image.imageTintList = if (logo) null else ColorStateList.valueOf(android.graphics.Color.WHITE)
+        image.imageTintList = if (SearchEngine.isLogo(icon)) {
+            null
+        } else {
+            ColorStateList.valueOf(if (badge) Ui.onAccentContainer(this) else color(R.color.text_primary))
+        }
     }
 
     /** The blocking levels side by side; the chosen one is explained below. */
@@ -1543,7 +1542,9 @@ class SettingsActivity : AppCompatActivity() {
         val options = ArrayList<Pair<String, String>>()
         options += "Phone storage › Download/Swift" to ""
         options += "Phone storage › Download" to android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS).path
-        options += "Phone storage › Movies" to android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES).path
+        // Swift for Android 10: Android 11 and later keep Movies for videos; other files go to Download/Swift then.
+        options += (if (android.os.Build.VERSION.SDK_INT >= 30) "Phone storage › Movies (videos; other files to Download/Swift)" else "Phone storage › Movies") to
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES).path
         Downloads.sdCardDirectory()?.let { options += "SD card › Swift's folder (deleted with Swift)" to it.path }
         val current = prefs.downloadFolder
         val labels = options.map { it.first } + "Another folder…"

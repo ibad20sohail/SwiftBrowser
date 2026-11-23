@@ -60,6 +60,9 @@ class TabSwitcherView @JvmOverloads constructor(
         fun onNewTab(incognito: Boolean)
         fun onNewTabInGroup(group: TabGroup)
         fun onSwitcherClosed()
+
+        /** Swift for Android 10: the grid covers the whole screen now (true), or is about to stop covering it. */
+        fun onSwitcherCovers(covers: Boolean) {}
     }
 
     var listener: Listener? = null
@@ -135,6 +138,8 @@ class TabSwitcherView @JvmOverloads constructor(
         Ui.pressable(newTab, Motion.PRESS_BUTTON)
         searchButton = findViewById(R.id.switcher_search)
         layoutButton = findViewById(R.id.switcher_layout)
+        // Swift for Android 10: finger-sized places for the bars' small buttons.
+        for (b in listOf<View>(searchButton, layoutButton, subAdd, subMore)) (b.parent as? ViewGroup)?.let { Ui.touchArea(b, it) }
         toggle = findViewById(R.id.switcher_toggle)
         toggleNormal = findViewById(R.id.toggle_normal)
         toggleIncognito = findViewById(R.id.toggle_incognito)
@@ -215,7 +220,7 @@ class TabSwitcherView @JvmOverloads constructor(
         visibility = View.VISIBLE
         alpha = 1f
         // The grid fades in around the open tab's picture, which stays solid as it shrinks.
-        fadeBackground(0, 255)
+        fadeBackground(0, 255) { listener?.onSwitcherCovers(true) }
         for (i in 0 until childCount) getChildAt(i).let { v ->
             if (v === zoomView) return@let
             v.alpha = 0f
@@ -262,6 +267,7 @@ class TabSwitcherView @JvmOverloads constructor(
     fun close(page: Rect? = null) {
         if (visibility != View.VISIBLE || closing) return
         closing = true
+        listener?.onSwitcherCovers(false)
         hideKeyboard()
         animate().cancel()
         val tab = TabManager.current
@@ -378,7 +384,8 @@ class TabSwitcherView @JvmOverloads constructor(
 
     private var backgroundAnim: android.animation.ValueAnimator? = null
 
-    private fun fadeBackground(from: Int, to: Int) {
+    /** [done]: Swift for Android 10, once it got there (not when stopped on the way). */
+    private fun fadeBackground(from: Int, to: Int, done: (() -> Unit)? = null) {
         backgroundAnim?.cancel()
         val bg = background ?: return
         bg.alpha = from
@@ -386,8 +393,34 @@ class TabSwitcherView @JvmOverloads constructor(
             duration = ZOOM_MS
             interpolator = Motion.standard
             addUpdateListener { bg.alpha = it.animatedValue as Int }
+            if (done != null) {
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    private var stopped = false
+
+                    override fun onAnimationCancel(animation: android.animation.Animator) {
+                        stopped = true
+                    }
+
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (!stopped && !closing) done()
+                    }
+                })
+            }
             start()
         }
+    }
+
+    /**
+     * Swift for Android 10: [v]'s rounded fill (the picture's place), made once and only recoloured;
+     * a new one was made for every card shown while the grid scrolled.
+     */
+    private fun setFill(v: View, fill: Int, radiusDp: Int) {
+        val d = v.background as? GradientDrawable
+        if (d != null && d.cornerRadius == Ui.dpf(context, radiusDp.toFloat())) {
+            if (d.color?.defaultColor != fill) d.setColor(fill)
+            return
+        }
+        v.background = Ui.shape(context, fill, radiusDp)
     }
 
     /** The page's colour going from [from] to [to], over the same time as the page's own move. */
@@ -696,8 +729,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private fun applyPage() {
         val dark = showingIncognito
         backgroundAnim?.cancel()
-        // Swift for Android 10 (the Floating look): the tabs on the look's soft gradient (incognito stays dark).
-        if (dark) setBackgroundColor(color(R.color.incognito_bg)) else background = Floating.backdrop(context)
+        setBackgroundColor(color(if (dark) R.color.incognito_bg else R.color.switcher_bg))
         val text = color(if (dark) R.color.incognito_text else R.color.text_primary)
         // "New tab" is a tonal pill button.
         val pillText = color(if (dark) R.color.incognito_text else Looks.accent.onContainer)
@@ -1091,6 +1123,8 @@ class TabSwitcherView @JvmOverloads constructor(
             Ui.pressable(sound, Motion.PRESS_ICON)
             // 3.0: a finger-sized place to close it; the 40 dp button fits its title row.
             Ui.touchArea(close, view as ViewGroup)
+            // Swift for Android 10: and to mute it.
+            Ui.touchArea(sound, view)
         }
     }
 
@@ -1112,6 +1146,9 @@ class TabSwitcherView @JvmOverloads constructor(
             thumbBox.clipToOutline = true
             Ui.pressable(close, Motion.PRESS_ICON)
             Ui.pressable(sound, Motion.PRESS_ICON)
+            // Swift for Android 10: finger-sized places for the small buttons.
+            Ui.touchArea(close, view as ViewGroup)
+            Ui.touchArea(sound, view)
         }
     }
 
@@ -1315,7 +1352,7 @@ class TabSwitcherView @JvmOverloads constructor(
             h.title.setTextColor(color(if (dark) R.color.incognito_text else R.color.text_primary))
             // 3.0.3: a rounded background, not a plain colour: the picture is clipped to it, so its
             // corners stay inside the card's rounded border and the open tab's ring (3.0.5: nesting them).
-            h.thumbBox.background = Ui.shape(context, color(if (dark) R.color.incognito_bg else R.color.tab_thumb_bg), Corners.nested(CARD_RADIUS, CARD_GAP))
+            setFill(h.thumbBox, color(if (dark) R.color.incognito_bg else R.color.tab_thumb_bg), Corners.nested(CARD_RADIUS, CARD_GAP))
             h.selected.visibility = if (card.current) View.VISIBLE else View.GONE
             if (card.current) h.selected.background = ring()
             bindTitle(h, card, icon = true)
@@ -1486,7 +1523,7 @@ class TabSwitcherView @JvmOverloads constructor(
             setCard(h.itemView, dark, ROW_RADIUS)
             h.itemView.scaleX = 1f
             h.itemView.scaleY = 1f
-            h.thumbBox.background = Ui.shape(context, color(if (dark) R.color.incognito_bg else R.color.tab_thumb_bg), Corners.nested(ROW_RADIUS, ROW_GAP))
+            setFill(h.thumbBox, color(if (dark) R.color.incognito_bg else R.color.tab_thumb_bg), Corners.nested(ROW_RADIUS, ROW_GAP))
             h.title.setTextColor(color(if (dark) R.color.incognito_text else R.color.text_primary))
             h.host.setTextColor(color(if (dark) R.color.incognito_hint else R.color.text_secondary))
             // Always the ring, shown for the open tab (and for the row a dragged tab is about to join).
@@ -1555,7 +1592,7 @@ class TabSwitcherView @JvmOverloads constructor(
             h.itemView.scaleY = 1f
             val groupColor = color(TabGroup.colorRes(card.color))
             val surface = color(if (dark) R.color.incognito_url else R.color.tab_card_bg)
-            h.thumbBox.background = Ui.shape(context, Tones.mix(groupColor, surface, 0.82), Corners.nested(ROW_RADIUS, ROW_GAP))
+            setFill(h.thumbBox, Tones.mix(groupColor, surface, 0.82), Corners.nested(ROW_RADIUS, ROW_GAP))
             h.thumb.setImageDrawable(null)
             h.placeholder.visibility = View.VISIBLE
             h.placeholder.setImageResource(R.drawable.ic_layers)

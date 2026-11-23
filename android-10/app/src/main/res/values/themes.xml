@@ -22,9 +22,6 @@
         <item name="colorSurfaceContainerHighest">@color/surface_alt</item>
         <!-- No automatic tinting of raised surfaces (dialogs, sheets): Swift's colours as they are. -->
         <item name="elevationOverlayEnabled">false</item>
-        <!-- Swift for Android 10 (the Floating look): soft shadows a little stronger than Android's, so floating bars and panels stand off the page. -->
-        <item name="android:ambientShadowAlpha">0.07</item>
-        <item name="android:spotShadowAlpha">0.24</item>
         <item name="colorOutline">@color/outline</item>
         <item name="colorOutlineVariant">@color/divider</item>
         <item name="colorControlNormal">@color/text_secondary</item>
@@ -195,8 +192,7 @@
     </style>
 
     <style name="Swift.BottomSheetStyle" parent="Widget.Material3.BottomSheet.Modal">
-        <!-- The Floating look: clear; the sheet's floating panel inside has the colour (Sheets.sheet). -->
-        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="backgroundTint">@color/sheet_bg</item>
         <item name="shapeAppearance">@style/Swift.SheetShape</item>
     </style>
 
@@ -240,7 +236,7 @@
 
     <style name="Swift.DialogShape" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">30dp</item>
+        <item name="cornerSize">24dp</item>
     </style>
 
     <!-- 3.0.5: as a bottom sheet's title (the type scale's TITLE, bold), not a size of its own. -->
@@ -315,19 +311,6 @@
         <item name="colorAccent">@color/accent_green</item>
         <item name="colorControlActivated">@color/accent_green</item>
         <item name="android:colorAccent">@color/accent_green</item>
-    </style>
-    <style name="ThemeOverlay.Swift.Accent.Violet" parent="">
-        <item name="colorPrimary">@color/accent_violet</item>
-        <item name="colorOnPrimary">@color/on_accent_violet</item>
-        <item name="colorPrimaryContainer">@color/accent_violet_container</item>
-        <item name="colorOnPrimaryContainer">@color/on_accent_violet_container</item>
-        <item name="colorSecondary">@color/accent_violet</item>
-        <item name="colorOnSecondary">@color/on_accent_violet</item>
-        <item name="colorSecondaryContainer">@color/accent_violet_container</item>
-        <item name="colorOnSecondaryContainer">@color/on_accent_violet_container</item>
-        <item name="colorAccent">@color/accent_violet</item>
-        <item name="colorControlActivated">@color/accent_violet</item>
-        <item name="android:colorAccent">@color/accent_violet</item>
     </style>
     <style name="ThemeOverlay.Swift.Accent.Purple" parent="">
         <item name="colorPrimary">@color/accent_purple</item>

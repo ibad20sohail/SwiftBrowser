@@ -55,7 +55,7 @@ class Prefs(ctx: Context) {
 
     /** 3.0.4: behind the home page: "" Swift's colour, a gradient's name, "accent" or "picture" (HomeBackground). */
     var homeBackground: String
-        get() = sp.getString(HOME_BACKGROUND, "floating") ?: "floating"
+        get() = sp.getString(HOME_BACKGROUND, "") ?: ""
         set(v) = sp.edit { putString(HOME_BACKGROUND, v) }
 
 
@@ -123,7 +123,7 @@ class Prefs(ctx: Context) {
 
     /** The accent colour's key (Accent.key): one of the presets, or "custom" ([accentCustom]). */
     var accent: String
-        get() = sp.getString(ACCENT, "violet") ?: "violet"
+        get() = sp.getString(ACCENT, "blue") ?: "blue"
         set(v) = sp.edit { putString(ACCENT, v) }
 
     /** 2.3: the colour picked for a custom accent. */
@@ -140,9 +140,9 @@ class Prefs(ctx: Context) {
         get() = sp.getInt(LIGHT_BG_CUSTOM, 0xFFFCF8F0.toInt())
         set(v) = sp.edit { putInt(LIGHT_BG_CUSTOM, v) }
 
-    /** 2.3: the background in dark mode: "violet" (the Floating look's), "grey", "black", "navy", "warm" or "custom" ([darkBgCustom]). */
+    /** 2.3: the background in dark mode: "grey", "black", "navy", "warm" or "custom" ([darkBgCustom]). */
     var darkBg: String
-        get() = sp.getString(DARK_BG, "violet") ?: "violet"
+        get() = sp.getString(DARK_BG, "grey") ?: "grey"
         set(v) = sp.edit { putString(DARK_BG, v) }
 
     var darkBgCustom: Int
@@ -205,7 +205,7 @@ class Prefs(ctx: Context) {
 
     /** The address bar at the bottom of the screen, easier to reach with one hand. */
     var toolbarAtBottom: Boolean
-        get() = sp.getBoolean(TOOLBAR_BOTTOM, true)
+        get() = sp.getBoolean(TOOLBAR_BOTTOM, false)
         set(v) = sp.edit { putBoolean(TOOLBAR_BOTTOM, v) }
 
     var pullToRefresh: Boolean

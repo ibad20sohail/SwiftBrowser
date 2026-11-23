@@ -46,6 +46,14 @@ class SwiftApp : Application() {
         com.swiftbrowser.ui.AppFont.install(this)
         db = Db(this)
         com.swiftbrowser.ui.Looks.start()
+        // Phones with plenty of memory and a graphics chip that draws fast show sites as designed.
+        prefs.autoSitesAsDesigned = !GpuInfo.isSlowChip(GpuInfo.renderer(this)) && totalMemory() >= 3_500_000_000L
+        // 3.0.8: sign-ins to sites a restored backup brought, into the engine's file before it reads it.
+        com.swiftbrowser.core.BackupSecrets.importAtStart(this)
+        // Swift for Android 10: the engine first. It starts on its own threads, so it loads while Swift
+        // reads its tabs, downloads and lists below (they came first, and the engine waited for them).
+        // What it calls back with comes after this, on the main thread.
+        Engine.init(this, prefs)
         Profiles.init(db, prefs)
         AdBlock.init(prefs, db)
         Downloads.init(this, db, prefs)
@@ -54,11 +62,6 @@ class SwiftApp : Application() {
         Thumbnails.init(this)
         TabManager.init(db, prefs)
         Thumbnails.cleanup(TabManager.tabs.map { it.id }.toSet())
-        // Phones with plenty of memory and a graphics chip that draws fast show sites as designed.
-        prefs.autoSitesAsDesigned = !GpuInfo.isSlowChip(GpuInfo.renderer(this)) && totalMemory() >= 3_500_000_000L
-        // 3.0.8: sign-ins to sites a restored backup brought, into the engine's file before it reads it.
-        com.swiftbrowser.core.BackupSecrets.importAtStart(this)
-        Engine.init(this, prefs)
         com.swiftbrowser.engine.DataSaver.init(this)
         com.swiftbrowser.engine.DataUsage.init()
         com.swiftbrowser.engine.Power.init(this)
@@ -68,6 +71,8 @@ class SwiftApp : Application() {
         com.swiftbrowser.torrent.Torrents.init(this)
         com.swiftbrowser.core.Health.init(this)
         com.swiftbrowser.core.Storage.trimOwnCache(this)
+        // Swift for Android 10: a passwords file exported more than an hour ago goes.
+        com.swiftbrowser.ui.ExportUi.clean(this)
         // 3.0.2: whether any of Swift's screens shows (the browser, Settings, Files, the player...).
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var started = 0
@@ -75,6 +80,7 @@ class SwiftApp : Application() {
             override fun onActivityStarted(activity: Activity) {
                 if (started++ == 0) {
                     TabManager.inSight(true)
+                    com.swiftbrowser.engine.DataUsage.inSight(true)
                     // 3.0.6: downloads Android stopped after its 6 hours a day in the background go on
                     // (Android counts them again from the moment Swift is on screen).
                     Downloads.resumeAfterAndroidLimit()
@@ -87,6 +93,7 @@ class SwiftApp : Application() {
                 started = (started - 1).coerceAtLeast(0)
                 if (started == 0) {
                     TabManager.inSight(false)
+                    com.swiftbrowser.engine.DataUsage.inSight(false)
                     // 3.0.7: Swift's own temporary files keep to their share of the cache size.
                     com.swiftbrowser.core.Storage.trimOwnCache(this@SwiftApp)
                     // 3.0.8: the copy for the Google backup, at most every 12 hours, if it's on.

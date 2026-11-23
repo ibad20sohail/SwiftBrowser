@@ -118,13 +118,11 @@ abstract class ListActivity : AppCompatActivity() {
      * slow graphics chip.
      */
     private fun pageLook() {
-        // Swift for Android 10 (the Floating look): the look's soft gradient, the window's own.
-        val backdrop = Floating.backdropColours(this)
-        window.setBackgroundDrawable(Floating.backdrop(this))
+        val bg = Palette.color(this, R.color.settings_bg)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg))
         (toolbar.parent as View).background = null
         toolbar.background = null
-        EdgeToEdge.statusColour(this, backdrop[0])
-        Looks.paintNavigationBar(this, backdrop[2])
+        EdgeToEdge.statusColour(this, bg)
     }
 
     /**
@@ -494,14 +492,23 @@ class HistoryActivity : ListActivity() {
             rows = rows + page
             hasMore = page.size == PAGE
             loadingMore = false
-            render()
+            render(appended = true)
         }
     }
 
-    /** [animated]: a removal or its Undo, so only those rows move (typing and paging just show the new list). */
-    private fun render(animated: Boolean = false) {
+    /**
+     * [animated]: a removal or its Undo, so only those rows move (typing just shows the new list).
+     * Swift for Android 10: [appended]: the next page came, so only its rows are added (every row of
+     * the list was made again for each page).
+     */
+    private fun render(animated: Boolean = false, appended: Boolean = false) {
         val shown = rows.filter { r -> r.id !in hiddenIds && hiddenDays.none { r.lastVisit >= it.first && r.lastVisit < it.second } }
-        if (animated) adapter.submit(byDay(shown)) else adapter.items = byDay(shown)
+        val items = byDay(shown)
+        when {
+            animated -> adapter.submit(items)
+            appended -> adapter.append(items)
+            else -> adapter.items = items
+        }
         // 3.0: too few left to fill the screen (a day deleted, say) while there are more: the next ones.
         if (shown.size < 40 && hasMore) list.post { loadMore() }
         if (query.isBlank()) {
@@ -605,6 +612,21 @@ class HistoryActivity : ListActivity() {
             val old = shown
             shown = newItems
             ListChanges.dispatch(list, this, old.size, newItems.size, { o, n -> sameRow(old[o], newItems[n]) })
+        }
+
+        /**
+         * Swift for Android 10: [newItems] are those shown with more after them (the next page): only
+         * the new ones are made, and the last one before them is drawn again (its group may go on).
+         */
+        fun append(newItems: List<Any>) {
+            val before = shown.size
+            shown = newItems
+            if (newItems.size < before) {
+                notifyDataSetChanged()
+                return
+            }
+            if (before > 0) notifyItemChanged(before - 1)
+            notifyItemRangeInserted(before, newItems.size - before)
         }
 
         private fun sameRow(a: Any, b: Any) = when {
@@ -1406,8 +1428,8 @@ class DownloadsActivity : ListActivity() {
         val name: TextView = v.findViewById(R.id.dl_name)
         val progress: ProgressBar = v.findViewById<ProgressBar>(R.id.dl_progress).also { ProgressLine.apply(it) }
         val status: TextView = v.findViewById(R.id.dl_status)
-        val action: ImageButton = v.findViewById(R.id.dl_action)
-        val more: ImageButton = v.findViewById(R.id.dl_more)
+        val action: ImageButton = v.findViewById<ImageButton>(R.id.dl_action).also { b -> (b.parent as? ViewGroup)?.let { Ui.touchArea(b, it) } }
+        val more: ImageButton = v.findViewById<ImageButton>(R.id.dl_more).also { b -> (b.parent as? ViewGroup)?.let { Ui.touchArea(b, it) } }
 
         /** Where the status goes: full width under the buttons while a bar shows, else beside them. */
         val body: ViewGroup = v.findViewById(R.id.dl_body)

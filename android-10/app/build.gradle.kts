@@ -78,8 +78,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // Newer Java classes (java.time) that the WireGuard library uses and Android 7 lacks.
-        isCoreLibraryDesugaringEnabled = true
+        // Swift for Android 10: no desugaring. Android 10 has the newer Java classes (java.time) the
+        // WireGuard library uses, and the library doesn't ask for it.
     }
 
     buildFeatures {
@@ -90,6 +90,11 @@ android {
         // The default pattern drops folders starting with "_", which removes uBlock Origin's
         // _locales folder and makes GeckoView reject the extension.
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+        // Swift for Android 10: the engine's omni.ja uncompressed, as Firefox has it: the engine reads it
+        // straight from the APK instead of unpacking parts of it into each of its processes' memory.
+        noCompress += "ja"
+        // Swift is in English: the libraries' own texts in other languages stay out.
+        localeFilters += "en"
     }
 
     packaging {
@@ -98,8 +103,10 @@ android {
             // straight from it instead of unpacking a second copy: the APK file is larger, but the
             // installed app takes about 60 MB less space on the phone.
             useLegacyPackaging = false
-            // Only used to analyse crash dumps for Mozilla's crash reporter, which Swift doesn't use.
+            // Only used to analyse crash dumps for Mozilla's crash reporter, which Swift doesn't use;
+            // Swift for Android 10: so is libcrashtools (6 MB), which nothing in the engine loads.
             excludes += "**/libminidump_analyzer.so"
+            excludes += "**/libcrashtools.so"
         }
     }
 
@@ -111,6 +118,65 @@ android {
 
 // Configurations for one flavour + build type combination must be declared before use.
 val emuDebugImplementation: Configuration = configurations.maybeCreate("emuDebugImplementation")
+
+/**
+ * Swift for Android 10: libtorrent's native library (14-16 MB) is kept compressed in the APK, as the
+ * asset torrent/libtorrent4j.bin (a .so would be stored uncompressed), not among the native libraries (stored uncompressed, see packaging):
+ * the APK is about 9 MB smaller. Swift unpacks it the first time torrents are used (TorrentLib).
+ * By flavour: libtorrent4j's artifact for it, and the ABI folder the library is in.
+ */
+val torrentNative = mapOf("phone" to ("arm" to "armeabi-v7a"), "phone64" to ("arm64" to "arm64-v8a"), "emu" to ("x86_64" to "x86_64"))
+for (flavor in torrentNative.keys) {
+    configurations.maybeCreate("torrentLib${flavor.replaceFirstChar { it.uppercase() }}").apply {
+        isCanBeConsumed = false
+        isTransitive = false
+    }
+}
+
+abstract class TorrentLibAsset : DefaultTask() {
+    @get:InputFiles
+    abstract val jars: ConfigurableFileCollection
+
+    @get:Input
+    abstract val abi: Property<String>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @get:javax.inject.Inject
+    abstract val files: FileSystemOperations
+
+    @get:javax.inject.Inject
+    abstract val archives: ArchiveOperations
+
+    @TaskAction
+    fun copy() {
+        val folder = abi.get()
+        val jarFiles = jars.files
+        files.sync {
+            into(output)
+            includeEmptyDirs = false
+            for (jar in jarFiles) {
+                from(archives.zipTree(jar)) {
+                    include("lib/$folder/libtorrent4j.so")
+                    eachFile { path = "torrent/libtorrent4j.bin" }
+                }
+            }
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val flavor = variant.flavorName ?: return@onVariants
+        val native = torrentNative[flavor] ?: return@onVariants
+        val task = tasks.register<TorrentLibAsset>("torrentLibAsset${variant.name.replaceFirstChar { it.uppercase() }}") {
+            jars.from(configurations.named("torrentLib${flavor.replaceFirstChar { it.uppercase() }}"))
+            abi.set(native.second)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, TorrentLibAsset::output)
+    }
+}
 
 dependencies {
     // Firefox engine, kept up to date with Firefox (Swift for Android 7 stays on 143, its last).
@@ -141,10 +207,8 @@ dependencies {
     // 2.1.0-38: from 2.1.0-39 on the native library is built for Android 9.)
     val libtorrent4j = "2.1.0-39"
     implementation("org.libtorrent4j:libtorrent4j:$libtorrent4j")
-    "phoneImplementation"("org.libtorrent4j:libtorrent4j-android-arm:$libtorrent4j")
-    "phone64Implementation"("org.libtorrent4j:libtorrent4j-android-arm64:$libtorrent4j")
-    "emuImplementation"("org.libtorrent4j:libtorrent4j-android-x86_64:$libtorrent4j")
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // Swift for Android 10: its native library goes in as a compressed asset (see TorrentLibAsset below).
+    for ((flavor, native) in torrentNative) "torrentLib${flavor.replaceFirstChar { it.uppercase() }}"("org.libtorrent4j:libtorrent4j-android-${native.first}:$libtorrent4j")
     // 3.0: the home page picture's EXIF (its turn), read the same way on every Android version.
     implementation("androidx.exifinterface:exifinterface:1.4.2")
 

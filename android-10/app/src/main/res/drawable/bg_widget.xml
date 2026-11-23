@@ -3,5 +3,5 @@
      Swift's background colour, light or dark (the slight see-through stays). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#F2FFFFFF" />
-    <corners android:radius="30dp" />
+    <corners android:radius="28dp" />
 </shape>

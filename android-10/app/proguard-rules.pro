@@ -13,11 +13,10 @@
 -keepnames class org.yaml.snakeyaml.**
 
 # GeckoView's native code (libxul) looks up its Java classes and members through JNI at
-# startup. Shrinking or renaming them crashes the engine (SIGSEGV in the launcher thread),
-# so keep the engine's Java side exactly as shipped.
--keep class org.mozilla.** { *; }
--keep interface org.mozilla.** { *; }
--keep class org.webrtc.** { *; }
+# startup. Swift for Android 10: GeckoView's own rules (in its AAR, as Firefox ships with) keep
+# exactly those (@WrapForJNI, @JNITarget, @ReflectionTarget, @WebRTCJNITarget, the
+# org.mozilla.geckoview API); keeping every class of org.mozilla and org.webrtc whole, as Swift
+# did, kept about 0.5 MB of code nothing uses.
 -dontwarn org.mozilla.**
 
 # 2.9.2, torrents (libtorrent4j). Its native library calls back into the generated SWIG classes

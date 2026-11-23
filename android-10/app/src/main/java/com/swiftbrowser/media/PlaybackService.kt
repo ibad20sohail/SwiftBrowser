@@ -43,6 +43,10 @@ class PlaybackService : Service() {
 
     /** What the media session and the notification show now: an update that changes neither sends neither again (2.6). */
     private var shownMeta: Meta? = null
+
+    /** Swift for Android 10: what Android was last told of where the media is (it works the position out itself from it). */
+    private class Told(val playing: Boolean, val rate: Float, val positionMs: Long, val at: Long)
+    private var told: Told? = null
     private var shownLook: Look? = null
     private var foreground = false
 
@@ -172,21 +176,27 @@ class PlaybackService : Service() {
     private fun updateSession(tab: Tab, title: String, subtitle: String, art: Bitmap?) {
         val s = mediaSession()
         val position = Playback.position
-        val state = PlaybackState.Builder()
-            .setActions(
-                PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-                    PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
-                    PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND or
-                    PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP,
-            )
-            .setState(
-                if (tab.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
-                ((position?.position ?: 0.0) * 1000).toLong(),
-                if (tab.playing) (position?.playbackRate ?: 1.0).toFloat() else 0f,
-                SystemClock.elapsedRealtime(),
-            )
-            .build()
-        s.setPlaybackState(state)
+        // Swift for Android 10: Android works the position out itself while it plays, so it is told
+        // again only when that changes (play, pause, another speed, a jump), not at every report.
+        val playing = tab.playing
+        val rate = if (playing) (position?.playbackRate ?: 1.0).toFloat() else 0f
+        val positionMs = ((position?.position ?: 0.0) * 1000).toLong()
+        val at = SystemClock.elapsedRealtime()
+        val last = told
+        val drift = if (last == null) Long.MAX_VALUE else kotlin.math.abs(positionMs - (last.positionMs + ((at - last.at) * last.rate).toLong()))
+        if (last == null || last.playing != playing || last.rate != rate || drift > 1_500L) {
+            val state = PlaybackState.Builder()
+                .setActions(
+                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+                        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+                        PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND or
+                        PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP,
+                )
+                .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, positionMs, rate, at)
+                .build()
+            s.setPlaybackState(state)
+            told = Told(playing, rate, positionMs, at)
+        }
         // The picture travels to Android with the metadata: only sent again when something in it changed.
         val duration = position?.duration?.takeIf { it > 0 }
         val now = Meta(title, subtitle, art, duration?.toLong() ?: 0L)
@@ -288,6 +298,7 @@ class PlaybackService : Service() {
         }
         session = null
         shownMeta = null
+        told = null
         shownLook = null
         foreground = false
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -302,6 +313,7 @@ class PlaybackService : Service() {
         setNoisyWatch(false)
         session?.release()
         session = null
+        told = null
         // A paused tab's notification isn't tied to the service; it goes with it all the same.
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         super.onDestroy()

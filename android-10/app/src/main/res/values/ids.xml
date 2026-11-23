@@ -18,4 +18,8 @@
     <item name="row_image" type="id" />
     <!-- 3.0.4 Piece: a grouped row's rounded background and its corners. -->
     <item name="group_piece" type="id" />
+    <!-- Swift for Android 10 EdgeToEdge: a screen's bars' room, on its decor view. -->
+    <item name="edge_to_edge" type="id" />
+    <!-- Swift for Android 10 Ui.touchArea: a host's finger-sized places for its small buttons. -->
+    <item name="touch_areas" type="id" />
 </resources>

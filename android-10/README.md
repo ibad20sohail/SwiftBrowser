@@ -166,10 +166,7 @@ VPN. Only Swift's traffic goes through it; other apps keep their own connection.
 
 ### Look
 
-- **The Floating look**: the address bar is a pill floating at the bottom of the screen; menus,
-  sheets and dialogs float over the page with big round corners and soft shadows (frosted, with the
-  page behind blurred, on Android 12 and later); Swift's own pages sit on a soft violet to coral
-  gradient. Violet is the default accent, and the logo is a globe with a fast orbit.
+- **The logo** is a globe with a fast orbit: in Swift in your accent colour, white on dark as the app icon.
 - **Google Sans Flex** (one variable font) for all of Swift's own text, Android's and Material's parts too, and one icon style, Google's Material Symbols
   Rounded: outlined, filled when something is on.
 - **Light, dark, or dark at night** (7 pm to 7 am), changing with a smooth fade. Sites that support
@@ -294,7 +291,6 @@ The app lists every part with its licence and home page under About Swift → Op
 - uBlock Origin is GPLv3; the bundled copy is modified by adding `js/swift-bridge.js`, two
   permissions and one web-accessible page (its "page blocked" screen) to its manifest, and the
   storage and picker tweaks listed in `tools/update_ublock.py`.
-- desugar_jdk_libs is GPLv2 with the Classpath Exception.
 - Apache 2.0: AndroidX and Media3, Material Components, Kotlin and kotlinx, the WireGuard tunnel
   library, ZXing and ZXing Android Embedded, Guava, SnakeYAML, Readability.
 - MIT: libtorrent4j.

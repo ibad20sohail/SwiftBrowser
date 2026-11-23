@@ -14,7 +14,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -105,19 +104,7 @@ object Sheets {
             addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, if (footer != null) 0 else ViewGroup.LayoutParams.WRAP_CONTENT, if (footer != null) 1f else 0f))
             if (footer != null) addView(footer)
         }
-        // Swift for Android 10 (the Floating look): the sheet floats, a rounded panel off the screen's
-        // edges with a soft shadow; frosted, with the page behind blurred, where Android can blur.
-        box.background = Floating.panel(ctx, ctx.color(R.color.sheet_bg), frosted = Floating.canBlur(ctx))
-        Floating.shadow(box, 10f)
-        box.clipToOutline = true
-        val holder = FrameLayout(ctx).apply {
-            clipToPadding = false
-            clipChildren = false
-            setPadding(ctx.dp(Floating.EDGE), ctx.dp(6), ctx.dp(Floating.EDGE), ctx.dp(Floating.EDGE))
-            addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        dialog.setContentView(holder)
-        Floating.blurBehind(dialog.window, ctx)
+        dialog.setContentView(box)
         if (expand) {
             dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
             dialog.behavior.skipCollapsed = true

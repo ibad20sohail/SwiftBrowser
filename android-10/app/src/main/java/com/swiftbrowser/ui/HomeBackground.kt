@@ -42,8 +42,6 @@ object HomeBackground {
     class Preset(val key: String, val label: String, val light: IntArray, val dark: IntArray)
 
     val PRESETS = listOf(
-        // Swift for Android 10: the Floating look's own (the default), violet to coral.
-        Preset("floating", "Floating", intArrayOf(0xFFE9E6FF.toInt(), 0xFFFFEDE4.toInt()), intArrayOf(0xFF1B1838.toInt(), 0xFF2A1A24.toInt())),
         Preset("dawn", "Dawn", intArrayOf(0xFFFFE0D0.toInt(), 0xFFF7D2E4.toInt()), intArrayOf(0xFF3A2430.toInt(), 0xFF2A2238.toInt())),
         Preset("sea", "Sea", intArrayOf(0xFFD0EFF2.toInt(), 0xFFD9E4FF.toInt()), intArrayOf(0xFF0E2F37.toInt(), 0xFF132036.toInt())),
         Preset("forest", "Forest", intArrayOf(0xFFDAF1DC.toInt(), 0xFFE8F0D2.toInt()), intArrayOf(0xFF132E1D.toInt(), 0xFF1C2A17.toInt())),

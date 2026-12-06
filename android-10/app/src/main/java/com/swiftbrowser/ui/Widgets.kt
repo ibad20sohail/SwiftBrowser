@@ -242,6 +242,8 @@ object Immersive {
         if (window == null || flags and View.SYSTEM_UI_FLAG_FULLSCREEN == 0) {
             d.show()
             paintColors(d)
+            // 3.2.0: one that opens over a locked screen waits under the lock's cover (AppLock).
+            AppLock.onDialog(activity, d)
             return
         }
         window.setFlags(
@@ -257,6 +259,7 @@ object Immersive {
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         paintColors(d)
+        AppLock.onDialog(activity, d)
     }
 
     /** The chosen colours (2.3): a sheet's background, a dialog's buttons and list ticks. */

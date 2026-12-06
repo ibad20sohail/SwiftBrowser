@@ -299,6 +299,25 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit { putBoolean(HTTPS_ONLY, v) }
 
     /**
+     * 3.2.0: open incognito tabs ask for the phone's fingerprint or screen lock once Swift has been
+     * left (ui.AppLock, LockRules). Off at first, like the two below; none of them goes into a backup,
+     * so restoring one can't turn a lock off.
+     */
+    var lockIncognito: Boolean
+        get() = sp.getBoolean("lock_incognito", false)
+        set(v) = sp.edit { putBoolean("lock_incognito", v) }
+
+    /** 3.2.0: all of Swift asks for it when it starts, or comes back after more than a minute away. */
+    var lockApp: Boolean
+        get() = sp.getBoolean("lock_app", false)
+        set(v) = sp.edit { putBoolean("lock_app", v) }
+
+    /** 3.2.0: the saved passwords ask for it with Swift's own question before they show (Settings → Saved passwords). */
+    var lockPasswords: Boolean
+        get() = sp.getBoolean("lock_passwords", false)
+        set(v) = sp.edit { putBoolean("lock_passwords", v) }
+
+    /**
      * 3.0: Safer browsing: web pages run without the engine's JavaScript compilers and WebAssembly,
      * the usual way into an old browser (Engine.saferPrefs). Slower scripts; off at first.
      */

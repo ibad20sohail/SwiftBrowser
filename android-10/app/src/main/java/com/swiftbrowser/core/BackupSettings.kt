@@ -39,6 +39,8 @@ object BackupSettings {
         // Browsing & tabs
         "search_engine" to STRING, "search_custom_url" to STRING, "search_custom_name" to STRING,
         "search_suggestions" to BOOLEAN, "pull_to_refresh" to BOOLEAN, "edge_swipe" to BOOLEAN,
+        // 3.2.0: links from other apps in a small window over them (Custom Tabs).
+        "custom_tabs" to BOOLEAN,
         "inactive_days" to INT, "reader_font" to STRING, "reader_spacing" to INT,
         // 3.0.4: reader view's page colour (sepia).
         "reader_theme" to STRING,

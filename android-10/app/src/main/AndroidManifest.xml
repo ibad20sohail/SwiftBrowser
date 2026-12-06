@@ -74,14 +74,6 @@
             </intent-filter>
             <!-- Hold the app icon: New tab, Incognito tab, Scan QR code (2.3). -->
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-            <!-- Lets Swift be chosen to open web links from other apps. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -199,6 +191,51 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:process=":crashreport" />
+
+        <!-- 3.2.0: web links from other apps come in here (the browser's own screen took them before).
+             It shows nothing: a link an app wants in a small window over itself goes to
+             CustomTabActivity, in that app's task; every other link to the browser, as before. Without
+             an affinity of its own, so a link sent "as a new task" never lands on top of Swift's own:
+             the task such a link starts is the small window's (this screen hands it over), and one that
+             only passed a link on to the browser leaves no card in the recent apps. -->
+        <activity
+            android:name=".ui.LinkActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:relinquishTaskIdentity="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <!-- Lets Swift be chosen to open web links from other apps. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
+        <!-- 3.2.0: the small browser window over an app that opens a link "in a custom tab". Only
+             LinkActivity opens it; turning the phone doesn't load its page again. In a task of its
+             own (a link sent "as a new task") it leaves the recent apps when it is closed. -->
+        <activity
+            android:name=".ui.CustomTabActivity"
+            android:autoRemoveFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+
+        <!-- 3.2.0: tells other apps that Swift opens links in a small window over them (Custom Tabs):
+             they look for this service before they ask for one. Any app may connect, as to Chrome's. -->
+        <service
+            android:name=".customtabs.SwiftCustomTabsService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.support.customtabs.action.CustomTabsService" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

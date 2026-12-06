@@ -350,6 +350,14 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean(EDGE_SWIPE, true)
         set(v) = sp.edit { putBoolean(EDGE_SWIPE, v) }
 
+    /**
+     * 3.2.0: a link another app opens "in a custom tab" shows in a small window of Swift's over that
+     * app (LinkActivity, CustomTabActivity). Off: every link from another app opens in the browser.
+     */
+    var customTabs: Boolean
+        get() = sp.getBoolean("custom_tabs", true)
+        set(v) = sp.edit { putBoolean("custom_tabs", v) }
+
     /** Sites that had Lite mode in 1.4, when it was chosen per site. */
     private val liteSites: Set<String>
         get() = sp.getStringSet(LITE_SITES, emptySet())?.toSet() ?: emptySet()

@@ -358,6 +358,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             Intent.ACTION_VIEW -> i.dataString?.let { UrlUtils.isHttp(it) } == true
             Intent.ACTION_SEND -> !i.getStringExtra(Intent.EXTRA_TEXT).isNullOrBlank()
             Intent.ACTION_WEB_SEARCH -> !i.getStringExtra("query").isNullOrBlank()
+            Intent.ACTION_PROCESS_TEXT -> !i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT).isNullOrBlank()
             else -> false
         }
     }
@@ -543,6 +544,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 }
                 startWindowsDone = true
                 if (shown) updateOffered = true else (updateFound ?: Updates.remembered(prefs))?.let { offerUpdate(it) }
+                // 3.2.0: once, at a start with none of those windows (so never a new install's first): the
+                // offer to make Swift the default browser.
+                if (!shown) com.swiftbrowser.core.DefaultBrowser.offerOnce(this@MainActivity)
             }
         }
         // Housekeeping once the app has settled: the weekly backup, and the cache when the phone is
@@ -1331,6 +1335,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 Regex("https?://\\S+").find(text)?.value ?: UrlUtils.toUrlOrSearch(text)
             }
             Intent.ACTION_WEB_SEARCH -> intent.getStringExtra("query")?.let { UrlUtils.searchUrl(it) }
+            // 3.2.0: text selected in another app, "Search with Swift" (SearchSelection): a search, or the
+            // address when it is one. Not typed here: it only ever opens web pages.
+            Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.let { UrlUtils.toUrlOrSearch(it.toString(), trusted = false) }
             else -> null
         }
         // Other apps can send Swift only web addresses (not file:, content: or javascript: ones).
@@ -3745,6 +3752,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** Asks for storage access once; downloads go to the app's own folder if refused. */
     fun withStorage(action: () -> Unit) {
+        // 3.2.0: once, a moment into a download: Android may stop it in the background, and how to prevent that.
+        com.swiftbrowser.core.KeepRunning.hintOnDownload(this)
         if (Downloads.hasStoragePermission(this)) {
             action()
             NotificationAccess.askOnce(this)

@@ -667,6 +667,13 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // Browsing & tabs
+        // 3.2.0: whether Swift is the phone's browser, the app that opens links tapped in other apps (DefaultBrowser).
+        def(Topic.BROWSING, null, "Default browser", "default browser main links open other apps choose set phone") {
+            action(R.drawable.ic_globe, "Default browser", {
+                if (com.swiftbrowser.core.DefaultBrowser.isDefault(this@SettingsActivity)) "Swift opens the links you tap in other apps"
+                else "Another browser opens links now. Tap to choose Swift."
+            }) { com.swiftbrowser.core.DefaultBrowser.ask(this@SettingsActivity) }
+        }
         def(Topic.BROWSING, "Search", "Search engine", "google duckduckgo bing startpage") {
             action(SearchEngine.current.icon, "Search engine", { SearchEngine.current.label }, icon = { SearchEngine.current.icon }) { chooseSearchEngine() }
         }
@@ -779,6 +786,26 @@ class SettingsActivity : AppCompatActivity() {
                     else -> "Below ${prefs.batterySaverLevel}% battery: Lite mode Medium or higher, one tab ready to open"
                 }
             }) { chooseBatterySaver() }
+        }
+        // 3.2.0: Android (and Xiaomi's own battery saver) stops apps that are out of sight; these ask it
+        // to leave Swift running (KeepRunning).
+        def(Topic.SPEED, "Battery", "Keep Swift running in the background", "background running battery optimisation optimization unrestricted stop stopped closed killed sleep downloads torrents music") {
+            action(R.drawable.ic_pin, "Keep Swift running in the background", {
+                if (com.swiftbrowser.core.KeepRunning.isExempt(this@SettingsActivity)) "Allowed: downloads, torrents and music carry on when Swift is out of sight"
+                else "Android may stop Swift in the background. Tap to allow it."
+            }) { com.swiftbrowser.core.KeepRunning.ask(this@SettingsActivity) }
+        }
+        if (com.swiftbrowser.core.KeepRunning.isXiaomi()) {
+            def(Topic.SPEED, "Battery", "Autostart", "xiaomi redmi poco miui hyperos autostart auto start background closed stopped") {
+                action(R.drawable.ic_play, "Autostart", { "Xiaomi phones also need this, or they close Swift soon after you leave it. Turn Swift on in the list." }) {
+                    com.swiftbrowser.core.KeepRunning.openAutostart(this@SettingsActivity)
+                }
+            }
+            def(Topic.SPEED, "Battery", "Battery saver for Swift", "xiaomi redmi poco miui hyperos battery saver no restrictions background stopped") {
+                action(R.drawable.ic_battery, "Battery saver for Swift", { "Choose \"No restrictions\" so Xiaomi doesn't stop downloads and music" }) {
+                    com.swiftbrowser.core.KeepRunning.openXiaomiBattery(this@SettingsActivity)
+                }
+            }
         }
         def(Topic.SPEED, "Memory", "Tabs ready to open instantly", "memory ram live tabs kept loaded") {
             action(R.drawable.ic_memory, "Tabs ready to open instantly", { liveTabsText(prefs.maxLiveTabs) }) { chooseLiveTabs() }

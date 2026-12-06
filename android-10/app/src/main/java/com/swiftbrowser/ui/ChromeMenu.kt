@@ -152,10 +152,18 @@ object ChromeMenu {
                     Ui.dp(a, WIDTH), ViewGroup.LayoutParams.WRAP_CONTENT,
                     (if (fromBottom) Gravity.BOTTOM else Gravity.TOP) or (if (fromStart) Gravity.LEFT else Gravity.RIGHT),
                 ).apply {
-                    topMargin = (insets?.top ?: 0) + edge
-                    bottomMargin = (insets?.bottom ?: 0) + edge
-                    leftMargin = (insets?.left ?: 0) + edge
-                    rightMargin = (insets?.right ?: 0) + edge
+                    // Clear of Android's bars: only by what the screen's content doesn't keep clear of them
+                    // already (Swift's screens pad themselves for the bars; the room was counted twice).
+                    val at = IntArray(2).also { host.getLocationInWindow(it) }
+                    val root = host.rootView
+                    val clearTop = at[1] + host.paddingTop
+                    val clearLeft = at[0] + host.paddingLeft
+                    val clearBottom = root.height - (at[1] + host.height - host.paddingBottom)
+                    val clearRight = root.width - (at[0] + host.width - host.paddingRight)
+                    topMargin = ((insets?.top ?: 0) - clearTop).coerceAtLeast(0) + edge
+                    bottomMargin = ((insets?.bottom ?: 0) - clearBottom).coerceAtLeast(0) + edge
+                    leftMargin = ((insets?.left ?: 0) - clearLeft).coerceAtLeast(0) + edge
+                    rightMargin = ((insets?.right ?: 0) - clearRight).coerceAtLeast(0) + edge
                 },
             )
             host.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

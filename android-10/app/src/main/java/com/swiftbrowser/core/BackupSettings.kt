@@ -27,7 +27,8 @@ object BackupSettings {
         "light_bg" to STRING, "light_bg_custom" to INT, "dark_bg" to STRING, "dark_bg_custom" to INT,
         "night_light" to INT, "night_light_strength" to INT, "text_scale" to FLOAT, "force_zoom" to BOOLEAN,
         "full_screen" to BOOLEAN, "haptics" to BOOLEAN,
-        // The address bar and the menu
+        // The address bar and the menu (3.2.0: the menu's arrangement is no longer used here, its list has
+        // Chrome's one order; it still travels, for a backup put back into a Swift that has the menu of tiles)
         "toolbar_at_bottom" to BOOLEAN, "hide_toolbar_on_scroll" to BOOLEAN,
         "bar_swipes" to INT, "toolbar_layout" to STRING, "menu_layout" to STRING, "menu_hidden" to STRING,
         // Before 2.2, read once to carry them over.

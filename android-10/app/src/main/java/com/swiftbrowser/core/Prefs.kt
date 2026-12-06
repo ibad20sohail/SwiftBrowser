@@ -98,19 +98,20 @@ class Prefs(ctx: Context) {
         get() = sp.getStringSet(NEWS_HIDDEN, null)?.toSet() ?: emptySet()
         set(v) = sp.edit { putStringSet(NEWS_HIDDEN, v) }
 
-    /** Before 2.2: the menu's first-page buttons (MenuButtons keys). Only read to carry them over. */
+    // 3.2.0: the menu is Chrome's list now, in one order (ui.AppMenu): the three settings below, of the
+    // old menu of tiles, are read by nothing any more. They stay as they are, so what an older Swift
+    // saved (and what its backups hold) still reads without trouble.
+
+    /** Before 2.2: the old menu's first-page buttons (their keys). */
     val menuButtons: List<String>
         get() = (sp.getString(MENU_BUTTONS, null) ?: DEFAULT_MENU_BUTTONS).split(',').filter { it.isNotBlank() }
 
-    /**
-     * 2.2: the menu as arranged, page by page ("new_tab,incognito,…|recent,vpn,…"); null until the
-     * first arranging (MenuButtons makes the starting layout).
-     */
+    /** 2.2 to 3.1: the old menu as arranged, page by page ("new_tab,incognito,…|recent,vpn,…"); null if never arranged. */
     var menuLayout: String?
         get() = sp.getString(MENU_LAYOUT, null)
         set(v) = sp.edit { if (v == null) remove(MENU_LAYOUT) else putString(MENU_LAYOUT, v) }
 
-    /** 2.2: menu buttons hidden while arranging (MenuButtons keys). */
+    /** 2.2 to 3.1: the old menu's buttons hidden while arranging (their keys). */
     var menuHidden: List<String>
         get() = (sp.getString(MENU_HIDDEN, null) ?: "").split(',').filter { it.isNotBlank() }
         set(v) = sp.edit { putString(MENU_HIDDEN, v.joinToString(",")) }

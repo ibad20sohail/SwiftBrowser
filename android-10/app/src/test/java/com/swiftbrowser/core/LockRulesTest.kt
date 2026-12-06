@@ -27,6 +27,18 @@ class LockRulesTest {
     }
 
     @Test
+    fun theTimeAllowedAwayIsWhatCounts() {
+        val left = 1_000_000L
+        assertFalse(LockRules.locksApp(on = true, screenLock = true, leftAt = left, now = left + 5_000L, awayMs = 5_000L))
+        assertTrue(LockRules.locksApp(on = true, screenLock = true, leftAt = left, now = left + 5_001L, awayMs = 5_000L))
+        // Five minutes allowed: three away is in time, where the minute Swift allows would have locked.
+        assertFalse(LockRules.locksApp(on = true, screenLock = true, leftAt = left, now = left + 3 * minute, awayMs = 5 * minute))
+        assertTrue(LockRules.locksApp(on = true, screenLock = true, leftAt = left, now = left + 3 * minute))
+        // None allowed: locked whenever Swift comes back.
+        assertTrue(LockRules.locksApp(on = true, screenLock = true, leftAt = left, now = left + 1, awayMs = 0L))
+    }
+
+    @Test
     fun aClockThatWentBackLocksRatherThanNot() {
         assertTrue(LockRules.locksApp(on = true, screenLock = true, leftAt = 1_000_000L, now = 999_000L))
     }

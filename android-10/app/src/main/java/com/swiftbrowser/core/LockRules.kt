@@ -43,10 +43,10 @@ object LockRules {
 
     /**
      * "Lock Swift" ([on]): Swift locks as it comes back when it was left at [leftAt] more than
-     * [AWAY_MS] before [now], and when it has only just started ([JUST_STARTED]).
+     * [awayMs] before [now], and when it has only just started ([JUST_STARTED]).
      */
-    fun locksApp(on: Boolean, screenLock: Boolean, leftAt: Long, now: Long): Boolean =
-        on && screenLock && (leftAt == JUST_STARTED || now < leftAt || now - leftAt > AWAY_MS)
+    fun locksApp(on: Boolean, screenLock: Boolean, leftAt: Long, now: Long, awayMs: Long = AWAY_MS): Boolean =
+        on && screenLock && (leftAt == JUST_STARTED || now < leftAt || now - leftAt > awayMs)
 
     /** "Lock incognito tabs" ([on]): they lock whenever Swift comes back (or starts) with some open. */
     fun locksIncognito(on: Boolean, screenLock: Boolean, incognitoTabs: Boolean): Boolean =

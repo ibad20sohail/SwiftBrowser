@@ -127,6 +127,7 @@ object AppLock {
                     hiddenWhileAsked = now
                 } else {
                     if (q != null) stopAsking()
+                    hiddenWhileAsked = 0L
                     left(now)
                 }
             }
@@ -370,7 +371,8 @@ object AppLock {
             setPadding(Ui.dp(ctx, Ui.XXL), Ui.dp(ctx, Ui.S), Ui.dp(ctx, Ui.XXL), 0)
             visibility = View.GONE
         }
-        private val others = Sheets.wideButton(ctx, "See other tabs", outlined = true) { seeOtherTabs(a) }
+        // Not from a cover on its way out (it fades for a moment after it was taken down).
+        private val others = Sheets.wideButton(ctx, "See other tabs", outlined = true) { if (covers[a] === this) seeOtherTabs(a) }
 
         /** Back, while the cover is up: out of a locked Swift, or to the other tabs. */
         private val back = object : OnBackPressedCallback(true) {
@@ -506,30 +508,37 @@ object AppLock {
         fun takeDown(unlocked: Boolean) {
             asksInFront = false
             back.remove()
-            for (u in under) {
-                u.view.importantForAccessibility = u.spoken
-                if (u.focus != null) (u.view as? ViewGroup)?.descendantFocusability = u.focus
-            }
-            val bars = WindowCompat.getInsetsController(a.window, a.window.decorView)
-            bars.isAppearanceLightStatusBars = wantedStatus[a] ?: statusBefore
-            // The bottom bar's icons from the colour the screen has painted its room in, as Looks sets them.
-            EdgeToEdge.navColour(a)?.takeIf { Color.alpha(it) == 255 }?.let { Looks.paintNavigationBar(a, it) }
-            for (ref in hidden) {
-                val d = ref.get()?.takeIf { it.isShowing } ?: continue
-                try {
-                    if (unlocked) d.show() else d.cancel()
-                } catch (e: Exception) {
-                    L.w("Lock: a window that waited didn't come back", e)
+            // Whatever of this goes wrong, the cover itself still goes (below).
+            try {
+                for (u in under) {
+                    u.view.importantForAccessibility = u.spoken
+                    if (u.focus != null) (u.view as? ViewGroup)?.descendantFocusability = u.focus
                 }
+                val bars = WindowCompat.getInsetsController(a.window, a.window.decorView)
+                bars.isAppearanceLightStatusBars = wantedStatus[a] ?: statusBefore
+                // The bottom bar's icons from the colour the screen has painted its room in, as Looks sets them.
+                EdgeToEdge.navColour(a)?.takeIf { Color.alpha(it) == 255 }?.let { Looks.paintNavigationBar(a, it) }
+                for (ref in hidden) {
+                    val d = ref.get()?.takeIf { it.isShowing } ?: continue
+                    if (unlocked) d.show() else d.cancel()
+                }
+                // The keys go back where they were: to the page, not to a text field (its keyboard would come up).
+                focused?.get()?.takeIf { it.isAttachedToWindow && it !is EditText }?.requestFocus()
+            } catch (e: Exception) {
+                L.w("Lock: not all under the cover came back as it was", e)
             }
-            // The keys go back where they were: to the page, not to a text field (its keyboard would come up).
-            focused?.get()?.takeIf { it.isAttachedToWindow && it !is EditText }?.requestFocus()
             val gone = { (screen.parent as? ViewGroup)?.removeView(screen) }
             if (!screen.isShown || !Motion.enabled(a)) {
                 gone()
                 return
             }
-            val fade = Runnable { Motion.fadeOut(screen, toDy = 0) { gone() } }
+            val fade = Runnable {
+                try {
+                    Motion.fadeOut(screen, toDy = 0) { gone() }
+                } catch (e: Exception) {
+                    gone()
+                }
+            }
             // Over locked incognito tabs the page view was empty ([hides]): the page that is in it only
             // now (the unlocked tab's, or another tab's) gets a moment to be drawn first.
             val pageIsNew = kind == LockRules.Cover.INCOGNITO || (TabManager.ui?.activity === a && TabManager.current?.incognito == true)

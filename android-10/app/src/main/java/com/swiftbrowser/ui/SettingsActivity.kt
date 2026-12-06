@@ -804,6 +804,17 @@ class SettingsActivity : AppCompatActivity() {
                 PlaybackService.sync(this@SettingsActivity)
             }
         }
+        // 3.2.0: the playing video in Android's small window when Swift is left (PictureInPicture).
+        def(Topic.VIDEO, "Videos on websites", "Picture-in-picture", "pip small window floating mini player pop-up home leave") {
+            switch(
+                R.drawable.ic_picture_in_picture, "Picture-in-picture",
+                { if (PictureInPicture.supported(this@SettingsActivity)) "A playing video carries on in a small window when you leave Swift" else "This phone doesn't have picture-in-picture" },
+                enabled = { PictureInPicture.supported(this@SettingsActivity) },
+                checked = { prefs.pictureInPicture && PictureInPicture.supported(this@SettingsActivity) },
+            ) {
+                prefs.pictureInPicture = it
+            }
+        }
 
         def(Topic.VIDEO, "Videos on websites", "Continue watching", "resume position film movie episode") {
             switch(R.drawable.ic_resume, "Continue watching", { "Offers to continue long videos where you left off" }, checked = { prefs.continueWatching }) {

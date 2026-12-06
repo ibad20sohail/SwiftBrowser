@@ -55,6 +55,8 @@ object BackupSettings {
         // Video & downloads
         "keep_playing" to BOOLEAN, "continue_watching" to BOOLEAN, "video_taps" to BOOLEAN, "video_gestures" to BOOLEAN,
         "autoplay_muted" to BOOLEAN, "hls_to_mp4" to BOOLEAN,
+        // 3.2.0: picture-in-picture.
+        "picture_in_picture" to BOOLEAN,
         "confirm_downloads" to BOOLEAN, "wifi_only_downloads" to BOOLEAN, "downloads_by_type" to BOOLEAN,
         "download_folder" to STRING,
         // Torrents

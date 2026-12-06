@@ -134,7 +134,8 @@ object Messages {
         onAction: (() -> Unit)?,
         onDismiss: (() -> Unit)? = null,
     ): Pill? {
-        if (activity.isFinishing) return null
+        // 3.2.0: nor over the video in picture-in-picture's small window.
+        if (activity.isFinishing || PictureInPicture.showsPageOnly(activity)) return null
         val host = activity.findViewById<FrameLayout>(android.R.id.content) ?: return null
         current?.let { old ->
             if (old.context === activity) old.dismiss(quick = true) else old.removeNow()

@@ -217,6 +217,8 @@ class CustomTabActivity : AppCompatActivity() {
         val s = page.session
         if (s != null && s.isOpen) {
             activate(s)
+            // Its site's text size and Lite level again (the browser's were back while it was out of sight).
+            followSite(page.url)
         } else if (reloadWhenBack) {
             // Its page's process ended while the window was out of sight: loaded again now that it's back.
             reloadWhenBack = false
@@ -258,6 +260,12 @@ class CustomTabActivity : AppCompatActivity() {
                 it.setPriorityHint(GeckoSession.PRIORITY_DEFAULT)
             }
         }
+        // The engine has one text size and one Lite level for every page: the open tab's again.
+        TabManager.current?.let {
+            val site = UrlUtils.site(it.url)
+            Engine.showTextScaleFor(site, it.incognito)
+            Engine.showLiteFor(site)
+        }
     }
 
     override fun onDestroy() {
@@ -266,15 +274,7 @@ class CustomTabActivity : AppCompatActivity() {
             prompts.closeAll()
             gecko.releaseSession()
             page.session?.let { letGo(it) }
-            if (!isChangingConfigurations) {
-                page.closeSession()
-                // The engine has one text size and one Lite level for every page: the open tab's again.
-                TabManager.current?.let {
-                    val site = UrlUtils.site(it.url)
-                    Engine.showTextScaleFor(site, it.incognito)
-                    Engine.showLiteFor(site)
-                }
-            }
+            if (!isChangingConfigurations) page.closeSession()
         }
         super.onDestroy()
     }

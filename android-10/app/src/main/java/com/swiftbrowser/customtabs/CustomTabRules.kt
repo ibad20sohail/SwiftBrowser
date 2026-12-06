@@ -23,9 +23,10 @@ object CustomTabRules {
         if (asked && setting && UrlUtils.isHttp(address)) Opens.SMALL_WINDOW else Opens.BROWSER
 
     /**
-     * The app that opened a screen, from Android's word for it ("android-app://com.example.mail"), or
-     * null when it doesn't say. Only used to let that app's own links lead back to it (see
-     * [mayAskForApp]): an app that names another here gains nothing it couldn't do itself.
+     * The app that opened a screen, from the referrer Android hands that screen
+     * ("android-app://com.example.mail"), or null when it says something else. Only used to let that
+     * app's own links lead back to it (see [mayAskForApp]): an app that names another here gains
+     * nothing it couldn't do itself.
      */
     fun callerOf(referrer: String?): String? =
         referrer?.takeIf { it.startsWith(APP_SCHEME) }?.substring(APP_SCHEME.length)?.substringBefore('/')?.takeIf { it.isNotBlank() }

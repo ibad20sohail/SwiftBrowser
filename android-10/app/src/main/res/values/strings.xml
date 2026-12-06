@@ -3,7 +3,7 @@
     <string name="app_name">Swift</string>
     <string name="url_hint">Search or type web address</string>
     <string name="find_hint">Find in page</string>
-    <string name="incognito_title">Incognito tab</string>
+    <string name="incognito_title">You\'ve gone incognito</string>
     <string name="incognito_body">Incognito tabs keep no history. Their cookies and site data are deleted when the last one closes. Downloads and bookmarks stay.</string>
     <string name="shortcut_new_tab">New tab</string>
     <string name="shortcut_incognito">Incognito tab</string>

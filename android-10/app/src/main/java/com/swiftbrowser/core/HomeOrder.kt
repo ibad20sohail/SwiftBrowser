@@ -3,7 +3,8 @@ package com.swiftbrowser.core
 /**
  * 3.0.2: the order of the home page's parts under the search box (Settings → Home & news → Order of
  * the home page). Nothing is left out, only placed. 3.0.3: the shortcuts come first again, right
- * under the search box (as asked), then Continue and the news.
+ * under the search box (as asked), then Continue and the news. 3.2.0: on Chrome's new tab page the
+ * logo, the search box and the two round buttons always come first; these parts follow them.
  */
 object HomeOrder {
     const val CONTINUE = "continue"

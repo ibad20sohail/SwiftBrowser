@@ -14,8 +14,6 @@
     <item name="press_radius" type="id" />
     <!-- 3.0.4 Motion.spring: the springs running on the view, by property. -->
     <item name="motion_springs" type="id" />
-    <!-- A news row's picture address, to load it again after it was let go. -->
-    <item name="row_image" type="id" />
     <!-- 3.0.4 Piece: a grouped row's rounded background and its corners. -->
     <item name="group_piece" type="id" />
     <!-- Swift for Android 10 EdgeToEdge: a screen's bars' room, on its decor view. -->

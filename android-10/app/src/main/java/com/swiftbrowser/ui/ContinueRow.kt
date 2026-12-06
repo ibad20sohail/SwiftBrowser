@@ -10,7 +10,6 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import com.swiftbrowser.R
 import com.swiftbrowser.core.Favicons
 import com.swiftbrowser.core.Profiles
@@ -20,7 +19,8 @@ import com.swiftbrowser.tabs.TabManager
 
 /**
  * "Continue" on the home page (2.3): videos and articles left half-way, as a row of cards that
- * scrolls sideways. Hidden while there is nothing to continue.
+ * scrolls sideways. Hidden while there is nothing to continue. 3.2.0: in a card of its own, as
+ * Chrome's new tab page has its parts (the same card as the shortcuts'), its small heading inside.
  */
 class ContinueRow(
     context: Context,
@@ -28,44 +28,39 @@ class ContinueRow(
     private val onHold: (Unfinished.Item) -> Unit,
 ) : LinearLayout(context) {
 
-    // Padded like the page; the row itself reaches the screen's edges (HomeView), so cards scroll out of sight there.
+    // The row's side padding is the row's own, so its cards scroll out of sight at the card's rounded ends.
     private val cards = LinearLayout(context).apply {
         orientation = HORIZONTAL
-        setPadding(dp(16), 0, dp(16), dp(2))
+        setPadding(dp(Ui.ROW_INSET), 0, dp(Ui.ROW_INSET), 0)
     }
     private var generation = 0
     private var shown: List<String> = emptyList()
 
-    /** The heading above the row. */
-    private val heading = TextView(context)
-
     init {
         orientation = VERTICAL
         visibility = GONE
-        heading.let {
-            it.text = "Continue"
-            // 3.0.4: as bold as the home page's other headings (the scale's HEADING).
-            Ui.size(it, Ui.Type.HEADING)
-            it.setTextColor(Ui.text(context))
-            it.setPadding(dp(Ui.ROW_INSET), 0, dp(8), 0)
-            addView(it, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = dp(Ui.MARGIN)
-                bottomMargin = dp(Ui.SECTION_BELOW)
-            })
-        }
+        background = Ui.shape(context, Ui.color(context, R.color.home_card_bg), Ui.R_LARGE)
+        clipToOutline = true
+        setPadding(0, dp(Ui.L), 0, dp(Ui.L))
+        // 3.2.0: the heading of a group of things, inside the card (it stood on the page, bold).
+        addView(Ui.text(context, Ui.Type.SECTION, "Continue", lines = 1), LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(Ui.ROW_INSET)
+            marginEnd = dp(Ui.ROW_INSET)
+            bottomMargin = dp(Ui.M)
+        })
         addView(HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = OVER_SCROLL_NEVER
-            clipToPadding = false
             addView(cards)
             // 3.0.4: the cards fade out at the edge where more of them wait.
             Ui.fadeEdges(this)
         }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    /** The home page's picture is behind the row: its heading reads on it (HomeBackground.Ink). */
-    fun setInk(ink: HomeBackground.Ink?) {
-        HomeBackground.paint(heading, ink, Ui.text(context))
+    /** 3.2.0: not on this page (an incognito tab's): hidden, and cards being read for it are dropped rather than shown there. */
+    fun hide() {
+        generation++
+        visibility = GONE
     }
 
     /** Loads the row again (the home page came up, or one was removed). */
@@ -82,7 +77,11 @@ class ContinueRow(
     fun show(items: List<Unfinished.Item>) {
         val cardsNow = items.filter { !Unfinished.isHidden(it) }
         val keys = cardsNow.map { it.url + it.progress }
-        if (keys == shown && cards.childCount == cardsNow.size) return
+        if (keys == shown && cards.childCount == cardsNow.size) {
+            // 3.2.0: the same cards as before an incognito tab's page hid them: they are back (the card stayed hidden).
+            if (cardsNow.isNotEmpty()) visibility = VISIBLE
+            return
+        }
         // A row still closing up after its last card went (remove) stays open for these.
         if (cardsNow.isNotEmpty()) {
             animate().cancel()
@@ -137,7 +136,8 @@ class ContinueRow(
     private fun card(item: Unfinished.Item): View = LinearLayout(context).apply {
         tag = item
         orientation = VERTICAL
-        // 3.0.5: tile_bg, a step off the page, as the shortcuts and news cards (and clear over a picture).
+        // 3.0.5: tile_bg. 3.2.0: a step off the card it stands in now, as the shortcuts' round holders are,
+        // with corners a step smaller than that card's.
         background = Ui.shape(context, Ui.color(context, R.color.tile_bg), Ui.R_MEDIUM)
         foreground = Ui.ripple(context, null, Ui.R_MEDIUM)
         clipToOutline = true

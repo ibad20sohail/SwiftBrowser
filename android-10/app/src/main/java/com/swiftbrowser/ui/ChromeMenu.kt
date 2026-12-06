@@ -114,12 +114,16 @@ object ChromeMenu {
         private lateinit var layer: FrameLayout
         private lateinit var panel: FrameLayout
         private var fromBottom = false
+
+        /** The button is in the left half of the screen (a bar arranged that way): the panel opens at that side. */
+        private var fromStart = false
         private var back: OnBackPressedCallback? = null
 
         fun show() {
             val insets = ViewCompat.getRootWindowInsets(host)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val spot = IntArray(2).also { anchor.getLocationInWindow(it) }
             fromBottom = spot[1] + anchor.height / 2 > host.height / 2
+            fromStart = spot[0] + anchor.width / 2 < host.width / 2
             // Everything outside the panel closes it; nothing behind is dimmed.
             layer = FrameLayout(a).apply {
                 isClickable = true
@@ -144,14 +148,28 @@ object ChromeMenu {
             val edge = Ui.dp(a, EDGE)
             layer.addView(
                 panel,
-                FrameLayout.LayoutParams(Ui.dp(a, WIDTH), ViewGroup.LayoutParams.WRAP_CONTENT, (if (fromBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.END).apply {
+                FrameLayout.LayoutParams(
+                    Ui.dp(a, WIDTH), ViewGroup.LayoutParams.WRAP_CONTENT,
+                    (if (fromBottom) Gravity.BOTTOM else Gravity.TOP) or (if (fromStart) Gravity.LEFT else Gravity.RIGHT),
+                ).apply {
                     topMargin = (insets?.top ?: 0) + edge
                     bottomMargin = (insets?.bottom ?: 0) + edge
-                    marginEnd = (insets?.right ?: 0) + edge
+                    leftMargin = (insets?.left ?: 0) + edge
+                    rightMargin = (insets?.right ?: 0) + edge
                 },
             )
             host.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             open = true
+            // Its screen went away with the menu open (closed, or made again in a new look): it is not showing any more.
+            layer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    open = false
+                    back?.remove()
+                    back = null
+                }
+            })
             (a as? ComponentActivity)?.let { owner ->
                 back = object : OnBackPressedCallback(true) {
                     override fun handleOnBackPressed() = close(true)
@@ -163,7 +181,7 @@ object ChromeMenu {
             panel.scaleY = FROM_SCALE
             // From the button: the corner of the panel nearest to it, once the panel has its size.
             panel.post {
-                panel.pivotX = if (panel.layoutDirection == View.LAYOUT_DIRECTION_RTL) 0f else panel.width.toFloat()
+                panel.pivotX = if (fromStart) 0f else panel.width.toFloat()
                 panel.pivotY = if (fromBottom) panel.height.toFloat() else 0f
                 Motion.anim(panel, OPEN_MS, Motion.enter).alpha(1f).scaleX(1f).scaleY(1f).withLayer().start()
             }

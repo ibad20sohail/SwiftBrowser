@@ -169,10 +169,12 @@
         <!-- 3.2.0: web links from other apps come in here (the browser's own screen took them before).
              It shows nothing: a link an app wants in a small window over itself goes to
              CustomTabActivity, in that app's task; every other link to the browser, as before. Without
-             an affinity of its own, so a link sent "as a new task" never lands on top of Swift's own;
-             and the task such a link starts is the small window's, not this screen's. -->
+             an affinity of its own, so a link sent "as a new task" never lands on top of Swift's own:
+             the task such a link starts is the small window's (this screen hands it over), and one that
+             only passed a link on to the browser leaves no card in the recent apps. -->
         <activity
             android:name=".ui.LinkActivity"
+            android:excludeFromRecents="true"
             android:exported="true"
             android:relinquishTaskIdentity="true"
             android:taskAffinity=""
@@ -188,9 +190,11 @@
         </activity>
 
         <!-- 3.2.0: the small browser window over an app that opens a link "in a custom tab". Only
-             LinkActivity opens it; turning the phone doesn't load its page again. -->
+             LinkActivity opens it; turning the phone doesn't load its page again. In a task of its
+             own (a link sent "as a new task") it leaves the recent apps when it is closed. -->
         <activity
             android:name=".ui.CustomTabActivity"
+            android:autoRemoveFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="false"
             android:taskAffinity=""

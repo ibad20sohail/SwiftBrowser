@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3.0: the profile's 30 dp circle in the address bar, in the middle of its place (its colour is
-     the view's background tint). 3.0.1: the place is 44 dp wide and 48 dp tall. -->
+<!-- 3.0: the profile's circle in the address bar, in the middle of its place (its colour is the
+     view's background tint). 3.2.0: 24 dp, the size of Chrome's account picture, in a place 52 dp
+     wide and 56 dp tall (ToolbarButtons.AVATAR_DP and WIDE_DP; it was 30 dp in 44 by 48). -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/bg_circle"
-    android:insetLeft="7dp"
-    android:insetRight="7dp"
-    android:insetTop="9dp"
-    android:insetBottom="9dp" />
+    android:insetLeft="14dp"
+    android:insetRight="14dp"
+    android:insetTop="16dp"
+    android:insetBottom="16dp" />

@@ -100,7 +100,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private val selectionMenu by selectionMenuLazy
     private lateinit var root: FrameLayout
     private lateinit var appBar: View
-    private lateinit var toolbar: LinearLayout
+
+    /** 3.2.0: Chrome's bar: its buttons in two groups around the address pill (BarLayout). */
+    private lateinit var toolbar: BarLayout
+
+    /** 3.2.0: the hairline and the loading line, just outside the bar on the page's side of it ([placeBarEdge]). */
+    private lateinit var barEdge: View
     private lateinit var profileChip: TextView
     private lateinit var incognitoIcon: ImageView
     private lateinit var urlBox: View
@@ -144,7 +149,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private lateinit var tabSwipe: TabSwipe
 
     private val handler = Handler(Looper.getMainLooper())
-    private val suggestionAdapter = SuggestionAdapter({ bottomBar }, ::onSuggestion, ::fillSuggestion)
+    private val suggestionAdapter = SuggestionAdapter({ bottomBar }, ::onSuggestion, ::fillSuggestion, ::onPageCard)
     private var suggestJob: Job? = null
     private var editing = false
     private var fullscreenTab: Tab? = null
@@ -639,6 +644,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         "home" -> homeBtn
         "tabs" -> tabsBtn
         "menu" -> menuBtn
+        ToolbarButtons.VIDEO -> videoBtn
         else -> extraButtons.getOrPut(key) { toolbarButton(key) }
     }
 
@@ -648,7 +654,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             setImageResource(b.icon)
             contentDescription = b.label
             imageTintList = ColorStateList.valueOf(iconColor())
-            layoutParams = LinearLayout.LayoutParams(resources.getDimensionPixelSize(R.dimen.toolbar_button_width), dp(48f).toInt())
+            // 3.2.0: as tall as the bar, and as wide as Chrome's (ToolbarButtons.widthDp).
+            layoutParams = LinearLayout.LayoutParams(dp(ToolbarButtons.widthDp(key)), LinearLayout.LayoutParams.MATCH_PARENT)
             Ui.pressable(this, Motion.PRESS_ICON)
             // The ripple of the bar it joins.
             if (barRippleDark == true) background = Ui.rippleBorderless(this@MainActivity, Ui.RIPPLE_ON_DARK)
@@ -670,21 +677,65 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
     }
 
-    /** Puts the chosen buttons on their sides of the address: at start, and after Settings changed them. */
+    /**
+     * Puts the chosen buttons on their sides of the address: at start, and after Settings changed them.
+     * 3.2.0: in the bar's two groups, with the places of the two that come and go by themselves (the
+     * video button, and the profile's when it isn't arranged into the bar: ToolbarButtons.places).
+     */
     private fun applyToolbarButtons() {
         val l = ToolbarButtons.layout()
         if (toolbarLayout?.encode() == l.encode()) return
         toolbarLayout = l
-        for (v in listOf(profileChip.parent as View, homeBtn, tabsBtn, menuBtn) + extraButtons.values) toolbar.removeView(v)
-        var at = 0
-        for (key in l.left) toolbar.addView(toolbarView(key), at++)
-        for (key in l.right) toolbar.addView(toolbarView(key))
-        for (v in toolbarButtons()) v.visibility = if (editing) View.GONE else View.VISIBLE
+        val places = ToolbarButtons.places(l)
+        toolbar.leftButtons.removeAllViews()
+        toolbar.rightButtons.removeAllViews()
+        for (key in places.left) toolbar.leftButtons.addView(toolbarView(key))
+        for (key in places.right) toolbar.rightButtons.addView(toolbarView(key))
+        barButtonsShown = null
+        showBarButtons()
         bookmarkShownFor = null
         updateToolbarExtras()
     }
 
-    private fun toolbarButtons(): List<View> = toolbarLayout?.let { l -> (l.left + l.right).map { toolbarView(it) } }.orEmpty()
+    /** 3.2.0: what [showBarButtons] last showed the buttons for (null: newly arranged): the same again touches no views. */
+    private var barButtonsShown: ToolbarButtons.State? = null
+
+    /**
+     * 3.2.0: which of the bar's buttons show now, as in Chrome (ToolbarButtons.shows): New tab on pages
+     * only, a page's videos in its place while there are any, and the profile's button on the new tab
+     * page (always, when it was arranged into the bar). The one that takes a place comes in with the
+     * usual pop; the one leaving it goes at once, so the address keeps its width.
+     */
+    private fun showBarButtons() {
+        val l = toolbarLayout ?: return
+        val tab = current ?: return
+        val state = ToolbarButtons.State(home = tab.showsHome, incognito = tab.incognito, video = tab.media.isNotEmpty() && fullscreenTab == null)
+        if (state == barButtonsShown) return
+        barButtonsShown = state
+        for (key in ToolbarButtons.places(l).all) {
+            val show = ToolbarButtons.shows(key, l, state)
+            val v = toolbarView(key)
+            if (key == ToolbarButtons.VIDEO || key == "new_tab") showSlot(v, show) else v.visibility = if (show) View.VISIBLE else View.GONE
+        }
+    }
+
+    /**
+     * 3.2.0: [v], one of two buttons that share a place, shows or not. Coming, it pops in as the bar's
+     * small buttons do; going, it is gone at once, as its place is the other's from the same moment.
+     */
+    private fun showSlot(v: View, show: Boolean) {
+        if (show) {
+            Motion.pop(v, true)
+            return
+        }
+        if (v.visibility == View.GONE) return
+        v.animate().cancel()
+        v.setTag(R.id.motion_hiding, null)
+        v.visibility = View.GONE
+        v.alpha = 1f
+        v.scaleX = 1f
+        v.scaleY = 1f
+    }
 
     /** Reload turns into stop while loading, the star fills on a bookmarked page, VPN takes the accent while on. */
     private fun updateToolbarExtras() {
@@ -1200,6 +1251,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         root = findViewById(R.id.root)
         appBar = findViewById(R.id.app_bar)
         toolbar = findViewById(R.id.toolbar)
+        barEdge = findViewById(R.id.bar_edge)
         profileChip = findViewById(R.id.profile_chip)
         incognitoIcon = findViewById(R.id.incognito_icon)
         urlBox = findViewById(R.id.url_box)
@@ -1207,15 +1259,21 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         urlIcon = findViewById(R.id.url_icon)
         urlIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         urlIcon.contentDescription = "Site settings"
-        // 18 dp to look at (in a 24 dp box), 48 dp to tap (2.6).
-        Ui.touchArea(urlIcon, urlIcon.parent as android.view.ViewGroup)
+        // 18 dp to look at (in a 24 dp box), 48 dp to tap (2.6). 3.2.0: 40 dp, the pill's whole height
+        // and no further into the address than before (it now starts 32 dp into the pill).
+        Ui.touchArea(urlIcon, urlIcon.parent as android.view.ViewGroup, URL_ICON_TOUCH_DP)
         // The site's icon (or the warning that it isn't secure) opens that site's settings.
+        // 3.2.0: Chrome's two sliders in its place on a secure page; a tap does the same.
         urlIcon.setOnClickListener {
             val tab = current
             val site = tab?.takeIf { !editing && !it.showsHome && UrlUtils.isHttp(it.url) }?.let { UrlUtils.site(it.url) }
             if (site == null) startEditing() else Sheets.siteSettings(this, site, tab)
         }
         Ui.pressable(urlIcon, Motion.PRESS_ICON, morph = false)
+        // 3.2.0: a tap anywhere on the pill (its round ends too) starts typing, not only one on its text;
+        // without a click sound, as a tap on the text has none.
+        urlBox.isSoundEffectsEnabled = false
+        urlBox.setOnClickListener { if (!editing) startEditing() }
         urlMic = findViewById(R.id.url_mic)
         urlScan = findViewById(R.id.url_scan)
         urlClear = findViewById(R.id.url_clear)
@@ -1249,10 +1307,14 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         Ui.size(findEdit, Ui.Type.BODY)
         Ui.size(vpnBadge, Ui.Type.SMALL)
         Ui.pressable(vpnBadge, Motion.PRESS_BUTTON)
-        AppFont.cut(Ui.Type.SMALL.sp, Ui.Weight.BOLD)?.let { tabsCount.typeface = it }
-        // The find box as Swift's other search boxes: a 20 dp icon.
+        // 3.2.0: the tab count and the profile's letter in the medium weight, as Chrome's are. The letter is
+        // part of the profile's round picture: like the tab count, it keeps its size whatever the phone's font size.
+        tabsCount.typeface = Ui.medium(Ui.Type.CAPTION)
+        profileChip.typeface = Ui.medium(Ui.Type.CAPTION)
+        profileChip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, ToolbarButtons.AVATAR_LETTER_DP)
+        // 3.2.0: the find box as the address pill: its icon in a 24 dp place (it was 20).
         ContextCompat.getDrawable(this, R.drawable.ic_find)?.mutate()?.let {
-            val size = Ui.dp(this, 20)
+            val size = Ui.dp(this, Ui.ICON_IN_BOX)
             it.setBounds(0, 0, size, size)
             findEdit.setCompoundDrawablesRelative(it, null, null, null)
         }
@@ -1268,6 +1330,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // Drawn above the pull-to-refresh circle, without a shadow on the page.
         appBar.elevation = dp(8f)
         appBar.outlineProvider = null
+        // 3.2.0: and its hairline and loading line with it.
+        barEdge.elevation = appBar.elevation
+        barEdge.outlineProvider = null
         com.swiftbrowser.vpn.Vpn.addListener(vpnListener)
         com.swiftbrowser.core.GoogleAccounts.addListener(accountListener)
         shownVpnState = com.swiftbrowser.vpn.Vpn.state
@@ -1279,7 +1344,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             v.contentDescription?.let { androidx.appcompat.widget.TooltipCompat.setTooltipText(v, it) }
         }
         // 3.0.4: the address box and the find box keep one shape each, tinted in the bar's colours (paintBar).
-        urlBox.background = urlShape
+        // 3.2.0: the address pill's is the bar's own (BarLayout), which also changes its corners.
         findEdit.background = findShape
     }
 
@@ -1524,12 +1589,13 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         showToolbar()
         // 3.0.4: the group strip makes way for the suggestions (its room stays: the page doesn't move).
         showGroupStrip()
-        if (!wasEditing) setToolbarEditing(true)
+        // 3.2.0: the pill is seen growing into the box unless it was hidden (over the new tab page) or
+        // comes sliding from that page's own search box.
+        if (!wasEditing) setToolbarEditing(true, morph = urlBox.visibility == View.VISIBLE && !fromHomeSearch)
         val tab = current
-        val text = when {
-            tab == null || tab.isBlank || tab.homeShown -> ""
-            else -> UrlUtils.searchQuery(tab.url) ?: tab.url
-        }
+        // 3.2.0: as in Chrome, the box opens empty on a page, whose address its card under the box offers
+        // (share, copy, edit); the words of a search are still there to change, as before.
+        val text = if (tab == null || tab.isBlank || tab.homeShown) "" else UrlUtils.searchQuery(tab.url).orEmpty()
         urlBox.visibility = View.VISIBLE
         // 3.0.8: never half faded in (it may have been coming in as the home page scrolled).
         urlBox.alpha = 1f
@@ -1541,11 +1607,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         urlEdit.selectAll()
         if (!wasEditing) loadCompletions()
         setUrlIcon(com.swiftbrowser.core.SearchEngine.current.icon)
-        if (!wasEditing) {
-            suggestionsList.animate().cancel()
-            suggestionsList.alpha = 0f
-            Motion.anim(suggestionsList, Motion.PAGE_MS, Motion.page).alpha(1f).withLayer().start()
-        }
+        if (!wasEditing) showSuggestionsList()
         suggestionsList.visibility = View.VISIBLE
         updateUrlButtons()
         if (!urlEdit.hasFocus()) urlEdit.requestFocus()
@@ -1590,20 +1652,25 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /**
      * While typing, the address takes the whole toolbar: the buttons around it fade away and the
      * field widens, and they come back after. A short animation of the toolbar's own views.
+     * 3.2.0: Chrome's: the pill grows into the box while the buttons fade and move aside, and back
+     * (BarLayout.setTyping; [morph]: the pill is seen doing it). No loading line while typing.
      */
-    private fun setToolbarEditing(on: Boolean) {
-        // Buttons fade, the field's width follows; the field itself never fades (it may be sliding in).
-        val transition = android.transition.TransitionSet().apply {
-            addTransition(android.transition.Fade(android.transition.Fade.OUT))
-            addTransition(android.transition.ChangeBounds())
-            addTransition(android.transition.Fade(android.transition.Fade.IN).excludeTarget(urlBox, true))
-            duration = Motion.PAGE_MS
-            interpolator = Motion.page
-            ordering = android.transition.TransitionSet.ORDERING_TOGETHER
-        }
-        android.transition.TransitionManager.beginDelayedTransition(toolbar, transition)
-        for (v in toolbarButtons()) v.visibility = if (on) View.GONE else View.VISIBLE
-        if (on) videoBtn.visibility = View.GONE else refreshToolbarNow()
+    private fun setToolbarEditing(on: Boolean, morph: Boolean = true) {
+        toolbar.setTyping(on, animate = appBar.isShown, morph = morph)
+        if (on) updateProgress() else refreshToolbarNow()
+    }
+
+    /**
+     * 3.2.0: the suggestions fade in as Chrome's do, in the time the pill takes to grow into the box
+     * (they only fade: where they are is the keyboard's to move over a bar at the bottom, see
+     * [applyBottomShift]).
+     */
+    private fun showSuggestionsList() {
+        // From their start each time (the open page's card is first), not where the list was left.
+        suggestionsList.scrollToPosition(0)
+        suggestionsList.animate().cancel()
+        suggestionsList.alpha = 0f
+        Motion.anim(suggestionsList, BarMotion.FOCUS_MS, BarMotion.focus).alpha(1f).withLayer().start()
     }
 
     fun stopEditing() {
@@ -1612,11 +1679,13 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.0.4: back to the website's colour, if it has one.
         updateBarColours(animate = true)
         showGroupStrip()
-        setToolbarEditing(false)
+        // 3.2.0: over the new tab page the pill goes out of sight at once (updateHome, below): only the buttons come back.
+        setToolbarEditing(false, morph = current?.let { !it.showsHome || home.searchAway } ?: true)
         urlBox.animate().cancel()
         urlBox.translationY = 0f
         suggestJob?.cancel()
-        if (suggestionsList.visibility == View.VISIBLE) Motion.fadeOut(suggestionsList, toDy = 0, duration = Motion.PAGE_OUT_MS)
+        // 3.2.0: in the time the box takes to shrink back.
+        if (suggestionsList.visibility == View.VISIBLE) Motion.fadeOut(suggestionsList, toDy = 0, duration = BarMotion.FOCUS_MS)
         restoreHomeSearch()
         updateUrlButtons()
         hideKeyboard()
@@ -1627,12 +1696,17 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         updateUrlBar()
     }
 
+    /**
+     * The box's own buttons: voice search and the QR scanner while it is empty, the cross to clear it
+     * while it isn't; none on a page. 3.2.0: the one coming pops in, the ones leaving go at once (they
+     * share their place, and the pill is on its way back to its size).
+     */
     private fun updateUrlButtons() {
         updateVpnBadge()
         val empty = urlEdit.text.isNullOrEmpty()
-        Motion.pop(urlClear, editing && !empty)
-        Motion.pop(urlMic, editing && empty)
-        Motion.pop(urlScan, editing && empty)
+        showSlot(urlClear, editing && !empty)
+        showSlot(urlMic, editing && empty)
+        showSlot(urlScan, editing && empty)
     }
 
     /** [trusted]: typed into the address bar (see UrlUtils.toUrlOrSearch). */
@@ -1704,6 +1778,16 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             val tabs = openTabMatches(text)
             val local = withContext(suggestThread) { Suggestions.local(pid, text) }
                 .filter { s -> tabs.none { it.url == s.url } }
+            // 3.2.0: before anything is typed, as in Chrome: the open page's card, and the most visited
+            // sites in a row (the home page's shortcuts: not over the home page, which shows them itself,
+            // nor in incognito, where it has none).
+            val page = if (text.isBlank()) pageCard() else null
+            val tiles = if (text.isBlank() && current?.let { !it.incognito && !it.showsHome } == true) {
+                val hidden = prefs.hiddenTiles
+                withContext(suggestThread) { runCatching { TopSites.load(SwiftApp.db, pid, hidden) }.getOrDefault(emptyList()) }
+            } else {
+                emptyList()
+            }
             fun groups(fromEngine: List<Suggestion>) = listOf(
                 SuggestionAdapter.Group(null, head),
                 SuggestionAdapter.Group("Search suggestions", fromEngine),
@@ -1712,7 +1796,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 SuggestionAdapter.Group(if (text.isBlank()) "Recent sites" else "History", local.filter { it.kind == Suggestion.Kind.HISTORY }),
             )
             suggestionsList.itemAnimator = null
-            suggestionAdapter.show(groups(emptyList()), text)
+            suggestionAdapter.show(groups(emptyList()), text, page, tiles)
             if (google && text.isNotBlank()) {
                 delay(150)
                 val fromGoogle = withContext(suggestThread) { Suggestions.fromEngine(text) }
@@ -1722,6 +1806,30 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 // They arrive late: the rows they push down move instead of jumping, this once.
                 suggestionsList.itemAnimator = Motion.listAnimator()
                 suggestionAdapter.show(groups(fromGoogle), text)
+            }
+        }
+    }
+
+    /** 3.2.0: the page that is open, for its card over the suggestions; null over the home page and on Swift's own pages. */
+    private fun pageCard(): SuggestionAdapter.Page? {
+        val tab = current ?: return null
+        val url = tab.url
+        if (tab.showsHome || tab.isBlank || !UrlUtils.isHttp(url) || Helper.isReaderUrl(url) || AdBlock.isBlockedPage(url)) return null
+        return SuggestionAdapter.Page(tab.displayTitle, UrlUtils.siteName(url) + AddressText.rest(url), url)
+    }
+
+    /** 3.2.0: the buttons of the open page's card: share it, copy its address, or put the address in the box to change it. */
+    private fun onPageCard(action: SuggestionAdapter.PageAction, page: SuggestionAdapter.Page) {
+        when (action) {
+            SuggestionAdapter.PageAction.SHARE -> {
+                stopEditing()
+                share(page.url)
+            }
+            SuggestionAdapter.PageAction.COPY -> copy(page.url)
+            SuggestionAdapter.PageAction.EDIT -> {
+                urlEdit.setText(page.url)
+                urlEdit.setSelection(urlEdit.text.length)
+                showKeyboard(urlEdit)
             }
         }
     }
@@ -1791,7 +1899,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val reader = Helper.isReaderUrl(url)
         val saved = url?.startsWith("file://") == true
         val blocked = AdBlock.isBlockedPage(url)
-        val text = when {
+        val page = tab != null && !onHome && !tab.isBlank && query == null && !reader && !saved && !blocked
+        val site = when {
             blocked -> "Page blocked · " + UrlUtils.siteName(AdBlock.blockedPageTarget(url))
             reader -> "Reader view · ${tab?.title.orEmpty()}"
             saved -> "Saved page · " +
@@ -1800,28 +1909,19 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // 3.0: a site name too long for the bar shows its end, where it says whose site it is.
             else -> query ?: UrlUtils.siteName(url).let { if (UrlUtils.isHttp(url)) fitSiteName(it) else it }
         }
+        // 3.2.0: as Chrome writes a page's address: after the site's name the rest of it, in the bar's
+        // softer colour, running out of the pill's end. Not after a name that had to be shortened.
+        val rest = if (page && UrlUtils.isHttp(url) && site == UrlUtils.siteName(url)) AddressText.rest(url) else ""
+        val text = site + rest
         if (text != shownUrlText) {
             shownUrlText = text
-            urlEdit.setText(text)
+            val shown: CharSequence = if (rest.isEmpty()) text else android.text.SpannableString(text).apply {
+                setSpan(restInk, site.length, text.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            urlEdit.setText(shown)
             // 3.0.5: text too long for the bar fades out at its end (its own check; nothing changes while it fits).
             Ui.fadeTextEnd(urlEdit, on = true)
         }
-        val page = tab != null && !onHome && !tab.isBlank && query == null && !reader && !saved && !blocked
-        // A secure site shows its own icon; only a site that isn't secure gets a warning.
-        val favicon = if (page && tab!!.secure) com.swiftbrowser.core.Favicons.cached(url) else null
-        if (favicon != null) {
-            if (favicon !== shownFavicon) {
-                shownFavicon = favicon
-                shownUrlIcon = -1
-                urlIcon.imageTintList = null
-                urlIcon.setImageBitmap(favicon)
-                updateNotSecureBacking()
-                fadeInUrlIcon()
-            }
-            urlIcon.contentDescription = "Site settings"
-            return
-        }
-        shownFavicon = null
         val icon = when {
             blocked -> R.drawable.ic_shield
             reader -> R.drawable.ic_reader
@@ -1831,13 +1931,27 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // Only a site opened over plain http gets the warning (an https page that failed to
             // load isn't "not secure").
             UrlUtils.scheme(url) == "http" -> R.drawable.ic_not_secure
+            // 3.2.0: Chrome's mark of a page's own controls (two sliders), where the site's own icon or a
+            // globe was; what a tap opens is the same (the site's settings).
+            UrlUtils.scheme(url) == "https" -> R.drawable.ic_tune
             else -> R.drawable.ic_globe
         }
         urlIcon.contentDescription = if (icon == R.drawable.ic_not_secure) "Not secure. Site settings" else if (page) "Site settings" else null
         if (icon != shownUrlIcon) setUrlIcon(icon)
     }
 
-    private var shownFavicon: android.graphics.Bitmap? = null
+    /** 3.2.0: the softer colour of the rest of the address after the site's name; it follows the bar's colours ([paintRest]). */
+    private val restInk by lazy { InkSpan(color(R.color.text_secondary)) }
+
+    /** 3.2.0: the rest of the address in [colour], the bar's softer one: also each step while the bar's colours change. */
+    private fun paintRest(colour: Int) {
+        if (restInk.colour == colour) return
+        restInk.colour = colour
+        // Put on the same text again, so the text is drawn anew in it.
+        val text = urlEdit.text ?: return
+        val start = text.getSpanStart(restInk)
+        if (start >= 0) text.setSpan(restInk, start, text.getSpanEnd(restInk), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
 
     /** The text box's width the site name was last fitted to (3.0); 0 until it's laid out. */
     private var urlFitWidth = 0
@@ -1856,10 +1970,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 val width = right - left - urlEdit.totalPaddingLeft - urlEdit.totalPaddingRight
                 if (width == urlFitWidth) return@addOnLayoutChangeListener
                 urlFitWidth = width
-                if (!editing) v.post {
-                    shownUrlText = null
-                    updateUrlBar()
-                }
+                // 3.2.0: only a name that comes out differently is set again (the pill's width changes
+                // at every step of its way back from the box).
+                if (!editing) v.post { updateUrlBar() }
             }
         }
         val width = urlFitWidth.takeIf { it > 0 } ?: (urlEdit.width - urlEdit.totalPaddingLeft - urlEdit.totalPaddingRight)
@@ -1875,7 +1988,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private fun setUrlIcon(res: Int) {
         val changed = res != shownUrlIcon
         shownUrlIcon = res
-        shownFavicon = null
         urlIcon.setImageResource(res)
         urlIcon.imageTintList = urlIconTint(res)
         updateNotSecureBacking()
@@ -1895,7 +2007,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** On Swift's own bar the open lock sits on a soft red circle, as "VPN off" does; on a website's colour it stays in the bar's red. */
     private fun updateNotSecureBacking() {
-        val backed = shownFavicon == null && shownUrlIcon == R.drawable.ic_not_secure && barShown?.site != true
+        val backed = shownUrlIcon == R.drawable.ic_not_secure && barShown?.site != true
         if (backed == notSecureBacked) return
         notSecureBacked = backed
         urlIcon.background = if (backed) Ui.circle(color(R.color.danger_container)) else null
@@ -1916,11 +2028,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /**
      * The loading bar glides forward instead of jumping, and when the page is done it runs to the
-     * end and fades. Switching tabs or opening the home page hides it at once.
+     * end and fades. Switching tabs or opening the home page hides it at once. 3.2.0: so does typing
+     * an address (the line would lie over the suggestions).
      */
     private fun updateProgress() {
         val tab = current
-        val show = tab != null && tab.loading && fullscreenTab == null && !tab.showsHome
+        val show = tab != null && tab.loading && fullscreenTab == null && !tab.showsHome && !editing
         if (!show) {
             val finished = tab != null && tab === progressTab && !tab.loading && fullscreenTab == null && !tab.showsHome
             progressTab = null
@@ -1979,8 +2092,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (photo != null) {
             profileChip.text = ""
             profileChip.backgroundTintList = null
-            // Drawn at 30 dp in the middle of the button's place (44 x 48 dp), like its circle (bg_profile_chip).
-            profileChip.background = android.graphics.drawable.InsetDrawable(photo, dp(7f).toInt(), dp(9f).toInt(), dp(7f).toInt(), dp(9f).toInt())
+            // 3.2.0: drawn at 24 dp in the middle of the button's place (52 x 56 dp), like its circle (bg_profile_chip).
+            val side = dp((ToolbarButtons.WIDE_DP - ToolbarButtons.AVATAR_DP) / 2)
+            val above = dp((Ui.BAR_HEIGHT - ToolbarButtons.AVATAR_DP) / 2)
+            profileChip.background = android.graphics.drawable.InsetDrawable(photo, side, above, side, above)
         } else {
             profileChip.text = Profiles.initial(p)
             if (profileChip.background !== circle) profileChip.background = circle
@@ -2007,21 +2122,27 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
         // The suggestions in the same colours (2.6). 3.0.4: the bar's, the find bar's and the status
         // bar's go with the bar's colours (updateBarColours): incognito's, Swift's or a website's.
-        suggestionsList.setBackgroundColor(color(if (incognito) R.color.incognito_bg else R.color.toolbar_bg))
+        // 3.2.0: Chrome's colour behind the suggestions' cards (SuggestLook).
+        suggestionsList.setBackgroundColor(SuggestLook.of(this, incognito).behind)
         suggestionAdapter.incognito = incognito
         styledTabCount = null
         profileChip.visibility = if (incognito) View.GONE else View.VISIBLE
         incognitoIcon.visibility = if (incognito) View.VISIBLE else View.GONE
         shownUrlIcon = 0
         bookmarkShownFor = null
+        // 3.2.0: no New tab button in incognito, as in Chrome.
+        showBarButtons()
         updateBarColours(animate = true)
         styleTabCount()
         updateToolbarExtras()
     }
 
-    /** The bar's icons and hints, in its colours as they are now (3.0.4: a website's too). */
+    /**
+     * The bar's icons, in its colours as they are now (3.0.4: a website's too). 3.2.0: in the colour of
+     * its text, as Chrome's are (they were in the softer one, which hints and the rest of an address keep).
+     */
     private fun iconColor(): Int =
-        barShown?.icon ?: color(if (current?.incognito == true) R.color.incognito_hint else R.color.text_secondary)
+        barShown?.text ?: color(if (current?.incognito == true) R.color.incognito_text else R.color.text_primary)
 
     /** 3.0.4: the accent's bits on the bar (a filled star, the VPN on, the loading line), readable on its colour. */
     private fun barAccent(): Int = barShown?.accent ?: Ui.accent(this)
@@ -2041,9 +2162,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /** Whether the status bar's icons are dark (on a light colour), as last set. */
     private var statusIconsDark: Boolean? = null
 
-    /** The address box's and the find box's shapes, tinted in the bar's colours. */
-    private val urlShape by lazy { ContextCompat.getDrawable(this, R.drawable.bg_url)!!.mutate() }
+    /** The find box's shape, tinted in the bar's colours (3.2.0: the address pill's is the bar's own, BarLayout.setPillColour). */
     private val findShape by lazy { ContextCompat.getDrawable(this, R.drawable.bg_url)!!.mutate() }
+
+    /** 3.2.0: whether the bar's colours were last worked out for typing an address: a change of that moves with the box ([BarMotion]). */
+    private var barTyping = false
 
     private val findButtons by lazy { listOf<ImageView>(findViewById(R.id.find_prev), findViewById(R.id.find_next), findViewById(R.id.find_close)) }
 
@@ -2083,17 +2206,27 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val danger = Ui.danger(this)
         if (site != null) return BarColours.forSite(site, accent, danger)
         pictureBarInk(tab)?.let { return BarColours.overPicture(it, color(R.color.surface_alt), danger) }
-        return if (incognito) {
-            BarColours(
-                color(R.color.incognito_toolbar), color(R.color.incognito_url), color(R.color.incognito_text),
-                color(R.color.incognito_hint), color(R.color.incognito_url), accent, danger,
-            )
-        } else {
-            BarColours(
-                color(R.color.toolbar_bg), color(R.color.surface_alt), color(R.color.text_primary),
-                color(R.color.text_secondary), color(R.color.divider), accent, danger,
-            )
+        // 3.2.0: while an address is typed, Chrome's: the box on the colour behind the suggestions, and
+        // no line under the bar (in incognito, incognito's own two greys: SuggestLook).
+        if (editing) {
+            val look = SuggestLook.of(this, incognito)
+            return BarColours.plain(look.behind, look.card, look.text, look.soft, BarTones.onBar(accent, look.behind, look.text), danger)
         }
+        if (incognito) {
+            // 3.2.0: the accent's bits in incognito's light text where the accent itself would hardly show on its dark bar.
+            val bar = color(R.color.incognito_toolbar)
+            val text = color(R.color.incognito_text)
+            return BarColours(bar, color(R.color.incognito_url), text, color(R.color.incognito_hint), color(R.color.incognito_url), BarTones.onBar(accent, bar, text), danger)
+        }
+        // 3.2.0: over the new tab page the bar is part of the page, as in Chrome: the page's colour and no
+        // line; the pill (there once the page's own search box has scrolled away) in that box's colour.
+        if (tab?.showsHome == true && !tab.crashed) {
+            return BarColours.plain(color(R.color.home_bg), color(R.color.home_search_bg), color(R.color.text_primary), color(R.color.text_secondary), accent, danger)
+        }
+        return BarColours(
+            color(R.color.toolbar_bg), color(R.color.surface_alt), color(R.color.text_primary),
+            color(R.color.text_secondary), color(R.color.divider), accent, danger,
+        )
     }
 
     /**
@@ -2143,6 +2276,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val from = barShown
         barAnim?.cancel()
         barAnim = null
+        // 3.2.0: into typing an address and out of it, the colours change with the box, in its time and at its pace.
+        val withBox = editing != barTyping
+        barTyping = editing
         // 3.0.5: nothing left to see through (the picture was taken away): no fade over what is underneath.
         val nothingBehind = from != null && android.graphics.Color.alpha(from.bar) < 255 && home.barPicture == null
         if (from == null || from == target || !animate || nothingBehind || !Motion.enabled(this) || !appBar.isShown) {
@@ -2150,8 +2286,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             return
         }
         barAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = BAR_COLOUR_MS
-            interpolator = Motion.standard
+            duration = if (withBox) BarMotion.FOCUS_MS else BAR_COLOUR_MS
+            interpolator = if (withBox) BarMotion.focus else Motion.standard
             addUpdateListener { paintBar(BarColours.between(from, target, it.animatedFraction)) }
             start()
         }
@@ -2170,12 +2306,14 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.0.5: the picture's share behind a bar that isn't solid; nothing to draw behind a solid one.
         val behind = if (android.graphics.Color.alpha(c.bar) < 255) home.barPicture else null
         if (appBar.background !== behind) appBar.background = behind
-        urlShape.setTint(c.pill)
+        toolbar.setPillColour(c.pill)
         urlEdit.setTextColor(c.text)
         urlEdit.setHintTextColor(c.icon)
-        val icons = ColorStateList.valueOf(c.icon)
+        paintRest(c.icon)
+        // 3.2.0: the bar's icons in the colour of its text, as Chrome's are; hints keep the softer one.
+        val icons = ColorStateList.valueOf(c.text)
         for (b in listOf(menuBtn, homeBtn, urlClear, urlScan, urlMic)) b.imageTintList = icons
-        if (shownFavicon == null && shownUrlIcon > 0) urlIcon.imageTintList = urlIconTint(shownUrlIcon)
+        if (shownUrlIcon > 0) urlIcon.imageTintList = urlIconTint(shownUrlIcon)
         updateNotSecureBacking()
         if (c.dark != barRippleDark) paintBarRipples(c.dark)
         // The accent's bits: itself, or the bar's text colour on a website's colour close to it.
@@ -2425,6 +2563,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             urlBox.alpha = 1f
             urlBox.visibility = urlVisibility
         }
+        // 3.2.0: over the new tab page the bar has the profile's button and no New tab button, as Chrome's has.
+        showBarButtons()
         // 3.0.4: the group strip goes with the page (not over the home page).
         showGroupStrip()
         // 3.0.4: and so does a website's colour (the home page has Swift's).
@@ -2852,7 +2992,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // While an incognito tab is open, the engine's own messages aren't logged (2.7).
         com.swiftbrowser.core.Health.quiet = TabManager.tabs.any { it.incognito }
         val n = (if (current?.incognito == true) TabManager.incognitoTabs() else TabManager.profileTabs()).size
-        tabsCount.text = if (n > 99) ":D" else n.toString()
+        // 3.2.0: Chrome's mark: the number in its rounded square, smaller with two figures.
+        TabCountMark.show(tabsCount, n)
         styleTabCount()
         // How many, for screen readers too (2.6).
         val group = current?.let { TabManager.groupOf(it) }
@@ -2873,7 +3014,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /**
      * The tab button takes the colour of the open tab's group, so you can tell you're in one. 3.0.4:
      * otherwise the bar's colours (a website's too), and on a website's colour the group's only where
-     * it stands out.
+     * it stands out. 3.2.0: Chrome's mark (TabCountMark): its square and its number in one colour, the
+     * bar's text colour like the other buttons (the square was in the softer one).
      */
     private fun styleTabCount() {
         val tab = current
@@ -2881,17 +3023,15 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val incognito = tab?.incognito == true
         val bar = barShown
         val plain = bar?.text ?: color(if (incognito) R.color.incognito_text else R.color.text_primary)
-        val text = group?.let { g ->
+        val ink = group?.let { g ->
             val c = color(TabGroup.colorRes(g.color))
             if (bar != null && bar.site) BarTones.onBar(c, bar.bar, bar.text) else c
         } ?: plain
-        val outline = if (group != null || incognito) text else bar?.icon ?: color(R.color.text_secondary)
-        val key = (text.toLong() shl 32) or (outline.toLong() and 0xFFFFFFFFL)
+        val key = ink.toLong()
         if (key == styledTabCount) return
         styledTabCount = key
-        tabsCount.setTextColor(text)
-        val shape = tabCountShape ?: tabCountBackground(this, outline).also { tabCountShape = it }
-        shape.setStroke((2 * resources.displayMetrics.density).roundToInt(), outline)
+        tabsCount.setTextColor(ink)
+        val shape = tabCountShape?.also { TabCountMark.recolour(this, it, ink) } ?: TabCountMark.outline(this, ink).also { tabCountShape = it }
         if (tabsCount.background !== shape) tabsCount.background = shape
         // Its spoken label (how many tabs) is set in onTabsChanged.
     }
@@ -2964,12 +3104,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     private fun refreshToolbarNow() {
-        val tab = current ?: return
+        if (current == null) return
         toolbarStale = false
         updateUrlBar()
         updateProgress()
-        val video = if (tab.media.isNotEmpty() && fullscreenTab == null && !tab.showsHome && !editing) View.VISIBLE else View.GONE
-        Motion.pop(videoBtn, video == View.VISIBLE)
+        // 3.2.0: a page's videos take the New tab button's place while there are any (ToolbarButtons.shows).
+        showBarButtons()
         updateToolbarExtras()
     }
 
@@ -3111,11 +3251,18 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         appBar.layoutParams = appBar.layoutParams
         // 3.0.5: the home page's picture also fills the bar's room, at whichever end that is.
         home.setBarReach(if (bottomBar) 0 else toolbarPx, if (bottomBar) toolbarPx else 0)
-        val edge = if (bottomBar) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
-        for (id in intArrayOf(R.id.toolbar_divider, R.id.progress)) {
-            val v = findViewById<View>(id)
-            (v.layoutParams as FrameLayout.LayoutParams).gravity = edge
-            v.layoutParams = v.layoutParams
+        // 3.2.0: the hairline just outside the bar on the page's side of it, the loading line beyond the
+        // hairline: under a bar at the top, over one at the bottom.
+        (barEdge.layoutParams as FrameLayout.LayoutParams).let { lp ->
+            lp.gravity = gravity
+            lp.topMargin = if (bottomBar) 0 else toolbarPx
+            lp.bottomMargin = if (bottomBar) toolbarPx else 0
+            barEdge.layoutParams = lp
+        }
+        for ((v, atBar) in listOf(toolbarDivider to true, progress to false)) {
+            val lp = v.layoutParams as FrameLayout.LayoutParams
+            lp.gravity = if (atBar == bottomBar) android.view.Gravity.BOTTOM else android.view.Gravity.TOP
+            v.layoutParams = lp
         }
         // Views that fill the page area leave the toolbar's room at its end of the screen. 3.0.4: the
         // home page, the crash view and the suggestions show without the group strip; the covers
@@ -3130,6 +3277,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         placeGroupStrip()
         // With the bar below, the best suggestion is the one next to it.
         (suggestionsList.layoutManager as? LinearLayoutManager)?.reverseLayout = bottomBar
+        // 3.2.0: the first card starts at the bar's edge (4 dp from the box, as in Chrome); the room
+        // after the last one is at the list's far end.
+        suggestionsList.setPadding(0, if (bottomBar) dp(SUGGESTIONS_END_DP) else 0, 0, if (bottomBar) 0 else dp(SUGGESTIONS_END_DP))
         // 3.0.12: nothing at the bottom carries the keyboard's glide on to the bar's new end.
         if (!bottomBar) suggestionsList.translationY = 0f
         applyToolbarShown(toolbarShown)
@@ -3168,9 +3318,21 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             gestureLayer.translationY = shown
         }
         groupStrip?.translationY = appBar.translationY
+        placeBarEdge()
         // The engine lays pages out for a fully shown toolbar (see setDynamicToolbarMaxHeight); a
         // negative clipping moves elements fixed to the bottom of the screen down by the hidden part.
         gecko.setVerticalClipping((shown - bar).roundToInt())
+    }
+
+    /**
+     * 3.2.0: the hairline and the loading line (R.id.bar_edge), which lie just outside the bar over
+     * the page's edge, move with the bar. Once the bar is out of sight they are too: they would be
+     * left at the screen's edge.
+     */
+    private fun placeBarEdge() {
+        barEdge.translationY = appBar.translationY
+        val seen = if (toolbarShown > 0f) View.VISIBLE else View.INVISIBLE
+        if (barEdge.visibility != seen) barEdge.visibility = seen
     }
 
     /**
@@ -3185,6 +3347,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (bottomBar) {
             appBar.translationY = barPx - toolbarShown + y
             groupStrip?.translationY = appBar.translationY
+            placeBarEdge()
             suggestionsList.translationY = y
         }
         switcherView?.setBottomShift(y)
@@ -3996,7 +4159,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         gecko.setDynamicToolbarMaxHeight(0)
         gecko.setVerticalClipping(0)
         findBar.visibility = View.GONE
-        videoBtn.visibility = View.GONE
+        // 3.2.0: the video button goes through the one place that shows the bar's buttons (it comes back with the bar).
+        showBarButtons()
         hideSystemBars()
         gestureLayer.setVideoMode(true, swipes = prefs.videoGestures, taps = prefs.videoTaps)
         updateKeepScreenOn()
@@ -5016,6 +5180,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
         /** 3.0.4: how long the bar's colours take to change (a website's colour coming or going). */
         private const val BAR_COLOUR_MS = 200L
+
+        /** 3.2.0: the room after the last of the suggestions (dp). */
+        private const val SUGGESTIONS_END_DP = 8
+
+        /** 3.2.0: how big the place to tap the address's icon is (dp): the pill's height. */
+        private const val URL_ICON_TOUCH_DP = 40
 
         /** 3.0: how long (from Swift's start) a page waits for the ad blocker before Load now is offered. */
         private const val LOAD_NOW_AFTER_MS = 8000L

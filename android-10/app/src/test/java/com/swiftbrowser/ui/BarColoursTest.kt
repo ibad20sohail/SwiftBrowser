@@ -196,4 +196,39 @@ class BarColoursTest {
         // Half way from a black bar to a white one: grey.
         assertEquals(0xFF808080.toInt(), BarColours.between(BarColours(black, black, black, black, black, black, black), b, 0.5f).bar)
     }
+
+    /** 3.2.0: Chrome's bar while an address is typed, and over the new tab page: no line to the page. */
+    @Test
+    fun aBarThatIsPartOfWhatIsAroundItHasNoLine() {
+        val behind = 0xFF2B292F.toInt()
+        val box = 0xFF1C1B20.toInt()
+        val text = 0xFFE6E0E9.toInt()
+        val soft = 0xFFCAC4CF.toInt()
+        val c = BarColours.plain(behind, box, text, soft, 0xFFCCBEFF.toInt(), 0xFFF2B8B5.toInt())
+        assertEquals(behind, c.bar)
+        assertEquals(box, c.pill)
+        assertEquals(text, c.text)
+        assertEquals(soft, c.icon)
+        // The line is the bar's own colour, see-through.
+        assertEquals(0, c.line ushr 24)
+        assertEquals(behind and 0x00FFFFFF, c.line and 0x00FFFFFF)
+        assertTrue(c.dark)
+        assertEquals(false, c.site)
+        // The light look's: dark text on it.
+        assertEquals(false, BarColours.plain(0xFFF1ECF4.toInt(), 0xFFFDF7FF.toInt(), 0xFF1D1B20.toInt(), 0xFF49454E.toInt(), 0, 0).dark)
+    }
+
+    /** 3.2.0: a line going (into typing an address) or coming back only fades: its colour doesn't pass through another. */
+    @Test
+    fun aLineFadesAwayInItsOwnColour() {
+        assertEquals(0x00123456, BarTones.noLine(0xFF123456.toInt()))
+        assertEquals(0, BarTones.noLine(black))
+        val page = BarColours(white, 0xFFECE6EE.toInt(), black, 0xFF49454E.toInt(), 0xFFE6E1E9.toInt(), black, black)
+        val typing = BarColours.plain(white, white, black, 0xFF49454E.toInt(), black, black)
+        val half = BarColours.between(page, typing, 0.5f)
+        // Half as solid, and still between the line's own colour and the bar's.
+        assertEquals(0x80, half.line ushr 24)
+        assertEquals(0xF3, (half.line shr 16) and 0xFF)
+        assertEquals(typing.line, BarColours.between(page, typing, 1f).line)
+    }
 }

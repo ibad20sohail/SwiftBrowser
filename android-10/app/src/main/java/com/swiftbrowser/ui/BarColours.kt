@@ -12,6 +12,8 @@ package com.swiftbrowser.ui
  * the page, the accent's bits): Swift's own, incognito's, or worked out from a website's colour
  * ([forSite]).
  * [site]: from a website's colour (its group colours are then checked for contrast too).
+ * 3.2.0: as in Chrome, the bar's buttons and the site's name are drawn in [text]; [icon] is the
+ * softer colour beside it: hints, the rest of an address after its site, the group strip's marks.
  */
 class BarColours(
     val bar: Int,
@@ -53,6 +55,15 @@ class BarColours(
             val clear = if (Contrast.luminance(ink) > 0.5) 0 else 0x00FFFFFF
             return BarColours(bar = clear, pill = pill, text = ink, icon = ink, line = clear, accent = ink, danger = danger)
         }
+
+        /**
+         * 3.2.0: a bar that is part of what is around it, with no line between it and the page, as
+         * Chrome's is while an address is typed ([bar]: the colour behind the suggestions, [pill]: the
+         * box) and over the new tab page ([bar]: the page's own colour). [soft]: hints and the rest of
+         * an address after its site.
+         */
+        fun plain(bar: Int, pill: Int, text: Int, soft: Int, accent: Int, danger: Int): BarColours =
+            BarColours(bar = bar, pill = pill, text = text, icon = soft, line = BarTones.noLine(bar), accent = accent, danger = danger)
 
         /** [t] (0..1) of the way from [a] to [b]: the bar's colours while they change. */
         fun between(a: BarColours, b: BarColours, t: Float): BarColours {
@@ -128,6 +139,12 @@ internal object BarTones {
 
     /** The hairline between the bar and the page: the bar's colour with a little of its icons'. */
     fun line(bar: Int, icon: Int): Int = Contrast.mix(bar, icon, 0.18)
+
+    /**
+     * 3.2.0: no hairline: [bar]'s own colour, see-through, so a line that fades away or comes back
+     * (the bar's colours changing) does it without passing through another colour.
+     */
+    fun noLine(bar: Int): Int = bar and 0x00FFFFFF
 
     /** A coloured mark ([colour]: the accent, a group's colour) on [bar]: itself when it stands out (3:1), else the text's colour [ink]. */
     fun onBar(colour: Int, bar: Int, ink: Int): Int = if (Contrast.ratio(colour, bar) >= GRAPHIC) colour else ink

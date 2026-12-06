@@ -94,6 +94,9 @@ object EdgeToEdge {
         s.bands.nav = colour
     }
 
+    /** 3.2.0: the colour [a]'s bottom bar's room is painted in now (null: not a screen of Swift's own making). */
+    fun navColour(a: Activity): Int? = state(a)?.bands?.nav
+
     /** Paints the bars' room around a screen: the status bar's at the top, Android's bottom (or side) bar's elsewhere. */
     private class Bands : Drawable() {
         private val paint = Paint()

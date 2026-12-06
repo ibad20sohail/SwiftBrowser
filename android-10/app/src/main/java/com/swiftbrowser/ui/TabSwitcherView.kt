@@ -228,6 +228,8 @@ class TabSwitcherView @JvmOverloads constructor(
         }
         val tab = TabManager.current
         if (page != null && tab != null) post { zoom(tab, page, intoCard = true) }
+        // 3.2.0: locked incognito tabs ask before their side shows (AppLock): it is told which side is up.
+        AppLock.browserChanged(context)
     }
 
     /** 3.0.12: the grid's own bars are at the bottom, near the thumb, when the address bar is (see [placeBars]). */
@@ -287,6 +289,8 @@ class TabSwitcherView @JvmOverloads constructor(
             }).start()
         }
         listener?.onSwitcherClosed()
+        // 3.2.0: the open tab is on screen again (see open).
+        AppLock.browserChanged(context)
     }
 
     // ------------------------------------------------------------------ the open tab's picture moving between page and card
@@ -507,7 +511,11 @@ class TabSwitcherView @JvmOverloads constructor(
         Motion.pageIn(grid, if (incognito) Motion.FORWARD else Motion.BACK)
         val colourNow = (background as? ColorDrawable)?.color
         if (colourBefore != null && colourNow != null) fadePageColour(colourBefore, colourNow)
+        AppLock.browserChanged(context)
     }
+
+    /** 3.2.0: the normal tabs' side, for "See other tabs" on locked incognito tabs (AppLock). */
+    fun showNormalTabs() = setPage(false)
 
     private fun setMode(m: Mode, group: TabGroup? = null) {
         if (mode == Mode.SEARCH && m != Mode.SEARCH) hideKeyboard()

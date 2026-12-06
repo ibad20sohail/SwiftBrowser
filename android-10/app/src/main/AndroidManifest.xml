@@ -21,6 +21,9 @@
     <!-- 2.2: scanning QR codes (asked the first time). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- 3.2.0: asking for the phone's fingerprint, face or screen lock (Settings → Privacy & security →
+         Lock). Android gives it without asking; Swift never sees the fingerprint, only "yes" or "no". -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- 3.0.6: from Android 11 an app sees only some of the other apps on the phone, so Swift said "No app
          on your phone can open this link" for phone numbers, Play Store and app links. A browser has to
          know which app opens a link (Chrome and Firefox ask for this too); Swift never lists the apps. -->

@@ -935,6 +935,45 @@ class SettingsActivity : AppCompatActivity() {
         def(Topic.PRIVACY, null, "Private site lookups", "secure dns doh dns over https cloudflare quad9 google lookup private encrypted provider isp") {
             action(R.drawable.ic_globe, "Private site lookups", { secureDnsText() }) { chooseSecureDns() }
         }
+        // 3.2.0: Swift, its incognito tabs and its saved passwords behind the phone's own fingerprint,
+        // face or screen lock (AppLock). Each switch asks for it before it changes, on or off, so nobody
+        // else can change it: the row goes back at once (refreshAll) and only moves once that is given.
+        def(Topic.PRIVACY, "Lock", "Lock incognito tabs when you leave Swift", "lock unlock incognito private tabs hide fingerprint face pin pattern biometric screen lock") {
+            switch(
+                R.drawable.ic_incognito, "Lock incognito tabs when you leave Swift",
+                { "Use your screen lock to see open incognito tabs" },
+                checked = { prefs.lockIncognito },
+            ) { on ->
+                AppLock.change(this@SettingsActivity, "Lock incognito tabs", on) {
+                    prefs.lockIncognito = on
+                    refreshAll()
+                }
+            }
+        }
+        def(Topic.PRIVACY, "Lock", "Lock Swift", "lock unlock app browser open start fingerprint face pin pattern biometric screen lock") {
+            switch(
+                R.drawable.ic_lock, "Lock Swift",
+                { "Ask for your fingerprint or screen lock when Swift opens" },
+                checked = { prefs.lockApp },
+            ) { on ->
+                AppLock.change(this@SettingsActivity, "Lock Swift", on) {
+                    prefs.lockApp = on
+                    refreshAll()
+                }
+            }
+        }
+        def(Topic.PRIVACY, "Lock", "Lock saved passwords", "lock unlock password passwords login sign in hide fingerprint face pin pattern biometric screen lock") {
+            switch(
+                R.drawable.ic_password, "Lock saved passwords",
+                { "Ask before showing the passwords saved in Swift" },
+                checked = { prefs.lockPasswords },
+            ) { on ->
+                AppLock.change(this@SettingsActivity, "Lock saved passwords", on) {
+                    prefs.lockPasswords = on
+                    refreshAll()
+                }
+            }
+        }
         // 3.0: websites without the engine's fast script compilers (Engine.saferPrefs).
         def(
             Topic.PRIVACY, "Security", "Safer browsing",
@@ -2926,6 +2965,9 @@ class SettingsActivity : AppCompatActivity() {
             then()
             return
         }
+        // 3.2.0: with "Lock saved passwords" on, Swift's own question (a fingerprint or a face unlocks
+        // too, and there is no "Show anyway"); one answer lasts the same minute.
+        if (AppLock.forPasswords(this) { unlockedAt = android.os.SystemClock.elapsedRealtime(); then() }) return
         val km = getSystemService(android.app.KeyguardManager::class.java)
         val intent = if (km?.isKeyguardSecure == true) {
             @Suppress("DEPRECATION")

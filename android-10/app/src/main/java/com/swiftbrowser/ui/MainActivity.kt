@@ -277,8 +277,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override val onScreen: Boolean get() = visibleToUser
 
+    // 3.2.0: nor is a locked incognito tab's page, which waits out of the view for its unlock (AppLock.hides).
     override val pageOnScreen: Boolean
-        get() = built && visibleToUser && !switcherOpen && current?.showsHome == false
+        get() = built && visibleToUser && !switcherOpen && current?.let { !it.showsHome && !AppLock.hides(it) } == true
 
     /** 3.0: the open tab's page is made active (drawn) only when it can be seen ([pageOnScreen]). */
     private fun activateIfSeen() {
@@ -2134,7 +2135,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val dark = Contrast.ratio(BarTones.BLACK, status) > Contrast.ratio(BarTones.WHITE, status)
         if (dark != statusIconsDark) {
             statusIconsDark = dark
-            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark
+            // 3.2.0: through AppLock: its cover has icons of its own, and these come back when it goes.
+            AppLock.statusIcons(this, dark)
         }
         val from = barShown
         barAnim?.cancel()
@@ -2768,7 +2770,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private fun syncSession(tab: Tab) {
         // 3.0: not while the tab being left has its picture taken: this follows then (onLeavingTab).
         if (leavingTab != null) return
-        val session = tab.session
+        // 3.2.0: a locked incognito tab's page stays out of the view until it is unlocked (AppLock), so
+        // nothing of it can show around the lock's cover, not even for a frame.
+        val session = tab.session.takeUnless { AppLock.hides(tab) }
         // 3.0.4: with room for its group strip (or without) before its page is in the view, so the
         // page is laid out once (the view hands the height to the page it gets). The page leaving goes
         // first (as setSession would let go of it), so it isn't laid out again for a bar it won't have.
@@ -2810,6 +2814,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.0.4: the group's tabs came, went, moved, or it was renamed or recoloured.
         updateGroupStrip()
         if (switcherOpen) switcher.refresh()
+        // 3.2.0: locked incognito tabs ask before they show (AppLock): it is told another tab may be on screen.
+        AppLock.browserChanged(this)
     }
 
     private var styledTabCount: Long? = null
@@ -4470,6 +4476,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (!built) return super.dispatchTouchEvent(ev)
+        // 3.2.0: under the lock's cover (AppLock) the bar's own swipes rest: every touch is the cover's.
+        if (AppLock.covers(this)) return super.dispatchTouchEvent(ev)
         // An address bar swipe takes the rest of its gesture.
         if (barSwipeTaken) {
             // Taken early on the bar (see barSwipe): it still hides the bar once long enough.

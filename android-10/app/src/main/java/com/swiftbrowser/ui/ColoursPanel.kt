@@ -45,7 +45,7 @@ object ColoursPanel {
 
         box.addView(heading(a, "Accent", accent.label))
         val accents = Accent.entries.map { acc ->
-            swatch(a, if (acc == Accent.CUSTOM) prefs.accentCustom else acc.seed, acc == accent, round = true,
+            swatch(a, acc.seedColor, acc == accent, round = true,
                 label = acc.label, custom = acc == Accent.CUSTOM) {
                 if (acc == Accent.CUSTOM) {
                     ColorPicker.show(a, ColorPicker.Kind.ACCENT, prefs.accentCustom) { Looks.setAccent(a, Accent.CUSTOM, it) }
@@ -69,6 +69,8 @@ object ColoursPanel {
     private class Preset(val label: String, val accent: Accent, val light: String, val dark: String)
 
     private val PRESETS = listOf(
+        // 3.2.0: what Swift starts with: the phone's own colours, as Chrome has them.
+        Preset("Your phone", Accent.PHONE, "white", "grey"),
         Preset("Classic", Accent.BLUE, "white", "grey"),
         Preset("Paper & teal", Accent.TEAL, "warm", "warm"),
         Preset("AMOLED", Accent.CYAN, "white", "black"),

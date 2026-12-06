@@ -34,7 +34,7 @@
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="bottomSheetDialogTheme">@style/Theme.Swift.BottomSheet</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Swift.Dialog</item>
-        <item name="android:windowAnimationStyle">@style/Swift.WindowAnimations</item>
+        <!-- 3.2.0: screens open and close with Android's own motion, as Chrome's do (Swift.WindowAnimations is no longer set here). -->
         <!-- Every Material button is pressed the same way (res/animator/swift_press). -->
         <item name="materialButtonStyle">@style/Swift.Button</item>
         <item name="materialButtonOutlinedStyle">@style/Swift.Button.Outlined</item>

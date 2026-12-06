@@ -1,43 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Swift's dark palette: deep slate rather than pure black, with soft contrast for night reading.
+<!-- Swift's dark palette. 3.2.0: Material 3's roles (m3.xml), used where Chrome uses them (see values/colors.xml).
+     Before 3.2.0: deep slate rather than pure black, with soft contrast for night reading.
      3.0.5: the surfaces (cards, sheets, tiles, thumbnails, dividers, outlines) are Palette.darkRoles of
      the page colour: an even step above it on every dark background (kept the same by DarkStepsTest). -->
 <resources>
-    <color name="accent">#FF8AB4FF</color>
-    <color name="on_accent">#FF0A1F44</color>
-    <color name="accent_container">#FF233A63</color>
-    <color name="on_accent_container">#FFD8E4FF</color>
+    <color name="accent">@color/m3_primary</color>
+    <color name="on_accent">@color/m3_on_primary</color>
+    <color name="accent_container">@color/m3_primary_container</color>
+    <color name="on_accent_container">@color/m3_on_primary_container</color>
 
-    <color name="toolbar_bg">#FF1B1D22</color>
-    <color name="page_bg">#FF15171C</color>
-    <color name="surface_alt">#FF313237</color>
-    <color name="sheet_bg">#FF27292D</color>
-    <color name="text_primary">#FFE6E8EC</color>
-    <color name="text_secondary">#FFA3A9B4</color>
-    <color name="divider">#FF323338</color>
-    <color name="outline">#FF414347</color>
+    <color name="toolbar_bg">@color/m3_surface</color>
+    <color name="page_bg">@color/m3_surface</color>
+    <color name="surface_alt">@color/m3_surface_container_highest</color>
+    <color name="sheet_bg">@color/m3_surface_bright</color>
+    <color name="text_primary">@color/m3_on_surface</color>
+    <color name="text_secondary">@color/m3_on_surface_variant</color>
+    <color name="divider">@color/m3_outline_variant</color>
+    <color name="outline">@color/m3_outline</color>
     <color name="scrim">#99000000</color>
     <color name="badge_bg">#FFF28B82</color>
 
-    <color name="home_bg">#FF15171C</color>
-    <color name="home_search_bg">#FF313237</color>
-    <color name="tile_bg">#FF313237</color>
+    <color name="home_bg">@color/m3_surface</color>
+    <color name="home_search_bg">@color/m3_surface_bright</color>
+    <color name="tile_bg">@color/m3_surface_container_high</color>
 
-    <color name="switcher_bg">#FF121418</color>
-    <color name="tab_card_bg">#FF27292D</color>
-    <color name="tab_thumb_bg">#FF2B2D32</color>
-    <color name="toggle_selected">#FF233A63</color>
+    <color name="switcher_bg">@color/m3_surface</color>
+    <color name="tab_card_bg">@color/m3_surface_container_highest</color>
+    <color name="tab_thumb_bg">@color/m3_surface_container</color>
+    <color name="toggle_selected">@color/m3_primary_container</color>
 
-    <color name="settings_bg">#FF121418</color>
-    <color name="card_bg">#FF27292D</color>
+    <color name="settings_bg">@color/m3_surface_container_high</color>
+    <color name="card_bg">@color/m3_surface_bright</color>
 
-    <color name="ptr_bg">#FF313237</color>
+    <color name="ptr_bg">@color/m3_surface_container_highest</color>
 
-    <color name="incognito_bg">#FF1E1B2E</color>
-    <color name="incognito_toolbar">#FF1E1B2E</color>
-    <color name="incognito_url">#FF2F2A47</color>
-    <color name="incognito_text">#FFECE9F7</color>
-    <color name="incognito_hint">#FFA7A2C2</color>
+    <color name="incognito_bg">#FF1E1F20</color>
+    <color name="incognito_toolbar">#FF1E1F20</color>
+    <color name="incognito_url">#FF333537</color>
+    <color name="incognito_text">#FFE3E3E3</color>
+    <color name="incognito_hint">#FFC4C7C5</color>
 
     <!-- Tab group colours (1.6), as in Chrome. -->
     <color name="group_grey">#FFBDC1C6</color>
@@ -74,9 +75,17 @@
     <color name="accent_teal_container">#FF12504A</color>
     <color name="on_accent_teal_container">#FFC5EEE8</color>
 
-    <color name="danger">#FFF28B82</color>
-    <color name="danger_container">#FF5C2B29</color>
-    <color name="on_danger_container">#FFFFDAD6</color>
+    <color name="danger">#FFF2B8B5</color>
+    <color name="danger_container">#FF8C1D18</color>
+    <color name="on_danger_container">#FFF9DEDC</color>
     <!-- 2.2: messages stay dark at night too, a step lighter than the screen so they stand out. -->
-    <color name="skeleton">#FF2B2D32</color>
+    <color name="skeleton">@color/m3_surface_container_high</color>
+    <!-- 3.2.0: more of Chrome's places: the cards of the new tab page, the round buttons at the top of
+         the menu (and the tab grid's switch), what is behind and in the address bar's suggestions, and
+         the new tab page's two round buttons. -->
+    <color name="home_card_bg">@color/m3_surface_container</color>
+    <color name="menu_button_bg">@color/m3_surface_container</color>
+    <color name="suggest_bg">@color/m3_surface_container_high</color>
+    <color name="suggest_card_bg">@color/m3_surface_container_low</color>
+    <color name="pill_bg">@color/m3_pill</color>
 </resources>

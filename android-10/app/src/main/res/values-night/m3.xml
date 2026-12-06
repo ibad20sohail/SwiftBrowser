@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.2.0: Material 3's roles for the dark look: Chrome's stock ones (see values/m3.xml). -->
+<resources>
+    <color name="m3_primary">#FFA8C7FA</color>
+    <color name="m3_on_primary">#FF062E6F</color>
+    <color name="m3_primary_container">#FF0842A0</color>
+    <color name="m3_on_primary_container">#FFD3E3FD</color>
+    <color name="m3_secondary_container">#FF004A77</color>
+    <color name="m3_on_secondary_container">#FFC2E7FF</color>
+    <color name="m3_surface">#FF131314</color>
+    <color name="m3_surface_dim">#FF131314</color>
+    <color name="m3_surface_bright">#FF37393B</color>
+    <color name="m3_surface_container_lowest">#FF0E0E0E</color>
+    <color name="m3_surface_container_low">#FF1B1B1B</color>
+    <color name="m3_surface_container">#FF1E1F20</color>
+    <color name="m3_surface_container_high">#FF282A2C</color>
+    <color name="m3_surface_container_highest">#FF333537</color>
+    <color name="m3_on_surface">#FFE3E3E3</color>
+    <color name="m3_on_surface_variant">#FFC4C7C5</color>
+    <color name="m3_outline">#FF8E918F</color>
+    <color name="m3_outline_variant">#FF444746</color>
+    <color name="m3_pill">#FF2D2F31</color>
+</resources>

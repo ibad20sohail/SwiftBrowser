@@ -125,9 +125,12 @@ class Prefs(ctx: Context) {
         get() = sp.getString(SECURE_DNS, "cloudflare") ?: "cloudflare"
         set(v) = sp.edit { putString(SECURE_DNS, v) }
 
-    /** The accent colour's key (Accent.key): one of the presets, or "custom" ([accentCustom]). */
+    /**
+     * The accent colour's key (Accent.key): one of the presets, or "custom" ([accentCustom]). 3.2.0:
+     * until one is chosen, "phone": the phone's own colours, as Chrome has them (it was blue).
+     */
     var accent: String
-        get() = sp.getString(ACCENT, "blue") ?: "blue"
+        get() = sp.getString(ACCENT, "phone") ?: "phone"
         set(v) = sp.edit { putString(ACCENT, v) }
 
     /** 2.3: the colour picked for a custom accent. */

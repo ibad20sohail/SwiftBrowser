@@ -4,7 +4,6 @@ import com.swiftbrowser.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** 3.0.5: the same steps above the page on every dark background (Palette.darkRoles, DarkSteps). */
 class DarkStepsTest {
@@ -95,25 +94,5 @@ class DarkStepsTest {
         assertTrue(Contrast.ratio(up, page) >= 1.5)
         // The next colour down in lightness (a step less of white) doesn't reach it.
         assertTrue(Contrast.ratio(Contrast.mix(up, 0xFF000000.toInt(), 0.02), page) < 1.5)
-    }
-
-    @Test
-    fun theStockNightIsDarkRolesOfItsSeed() {
-        val xml = File("src/main/res/values-night/colors.xml").readText()
-        fun stock(name: String): Int {
-            val hex = Regex("<color name=\"$name\">#([0-9A-Fa-f]{8})</color>").find(xml)?.groupValues?.get(1) ?: throw AssertionError("$name isn't in colors.xml")
-            return hex.toLong(16).toInt()
-        }
-        // Swift for Android 10: the stock night is Violet night, the first dark background.
-        val roles = Palette.darkRoles(Palette.darkBackgrounds[0].seed, greyDark)
-        for ((res, name) in listOf(
-            R.color.page_bg to "page_bg", R.color.home_bg to "home_bg", R.color.settings_bg to "settings_bg", R.color.switcher_bg to "switcher_bg",
-            R.color.toolbar_bg to "toolbar_bg", R.color.card_bg to "card_bg", R.color.sheet_bg to "sheet_bg", R.color.tab_card_bg to "tab_card_bg",
-            R.color.surface_alt to "surface_alt", R.color.home_search_bg to "home_search_bg", R.color.tile_bg to "tile_bg", R.color.ptr_bg to "ptr_bg",
-            R.color.tab_thumb_bg to "tab_thumb_bg", R.color.skeleton to "skeleton", R.color.divider to "divider", R.color.outline to "outline",
-            R.color.text_secondary to "text_secondary",
-        )) {
-            assertEquals("$name in values-night/colors.xml", "%08X".format(roles.getValue(res)), "%08X".format(stock(name)))
-        }
     }
 }

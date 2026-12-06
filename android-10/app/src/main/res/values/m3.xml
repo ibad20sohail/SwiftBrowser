@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.2.0: the colours Swift's own (colors.xml) are made of, light look: Material 3's roles, as
+     Chrome has them. These are Chrome's stock ones (blue on neutral grey), for Android 10 and 11.
+     From Android 12 the accent comes from the phone's wallpaper colours (values-v31), and from
+     Android 14 every one of them does (values-v34), as in Chrome. -->
+<resources>
+    <color name="m3_primary">#FF0B57D0</color>
+    <color name="m3_on_primary">#FFFFFFFF</color>
+    <color name="m3_primary_container">#FFD3E3FD</color>
+    <color name="m3_on_primary_container">#FF041E49</color>
+    <color name="m3_secondary_container">#FFC2E7FF</color>
+    <color name="m3_on_secondary_container">#FF001D35</color>
+    <color name="m3_surface">#FFFFFFFF</color>
+    <color name="m3_surface_dim">#FFD3DBE5</color>
+    <color name="m3_surface_bright">#FFFFFFFF</color>
+    <color name="m3_surface_container_lowest">#FFFFFFFF</color>
+    <color name="m3_surface_container_low">#FFF8FAFD</color>
+    <color name="m3_surface_container">#FFF0F4F9</color>
+    <color name="m3_surface_container_high">#FFE9EEF6</color>
+    <color name="m3_surface_container_highest">#FFDDE3EA</color>
+    <color name="m3_on_surface">#FF1F1F1F</color>
+    <color name="m3_on_surface_variant">#FF444746</color>
+    <color name="m3_outline">#FF747775</color>
+    <color name="m3_outline_variant">#FFC4C7C5</color>
+    <!-- The new tab page's two round buttons: a soft tint between the surface steps. -->
+    <color name="m3_pill">#FFDDE3EA</color>
+</resources>

@@ -47,14 +47,16 @@ object Palette {
     class Background(val key: String, val label: String, val seed: Int)
 
     val lightBackgrounds = listOf(
-        Background("white", "White", 0xFFFFFFFF.toInt()),
+        // 3.2.0: the stock one is the resources' own: Chrome's surfaces, from the phone's colours on Android 14.
+        Background("white", "Default", 0xFFFFFFFF.toInt()),
         Background("warm", "Warm paper", 0xFFFCF8F0.toInt()),
         Background("cool", "Cool grey", 0xFFF4F6F9.toInt()),
     )
 
     val darkBackgrounds = listOf(
-        // The first is the stock one: its colours are values-night/colors.xml's (DarkStepsTest).
-        Background("grey", "Grey", 0xFF15171C.toInt()),
+        // The first is the stock one: its colours are values-night/colors.xml's. 3.2.0: those are Chrome's
+        // surfaces (Material 3's roles, res/values-night/m3.xml), no longer worked out from this grey.
+        Background("grey", "Default", 0xFF131314.toInt()),
         Background("black", "Pure black", 0xFF000000.toInt()),
         Background("navy", "Navy", 0xFF0D1322.toInt()),
         Background("warm", "Warm dark", 0xFF1B1815.toInt()),

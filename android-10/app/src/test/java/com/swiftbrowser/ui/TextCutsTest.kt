@@ -17,8 +17,12 @@ class TextCutsTest {
 
     @Test
     fun bigTitlesGetTheTightCut() {
-        assertEquals(DISPLAY, cutOf(Ui.Type.DISPLAY))
-        assertEquals(DISPLAY, cutOf(Ui.Type.HEADLINE))
+        // 3.2.0: the scale's own big titles are in the regular weight now (as Chrome's), which has no
+        // tight cut; a big bold text still gets it.
+        assertEquals(EVERYDAY, cutOf(Ui.Type.DISPLAY))
+        assertEquals(EVERYDAY, cutOf(Ui.Type.HEADLINE))
+        assertEquals(DISPLAY, TextCuts.of(Ui.Type.DISPLAY.sp, Ui.Weight.BOLD))
+        assertEquals(DISPLAY, TextCuts.of(Ui.Type.HEADLINE.sp, Ui.Weight.BOLD))
     }
 
     @Test
@@ -34,7 +38,7 @@ class TextCutsTest {
         for (type in Ui.Type.entries) {
             when {
                 type.sp <= TextCuts.SMALL_UP_TO -> assertEquals(type.name, SMALL, cutOf(type))
-                type.sp >= TextCuts.DISPLAY_FROM -> assertEquals(type.name, DISPLAY, cutOf(type))
+                type.sp >= TextCuts.DISPLAY_FROM && type.weight == Ui.Weight.BOLD -> assertEquals(type.name, DISPLAY, cutOf(type))
                 else -> assertEquals(type.name, EVERYDAY, cutOf(type))
             }
         }

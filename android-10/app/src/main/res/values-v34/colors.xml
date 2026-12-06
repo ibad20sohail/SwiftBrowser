@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.2.0: Android 14 and later: the start screen's background in the phone's own colours too
+     (page_bg of the light and the dark look, see values/colors.xml). -->
+<resources>
+    <color name="splash_light_bg">@android:color/system_surface_light</color>
+    <color name="splash_dark_bg">@android:color/system_surface_dark</color>
+</resources>

@@ -24,7 +24,7 @@ object Clearing {
         CACHE("Cache", "Copies of pages' pictures and files; pages load them again when needed"),
         DOWNLOADS("Downloads list", "The files themselves stay"),
         PLACES("Where you left off", "Videos and articles in Continue"),
-        SITE_SETTINGS("Site settings", "Desktop version, text size, location, ad blocking"),
+        SITE_SETTINGS("Site settings", "Desktop version, text size, location, notifications, ad blocking"),
         PASSWORDS("Saved passwords", "Sign-ins Swift fills in for you"),
     }
 

@@ -385,6 +385,14 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean(HIDE_COOKIE_NOTICES, false)
         set(v) = sp.edit { putBoolean(HIDE_COOKIE_NOTICES, v) }
 
+    /**
+     * 3.2.0: sites may ask to send notifications (SiteNotifications). Off: a site that isn't allowed
+     * already is refused without a question; the sites allowed keep theirs.
+     */
+    var siteNotifications: Boolean
+        get() = sp.getBoolean("site_notifications", true)
+        set(v) = sp.edit { putBoolean("site_notifications", v) }
+
     /** Offer to save passwords and fill them in (2.6). */
     var offerPasswords: Boolean
         get() = sp.getBoolean("login_offer", true)

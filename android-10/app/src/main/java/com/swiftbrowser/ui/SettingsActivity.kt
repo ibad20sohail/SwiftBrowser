@@ -1046,6 +1046,20 @@ class SettingsActivity : AppCompatActivity() {
         def(Topic.PRIVACY, "Sites", "Site settings", "desktop location sound permissions per site") {
             action(R.drawable.ic_tune, "Site settings", { siteSettingsText() }) { chooseSite() }
         }
+        // 3.2.0: sites may ask to send notifications (SiteNotifications); each site's answer is in its Site settings.
+        def(Topic.PRIVACY, "Sites", "Sites can ask to send notifications", "notification alert push message chat mail permission bell") {
+            switch(
+                R.drawable.ic_notifications, "Sites can ask to send notifications",
+                { "A site asks first. Sites you allow can notify you while Swift is running." },
+                details = "A site notifies you from its own page. That page has to be loaded in a tab, and Swift running: " +
+                    "on screen, or in the background for as long as Android keeps it going. Nothing can wake Swift to " +
+                    "deliver one (it has no push service), so nothing arrives once it is closed.\n\nTo keep a site's page " +
+                    "loaded, hold its tab in the tab grid and choose Keep loaded.\n\nWith this off, sites you already " +
+                    "allowed still notify you, and every other site is refused without asking. Each site's choice is in " +
+                    "its Site settings. Incognito tabs are always refused.",
+                checked = { prefs.siteNotifications },
+            ) { prefs.siteNotifications = it }
+        }
 
         // VPN
         def(Topic.VPN, null, "VPN", "vpn proton wireguard country ip hide location change country") {

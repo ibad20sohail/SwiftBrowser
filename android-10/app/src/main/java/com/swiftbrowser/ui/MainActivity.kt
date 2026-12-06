@@ -1338,6 +1338,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // 3.2.0: text selected in another app, "Search with Swift" (SearchSelection): a search, or the
             // address when it is one. Not typed here: it only ever opens web pages.
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.let { UrlUtils.toUrlOrSearch(it.toString(), trusted = false) }
+            // 3.2.0: a site's notification was tapped: its page hears of it, and the site's tab shows
+            // (the site in a new tab when none has it open).
+            com.swiftbrowser.engine.SiteNotifications.ACTION_TAP -> com.swiftbrowser.engine.SiteNotifications.tapped(intent)
             else -> null
         }
         // Other apps can send Swift only web addresses (not file:, content: or javascript: ones).

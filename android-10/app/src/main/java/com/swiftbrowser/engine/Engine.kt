@@ -138,6 +138,8 @@ object Engine {
             activityDelegate?.onStartActivityForResult(pending)
                 ?: GeckoResult.fromException(IllegalStateException("No activity"))
         }
+        // 3.2.0: notifications of the sites the user allowed.
+        SiteNotifications.attach(app, runtime)
         applyPerformancePrefs(prefs)
         // 3.0: the extensions' process started again if the engine gives up on it (see Helper).
         Helper.watchExtensionProcess(runtime)

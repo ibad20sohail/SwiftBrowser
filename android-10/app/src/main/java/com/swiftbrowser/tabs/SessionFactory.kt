@@ -12,6 +12,8 @@ import com.swiftbrowser.core.Profiles
 import com.swiftbrowser.core.SiteSettings
 import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.engine.Engine
+import com.swiftbrowser.engine.NotificationRules
+import com.swiftbrowser.engine.SiteNotifications
 import com.swiftbrowser.media.Helper
 import com.swiftbrowser.media.Playback
 import com.swiftbrowser.ui.ErrorPage
@@ -151,6 +153,8 @@ class TabDelegates(private val tab: Tab) :
         session: GeckoSession, url: String?, perms: MutableList<ContentPermission>, hasUserGesture: Boolean,
     ) {
         if (url == null) return
+        // 3.2.0: what the engine remembers about notifications for this page follows Site settings.
+        SiteNotifications.keepInStep(perms)
         // The engine's own blank page while a tab starts up; the tab keeps the address it is loading.
         if (url == "about:blank" && !tab.isBlank && tab.loading) return
         tab.url = url
@@ -571,8 +575,8 @@ class TabDelegates(private val tab: Tab) :
             GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE -> GeckoResult.fromValue(
                 if (SiteSettings.autoplay(UrlUtils.site(perm.uri), tab.incognito)) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY,
             )
-            // Notification prompts on these sites are spam.
-            GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> GeckoResult.fromValue(ContentPermission.VALUE_DENY)
+            // 3.2.0: a site may ask to send notifications (it was always refused).
+            GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> notifications(session, perm)
             GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> {
                 val site = UrlUtils.site(perm.uri)
                 when (SiteSettings.location(site, tab.incognito)) {
@@ -591,6 +595,39 @@ class TabDelegates(private val tab: Tab) :
                 }
             }
             else -> GeckoResult.fromValue(ContentPermission.VALUE_DENY)
+        }
+    }
+
+    /**
+     * 3.2.0: a site asks to send notifications (SiteNotifications shows them, while Swift runs). Its
+     * choice in Site settings answers; without one it is asked, if sites may ask (Settings), and the
+     * answer is kept for the site, so a blocked site can't ask again. Incognito tabs are refused
+     * without a question and keep nothing.
+     *
+     * The engine keeps what a site was told, and pages read their permission from that. So it is only
+     * ever told an Allow or a Block that Site settings keeps too; anything else (the question closed
+     * without an answer, sites not allowed to ask) is "not now", which it doesn't keep.
+     */
+    private fun notifications(session: GeckoSession, perm: ContentPermission): GeckoResult<Int> {
+        val site = NotificationRules.siteOf(perm.uri)
+        val choice = site?.let { SiteSettings.notifications(it) }
+        val answer = NotificationRules.answer(SwiftApp.prefs.siteNotifications, choice, tab.incognito || perm.privateMode)
+        if (!tab.incognito && site != null) L.d("$site asks to send notifications: ${answer.name.lowercase().replace('_', ' ')}")
+        return when (answer) {
+            NotificationRules.Answer.ALLOW -> GeckoResult.fromValue(ContentPermission.VALUE_ALLOW)
+            NotificationRules.Answer.BLOCK -> GeckoResult.fromValue(ContentPermission.VALUE_DENY)
+            NotificationRules.Answer.NOT_NOW -> GeckoResult.fromValue(ContentPermission.VALUE_PROMPT)
+            NotificationRules.Answer.ASK -> SessionFactory.prompts.askPermission(
+                session,
+                "Allow ${UrlUtils.host(perm.uri) ?: "this site"} to send notifications?",
+                noAnswer = ContentPermission.VALUE_PROMPT,
+            ) { allowed, _ ->
+                if (site != null) {
+                    SiteSettings.setNotifications(site, if (allowed) SiteSettings.Notifications.ALLOW else SiteSettings.Notifications.BLOCK)
+                    // Android's own permission for Swift's notifications is asked for now, if it's missing.
+                    if (allowed) ui?.let { SiteNotifications.askAndroid(it.activity) }
+                }
+            }
         }
     }
 

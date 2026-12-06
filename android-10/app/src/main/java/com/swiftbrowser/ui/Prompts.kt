@@ -783,6 +783,8 @@ class Prompts : PromptDelegate {
      * can't ask over another site; if that tab has moved on to another site meanwhile, the answer is
      * no. [rememberable]: with a "Remember for this site" box. [onAnswer] hears a button's answer
      * (true: allowed) and whether the box was ticked; going away without one is a no, not told.
+     * 3.2.0: [noAnswer] is what the engine hears then: a no, or for notifications "not now" (the
+     * engine keeps a no, and the page would read that it is blocked for good).
      */
     fun askPermission(
         session: GeckoSession,
@@ -790,6 +792,7 @@ class Prompts : PromptDelegate {
         allow: String = "Allow",
         deny: String = "Block",
         rememberable: Boolean = false,
+        noAnswer: Int = ContentPermission.VALUE_DENY,
         onAnswer: ((allowed: Boolean, remember: Boolean) -> Unit)? = null,
     ): GeckoResult<Int> {
         val result = GeckoResult<Int>()
@@ -805,7 +808,7 @@ class Prompts : PromptDelegate {
         val ask = ask@{
             val ctx = context
             if (ctx == null || (tab != null && UrlUtils.site(tab.url) != site)) {
-                answer(ContentPermission.VALUE_DENY)
+                answer(noAnswer)
                 return@ask
             }
             val remember = if (!rememberable) null else android.widget.CheckBox(ctx).apply {
@@ -822,11 +825,11 @@ class Prompts : PromptDelegate {
                 .setPositiveButton(allow) { _, _ -> reply(true) }
                 .setNegativeButton(deny) { _, _ -> reply(false) }
                 .create()
-            dialog.setOnDismissListener { answer(ContentPermission.VALUE_DENY) }
+            dialog.setOnDismissListener { answer(noAnswer) }
             dialog.showImmersive()
         }
         if (tab != null && tab !== TabManager.current) {
-            waiting += Waiting(session, ask) { answer(ContentPermission.VALUE_DENY) }
+            waiting += Waiting(session, ask) { answer(noAnswer) }
         } else {
             ask()
         }

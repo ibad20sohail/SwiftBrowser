@@ -1273,6 +1273,18 @@ object Sheets {
             SiteSettings.setLocation(site, places[i], incognito)
             onChanged?.invoke()
         })
+        // 3.2.0: whether the site may send notifications. Not from an incognito tab: those are always refused.
+        if (!incognito) {
+            col.addView(label(ctx, "Notifications", top = 16))
+            val notify = SiteSettings.Notifications.entries
+            col.addView(chips(ctx, notify.map { it.label }, notify.indexOf(SiteSettings.notifications(site))) { i ->
+                SiteSettings.setNotifications(site, notify[i])
+                // Allowed here: Android's own permission for Swift's notifications, if it's missing.
+                if (notify[i] == SiteSettings.Notifications.ALLOW) (ctx as? android.app.Activity)?.let { com.swiftbrowser.engine.SiteNotifications.askAndroid(it) }
+                onChanged?.invoke()
+            })
+            col.addView(note(ctx, "The site can notify you while it is open in a tab and Swift is running. A closed Swift gets nothing."))
+        }
         col.addView(label(ctx, "Ad blocking", top = 16))
         val levels = AdLevel.entries
         val override = AdBlock.overrideFor(site)

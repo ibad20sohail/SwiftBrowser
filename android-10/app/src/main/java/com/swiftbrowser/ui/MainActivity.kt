@@ -1331,6 +1331,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 Regex("https?://\\S+").find(text)?.value ?: UrlUtils.toUrlOrSearch(text)
             }
             Intent.ACTION_WEB_SEARCH -> intent.getStringExtra("query")?.let { UrlUtils.searchUrl(it) }
+            // 3.2.0: a site's notification was tapped: its page hears of it, and the site's tab shows
+            // (the site in a new tab when none has it open).
+            com.swiftbrowser.engine.SiteNotifications.ACTION_TAP -> com.swiftbrowser.engine.SiteNotifications.tapped(intent)
             else -> null
         }
         // Other apps can send Swift only web addresses (not file:, content: or javascript: ones).

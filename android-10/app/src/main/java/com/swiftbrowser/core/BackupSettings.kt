@@ -72,6 +72,8 @@ object BackupSettings {
         "dark_pages_all" to BOOLEAN, "site_no_dark" to SET,
         // 3.0.7: sites' own Lite mode levels ("site=level").
         "site_lite_level" to SET,
+        // 3.2.0: the sites that may and may not send notifications, and whether sites may ask at all.
+        "site_notifications_allow" to SET, "site_notifications_block" to SET, "site_notifications" to BOOLEAN,
         // Storage & data
         "quit_clear" to SET,
         // 3.0.7: the cache size.

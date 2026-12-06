@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A tab group in the tab grid: its colour, name and number of tabs over pictures of up to four of them. -->
+<!-- A tab group in the tab grid: its colour, name and number of tabs over pictures of up to four of
+     them. 3.2.0: shaped as a tab's card (item_tab_card): the four pictures together fill the place a
+     tab's picture has, 4 dp apart. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="6dp"
-    android:background="@drawable/bg_tab_card"
-    android:foreground="?attr/selectableItemBackground">
+    android:layout_margin="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,8 +17,9 @@
             android:layout_height="40dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp">
+            android:paddingStart="14dp">
 
+            <!-- Its middle is where a tab's icon has its own: 20 dp from the card's side. -->
             <View
                 android:id="@+id/group_dot"
                 android:layout_width="12dp"
@@ -30,98 +30,90 @@
                 android:id="@+id/group_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:singleLine="true"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_label" />
+                android:ellipsize="none"
+                android:singleLine="true" />
 
             <TextView
                 android:id="@+id/group_count"
                 android:layout_width="wrap_content"
                 android:layout_height="20dp"
-                android:layout_marginStart="4dp"
-                android:fontFamily="sans-serif-medium"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:minWidth="20dp"
-                android:paddingStart="5dp"
-                android:paddingEnd="5dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="@dimen/text_small" />
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp" />
 
-            <!-- 3.0: 40 dp like a tab card's (the same 18 dp cross); TabSwitcherView makes its
-                 touch area 48 dp. -->
+            <!-- As a tab card's; TabSwitcherView makes its touch area 48 dp. -->
             <ImageButton
                 android:id="@+id/group_close"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Close group"
-                android:padding="11dp"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ic_close"
-                app:tint="@color/text_secondary" />
+                android:src="@drawable/ic_close" />
         </LinearLayout>
 
         <GridLayout
             android:id="@+id/group_mosaic"
             android:layout_width="match_parent"
-            android:layout_height="200dp"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="2dp"
-            android:layout_marginBottom="2dp"
+            android:layout_height="174dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_marginBottom="4dp"
             android:columnCount="2"
-            android:padding="3dp"
             android:rowCount="2">
 
-            <ImageView
+            <com.swiftbrowser.ui.TabPicture
                 android:id="@+id/group_thumb0"
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_columnWeight="1"
-                android:layout_margin="2dp"
+                android:layout_marginEnd="2dp"
+                android:layout_marginBottom="2dp"
                 android:layout_rowWeight="1"
-                android:importantForAccessibility="no"
-                android:scaleType="centerCrop" />
+                android:importantForAccessibility="no" />
 
-            <ImageView
+            <com.swiftbrowser.ui.TabPicture
                 android:id="@+id/group_thumb1"
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_columnWeight="1"
-                android:layout_margin="2dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginBottom="2dp"
                 android:layout_rowWeight="1"
-                android:importantForAccessibility="no"
-                android:scaleType="centerCrop" />
+                android:importantForAccessibility="no" />
 
-            <ImageView
+            <com.swiftbrowser.ui.TabPicture
                 android:id="@+id/group_thumb2"
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_columnWeight="1"
-                android:layout_margin="2dp"
+                android:layout_marginTop="2dp"
+                android:layout_marginEnd="2dp"
                 android:layout_rowWeight="1"
-                android:importantForAccessibility="no"
-                android:scaleType="centerCrop" />
+                android:importantForAccessibility="no" />
 
-            <ImageView
+            <com.swiftbrowser.ui.TabPicture
                 android:id="@+id/group_thumb3"
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_columnWeight="1"
-                android:layout_margin="2dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginTop="2dp"
                 android:layout_rowWeight="1"
-                android:importantForAccessibility="no"
-                android:scaleType="centerCrop" />
+                android:importantForAccessibility="no" />
         </GridLayout>
     </LinearLayout>
 
+    <!-- A ring round the card a dragged tab is about to join. -->
     <View
         android:id="@+id/group_selected"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/bg_tab_card_selected"
         android:visibility="gone" />
 </FrameLayout>

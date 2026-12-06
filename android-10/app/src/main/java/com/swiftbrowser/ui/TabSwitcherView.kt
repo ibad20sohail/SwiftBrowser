@@ -1,30 +1,44 @@
 package com.swiftbrowser.ui
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
+import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
-import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
-import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.AttributeSet
-
 import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnNextLayout
+import androidx.core.view.doOnPreDraw
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -32,23 +46,30 @@ import androidx.recyclerview.widget.RecyclerView
 import com.swiftbrowser.R
 import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.core.Favicons
+import com.swiftbrowser.core.L
 import com.swiftbrowser.media.Helper
 import com.swiftbrowser.tabs.Tab
 import com.swiftbrowser.tabs.TabGroup
 import com.swiftbrowser.tabs.TabManager
 import com.swiftbrowser.tabs.TabRules
 import com.swiftbrowser.tabs.Thumbnails
+import com.swiftbrowser.ui.SwitcherPanes.Mode
+import com.swiftbrowser.ui.SwitcherPanes.Pane
 import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Full-screen grid of tabs, like Chrome's tab switcher, with a separate page for incognito tabs.
+ * Full-screen grid of tabs, like Chrome's tab switcher.
  *  - Hold a tab and drag it to move it; hold it over another tab for a moment and let go to group them.
  *  - A group is one card with pictures of its tabs; tapping it shows the group's tabs.
  *  - Tabs not opened for a while are gathered under "Inactive tabs".
- *  - The search button finds a tab by its title or address.
  *  - 3.0.4: pinned tabs come first; a tab playing sound has a speaker to mute it; the tabs can be
- *    a compact list instead of picture cards (the button by the search, remembered).
+ *    a compact list instead of picture cards (remembered).
+ *  - 3.2.0: made as Chrome 158's. A bar with New tab, the switch between its panes (incognito tabs
+ *    while there are any, tabs, tab groups) and a menu; under it the search box, always there; cards
+ *    in Chrome's shape, the open tab's in the accent. It comes over the page as Chrome's does: a
+ *    picture of the page shrinks into its card while the rest fades in, and grows back out of the
+ *    card of the tab chosen (see [PageZoom]).
  * Nothing here runs while a page is shown, so it costs browsing no speed.
  */
 class TabSwitcherView @JvmOverloads constructor(
@@ -57,29 +78,50 @@ class TabSwitcherView @JvmOverloads constructor(
 
     interface Listener {
         fun onTabChosen(tab: Tab)
+
+        /** 3.2.0: a new tab is asked for: the screen opens it, then has the grid leave with [closeForNewTab]. */
         fun onNewTab(incognito: Boolean)
+
+        /** As [onNewTab], for a new tab in [group]. */
         fun onNewTabInGroup(group: TabGroup)
         fun onSwitcherClosed()
 
         /** Swift for Android 10: the grid covers the whole screen now (true), or is about to stop covering it. */
         fun onSwitcherCovers(covers: Boolean) {}
+
+        /**
+         * 3.2.0: the grid is [share] of the way over the screen (0: gone, 1: all of it) and its colour
+         * is [colour]: the rooms of the status bar and of Android's bottom bar go to that colour with
+         * it, and back to the address bar's as it leaves.
+         */
+        fun onSwitcherBars(colour: Int, share: Float) {}
     }
 
     var listener: Listener? = null
 
-    /** Which page is shown: normal tabs or incognito tabs. */
-    var showingIncognito = false
-        private set
+    /** 3.2.0: which of the grid's panes shows (the switch in the bar). */
+    private var pane = Pane.TABS
+
+    /** The incognito tabs are the ones shown. */
+    // 3.2.0: read by AppLock too (locked incognito tabs cover the grid while their side shows).
+    val showingIncognito: Boolean get() = pane == Pane.INCOGNITO
 
     val isOpen: Boolean get() = visibility == View.VISIBLE && !closing
 
-    private enum class Mode { GRID, GROUP, INACTIVE, SEARCH }
-
-    private var mode = Mode.GRID
+    private var mode = Mode.PANE
     private var openGroup: TabGroup? = null
     private var query = ""
 
     private var closing = false
+
+    /** The bar and what is under it, one above the other (the other way round with the address bar at the bottom). */
+    private val column: LinearLayout
+
+    /** Everything but the bars: the search box and the cards, on the grid's colour. */
+    private val body: LinearLayout
+
+    /** The cards and what shows instead when there are none. */
+    private val gridBox: View
     private val grid: RecyclerView
     private val empty: View
     private val header: View
@@ -87,25 +129,32 @@ class TabSwitcherView @JvmOverloads constructor(
     private val subBack: ImageButton
     private val subDot: View
     private val subTitle: TextView
-    private val subSearch: EditText
     private val subAdd: ImageButton
     private val subMore: ImageButton
     private val subAction: TextView
-    private val newTab: TextView
-    private val searchButton: ImageButton
+    private val newTab: ImageButton
+    private val menuButton: ImageButton
 
-    /** 3.0.4: picture cards or a compact list ([asList], as last chosen). */
-    private val layoutButton: ImageButton
-    private var asList = SwiftApp.prefs.tabsAsList
+    /** 3.2.0: the switch between the panes: a card holding a button for each. */
     private val toggle: View
+    private val toggleIncognito: ImageView
     private val toggleNormal: View
-    private val toggleIncognito: View
+    private val toggleGroups: ImageView
     private val normalCount: TextView
-    private val incognitoIcon: ImageView
+
+    /** 3.2.0: the search box, always under the bar: tapping it starts a search of the pane's tabs. */
+    private val searchRow: View
+    private val searchBox: View
+    private val search: EditText
+    private val searchBack: ImageButton
+    private val searchClear: ImageButton
+
+    /** 3.0.4: picture cards or a compact list ([asList], as last chosen; 3.2.0: in the menu). */
+    private var asList = SwiftApp.prefs.tabsAsList
     private val adapter = GridAdapter()
 
     /** How cards come and go; off for the one refresh a page move replaces it ([skipListMotion]). */
-    private val listMotion = Motion.listAnimator()
+    private val listMotion = CardMotion()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
     // Dragging a card.
@@ -118,10 +167,38 @@ class TabSwitcherView @JvmOverloads constructor(
     private var draggedHolder: RecyclerView.ViewHolder? = null
     private val mergeCheck = Runnable { mergeCandidate?.let { if (dragging) setMergeTarget(it) } }
 
+    /**
+     * 3.2.0: the grid's colours: Swift's own, or on the incognito pane incognito's dark grey (in the
+     * light look too). [switchCard] and [chosen] are the pane switch's card and its chosen button,
+     * [box] the search box, [card] a card and [picture] the place of its picture; [ripple] the touch
+     * highlight's colour where the look's own wouldn't show (null: the look's own).
+     */
+    private class Look(
+        val page: Int, val switchCard: Int, val chosen: Int, val box: Int, val card: Int, val picture: Int,
+        val text: Int, val soft: Int, val accent: Int, val onAccent: Int, val ripple: Int?,
+    )
+
+    private var look = lookFor(pane)
+
+    /**
+     * 3.2.0: the picture that moves between a page and its card as the grid opens and closes, or a
+     * blank page growing from the New tab button: over everything else, drawn where it is told.
+     */
+    private val mover = TabPicture(context).apply {
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        // Out of sight, not gone: it keeps its size, so it can draw in the very frame it is needed.
+        visibility = View.INVISIBLE
+        // It draws only where it is told, from the first.
+        place(PageZoom.Spot(0f, 0f, 0f, 0f))
+    }
+
     init {
         LayoutInflater.from(context).inflate(R.layout.view_tab_switcher, this, true)
         isClickable = true
         isFocusable = true
+        column = findViewById(R.id.switcher_column)
+        body = findViewById(R.id.switcher_body)
+        gridBox = findViewById(R.id.switcher_grid_box)
         grid = findViewById(R.id.switcher_grid)
         empty = findViewById(R.id.switcher_empty)
         header = findViewById(R.id.switcher_header)
@@ -129,24 +206,32 @@ class TabSwitcherView @JvmOverloads constructor(
         subBack = findViewById(R.id.sub_back)
         subDot = findViewById(R.id.sub_dot)
         subTitle = findViewById(R.id.sub_title)
-        subSearch = findViewById(R.id.sub_search)
         subAdd = findViewById(R.id.sub_add)
         subMore = findViewById(R.id.sub_more)
         subAction = findViewById(R.id.sub_action)
         newTab = findViewById(R.id.switcher_new)
-        // 3.0.3: a press springs, as the toolbar's buttons do.
-        Ui.pressable(newTab, Motion.PRESS_BUTTON)
-        searchButton = findViewById(R.id.switcher_search)
-        layoutButton = findViewById(R.id.switcher_layout)
-        // Swift for Android 10: finger-sized places for the bars' small buttons.
-        for (b in listOf<View>(searchButton, layoutButton, subAdd, subMore)) (b.parent as? ViewGroup)?.let { Ui.touchArea(b, it) }
+        menuButton = findViewById(R.id.switcher_menu)
         toggle = findViewById(R.id.switcher_toggle)
-        toggleNormal = findViewById(R.id.toggle_normal)
         toggleIncognito = findViewById(R.id.toggle_incognito)
+        toggleNormal = findViewById(R.id.toggle_normal)
+        toggleGroups = findViewById(R.id.toggle_groups)
         normalCount = findViewById(R.id.toggle_normal_count)
-        incognitoIcon = findViewById(R.id.toggle_incognito_icon)
+        searchRow = findViewById(R.id.switcher_search_row)
+        searchBox = findViewById(R.id.search_box)
+        search = findViewById(R.id.switcher_search)
+        searchBack = findViewById(R.id.search_back)
+        searchClear = findViewById(R.id.search_clear)
+        addView(mover, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
-        val layout = GridLayoutManager(context, columns())
+        // The kit's text styles (their colours come with the pane's look, see applyPage).
+        Ui.size(normalCount, Ui.Type.SMALL)
+        Ui.size(search, Ui.Type.BODY)
+        Ui.size(subTitle, Ui.Type.TITLE)
+        Ui.size(subAction, Ui.Type.LABEL)
+        Ui.size(findViewById(R.id.switcher_empty_title), Ui.Type.TITLE)
+        Ui.size(findViewById(R.id.switcher_empty_text), Ui.Type.BODY_SECONDARY)
+
+        val layout = GridLayoutManager(context, SwitcherPanes.columns(rows = false, wide = landscape()))
         layout.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int) = if (adapter.items.getOrNull(position) is Item.Banner) layout.spanCount else 1
         }
@@ -161,154 +246,570 @@ class TabSwitcherView @JvmOverloads constructor(
             }
         })
 
-        newTab.setOnClickListener { listener?.onNewTab(showingIncognito) }
-        searchButton.setOnClickListener { setMode(Mode.SEARCH) }
-        layoutButton.setOnClickListener { switchLayout() }
-        toggleNormal.setOnClickListener { setPage(false) }
-        toggleIncognito.setOnClickListener { setPage(true) }
+        // 3.0.3: a press springs, as the toolbar's buttons do.
+        Ui.pressable(newTab, Motion.PRESS_BUTTON)
+        newTab.setOnClickListener { askNewTab(newTab, showingIncognito) }
+        menuButton.setOnClickListener { showMenu() }
+        toggleIncognito.setOnClickListener { setPane(Pane.INCOGNITO) }
+        toggleNormal.setOnClickListener { setPane(Pane.TABS) }
+        toggleGroups.setOnClickListener { setPane(Pane.GROUPS) }
         // 3.0.3: they spring when pressed, and holding the icon-only ones shows their names.
-        for (v in listOf(toggleNormal, toggleIncognito, searchButton, layoutButton)) {
-            Ui.pressable(v, Motion.PRESS_ICON)
-            v.contentDescription?.let { androidx.appcompat.widget.TooltipCompat.setTooltipText(v, it) }
+        for (v in listOf(toggleIncognito, toggleNormal, toggleGroups, menuButton, searchBack, searchClear)) {
+            Ui.pressable(v, Motion.PRESS_ICON, morph = false)
         }
-        showLayoutButton()
-        findViewById<View>(R.id.switcher_empty_new).setOnClickListener {
-            if (mode == Mode.SEARCH) back() else listener?.onNewTab(showingIncognito)
+        for (v in listOf<View>(newTab, menuButton, toggleIncognito, toggleNormal, toggleGroups)) {
+            v.contentDescription?.let { TooltipCompat.setTooltipText(v, it) }
+        }
+        // Swift for Android 10: a finger-sized place for the bar's 40 dp button.
+        Ui.touchArea(newTab, header as ViewGroup)
+
+        // 3.2.0: the search box is the way in to a search. It takes the keyboard only once tapped:
+        // until then it can't have the focus, so nothing else gives it (and the keyboard) by accident.
+        search.setOnClickListener { if (mode != Mode.SEARCH) setMode(Mode.SEARCH) }
+        // Held, it starts a search too (not Android's own menu for a field it can't type in yet).
+        search.setOnLongClickListener {
+            if (mode == Mode.SEARCH) return@setOnLongClickListener false
+            setMode(Mode.SEARCH)
+            true
+        }
+        searchBack.setOnClickListener { back() }
+        searchClear.setOnClickListener { search.setText("") }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val text = s?.toString().orEmpty()
+                Motion.pop(searchClear, text.isNotEmpty())
+                if (mode != Mode.SEARCH || text == query) return
+                query = text
+                refresh()
+            }
+        })
+        search.setOnEditorActionListener { _, _, _ ->
+            hideKeyboard()
+            true
+        }
+
+        findViewById<View>(R.id.switcher_empty_new).setOnClickListener { v ->
+            when {
+                mode == Mode.SEARCH -> back()
+                pane == Pane.GROUPS -> newTabGroup()
+                else -> askNewTab(v, showingIncognito)
+            }
         }
         for (v in listOf(subBack, subAdd, subMore, subAction)) Ui.pressable(v, Motion.PRESS_ICON, morph = false)
         subBack.setOnClickListener { back() }
         subTitle.setOnClickListener { openGroup?.let { renameGroup(it) } }
-        subAdd.setOnClickListener { openGroup?.let { listener?.onNewTabInGroup(it) } }
+        subAdd.setOnClickListener { openGroup?.let { askNewTabIn(it) } }
         subMore.setOnClickListener { openGroup?.let { groupOptions(it) } }
         subAction.setOnClickListener { if (mode == Mode.INACTIVE) closeInactive() }
-        subSearch.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (mode != Mode.SEARCH) return
-                query = s?.toString().orEmpty()
-                refresh()
-            }
-        })
-        subSearch.setOnEditorActionListener { _, _, _ ->
-            hideKeyboard()
-            true
-        }
     }
+
+    // ------------------------------------------------------------------ 3.2.0: coming over the page and leaving it
+
+    /** What the grid waits for before it opens: the picture of [tab]'s page (the home page's when [home]), which is at [page]. */
+    private class Opening(val tab: Tab, val page: Rect, val home: Boolean)
+
+    /** The grid is open but shows nothing yet: it waits for the page's picture (see [open]). */
+    private var opening: Opening? = null
+    private val openAnyway = Runnable { startOpening() }
+
+    /** What moves the grid over the page or off it now. */
+    private var motion: ValueAnimator? = null
+
+    /** Counts what was started: something that waited for a layout runs only if nothing newer was. */
+    private var runs = 0
+
+    /** How far the grid has come over the page: 0 none of it, 1 all of it (its bars are this solid). */
+    private var shown = 0f
+
+    /** Where the moving picture is now. */
+    private var moverSpot: PageZoom.Spot? = null
+
+    /** The tab whose picture is moving. */
+    private var moverTab: Tab? = null
+
+    /** The place of a card's picture, empty while its picture is on the way in or out. */
+    private var hiddenBox: View? = null
+
+    /** The button a new tab was asked from: the blank page grows out of it ([closeForNewTab]). */
+    private var growFrom: View? = null
+
+    /** A new tab was asked for and the grid is about to leave: it stays as it is until then. */
+    private var frozen = false
+
+    /**
+     * 3.2.0: the home page as it last looked, for the cards of new tabs (Chrome's show its new tab
+     * page too) and to shrink into them: taken from the screen whenever the grid opens over it.
+     * Kept in memory only, and only for the kind of tab and the profile it was taken for.
+     */
+    private class HomeShot(val picture: Bitmap, val incognito: Boolean, val profile: Long)
+
+    private var homeShot: HomeShot? = null
+
+    private fun homePicture(tab: Tab): Bitmap? =
+        homeShot?.takeIf { it.incognito == tab.incognito && (tab.incognito || it.profile == tab.profileId) }?.picture
 
     /**
      * Opens the grid. [page] is where the open tab's page is on the screen (in this view's
-     * coordinates): its picture shrinks from there into its card.
+     * coordinates): its picture shrinks from there into its card. 3.2.0: as soon as that picture is
+     * there ([pictureTaken], or the home page's own), or after [PageZoom.PICTURE_WAIT_MS] with the
+     * one it has; until then the page stays in sight, as Chrome's does.
      */
     fun open(incognito: Boolean, page: Rect? = null) {
         placeBars()
-        showingIncognito = incognito
+        stopMotion()
         closing = false
-        mode = Mode.GRID
+        frozen = false
+        growFrom = null
+        pane = SwitcherPanes.opening(incognito)
+        mode = Mode.PANE
         openGroup = null
-        query = ""
+        clearSearch()
         applyPage()
-        // The screen may have turned while the grid was hidden.
-        (grid.layoutManager as GridLayoutManager).let { if (it.spanCount != columns()) it.spanCount = columns() }
         refresh(scrollToCurrent = true)
-        animate().cancel()
-        stopZoom()
-        for (i in 0 until childCount) getChildAt(i).apply {
-            animate().cancel()
-            alpha = 1f
-        }
         visibility = View.VISIBLE
-        alpha = 1f
-        // The grid fades in around the open tab's picture, which stays solid as it shrinks.
-        fadeBackground(0, 255) { listener?.onSwitcherCovers(true) }
-        for (i in 0 until childCount) getChildAt(i).let { v ->
-            if (v === zoomView) return@let
-            v.alpha = 0f
-            Motion.anim(v, ZOOM_MS).alpha(1f).withLayer().start()
-        }
-        val tab = TabManager.current
-        if (page != null && tab != null) post { zoom(tab, page, intoCard = true) }
         // 3.2.0: locked incognito tabs ask before their side shows (AppLock): it is told which side is up.
         AppLock.browserChanged(context)
+        val tab = TabManager.current
+        if (page == null || tab == null || !Motion.enabled(context)) {
+            showGrid(true)
+            shown = 1f
+            listener?.onSwitcherBars(look.page, 1f)
+            listener?.onSwitcherCovers(true)
+            return
+        }
+        showGrid(false)
+        shown = 0f
+        notePage(page)
+        val o = Opening(tab, Rect(page), tab.showsHome)
+        opening = o
+        postDelayed(openAnyway, PageZoom.PICTURE_WAIT_MS)
+        // The home page's picture is taken here; a web page's by the screen, which says when ([pictureTaken]).
+        if (o.home && !pictureHome(o)) post { if (opening === o) startOpening() }
     }
-
-    /** 3.0.12: the grid's own bars are at the bottom, near the thumb, when the address bar is (see [placeBars]). */
-    private var barsAtBottom = false
 
     /**
-     * 3.0.12: with the address bar at the bottom, the grid's bar (new tab, search, tabs or incognito)
-     * and a group's or the search's bar go under the grid too; the grid's spare room moves to its top.
+     * 3.2.0: [tab]'s page has just had its picture taken for the grid (the screen says so): its card
+     * shows it, and a grid that waited for it comes over the page now.
      */
-    private fun placeBars() {
-        val bottom = SwiftApp.prefs.toolbarAtBottom
-        if (bottom == barsAtBottom) return
-        barsAtBottom = bottom
-        val column = header.parent as ViewGroup
-        column.removeView(header)
-        column.removeView(subheader)
-        if (bottom) {
-            column.addView(subheader)
-            column.addView(header)
-        } else {
-            column.addView(header, 0)
-            column.addView(subheader, 1)
+    fun pictureTaken(tab: Tab) {
+        refreshTab(tab)
+        // On its way already (the picture took too long): it moves on with the new one.
+        if (moverTab === tab && mover.visibility == View.VISIBLE && !tab.showsHome) Thumbnails.cached(tab)?.let { showPicture(tab, it) }
+        val o = opening ?: return
+        if (o.tab === tab && !o.home) startOpening()
+    }
+
+    /**
+     * A picture of the home page as it is on the screen now. It is Swift's own view, so Android can
+     * copy it from the window (a web page is the engine's: MainActivity asks the engine for that).
+     * Half the size: plenty for a card, and for the moment it stands in for the page. False when it
+     * can't even be asked for.
+     */
+    private fun pictureHome(o: Opening): Boolean {
+        val window = (context as? Activity)?.window ?: return false
+        val from = Rect(o.page)
+        val at = IntArray(2)
+        getLocationInWindow(at)
+        from.offset(at[0], at[1])
+        if (from.width() < 2 || from.height() < 2) return false
+        try {
+            val shot = Bitmap.createBitmap(from.width() / 2, from.height() / 2, Bitmap.Config.ARGB_8888)
+            PixelCopy.request(window, from, shot, { result ->
+                if (result == PixelCopy.SUCCESS) {
+                    homeShot = HomeShot(shot, o.tab.incognito, o.tab.profileId)
+                    showHomePicture()
+                } else {
+                    shot.recycle()
+                }
+                // Taken or not, there is nothing more to wait for.
+                if (opening === o) startOpening()
+            }, Handler(Looper.getMainLooper()))
+            return true
+        } catch (e: IllegalArgumentException) {
+            L.w("The home page's picture for the tab grid couldn't be taken", e)
+        } catch (e: OutOfMemoryError) {
+            L.w("No memory for the home page's picture for the tab grid")
         }
-        val d = resources.displayMetrics.density
-        grid.setPadding(grid.paddingLeft, ((if (bottom) 12 else 2) * d).toInt(), grid.paddingRight, ((if (bottom) 8 else 24) * d).toInt())
-        setBottomShift(0f)
+        return false
     }
 
-    /** 3.0.12: the keyboard moved the bottom of the screen (MainActivity's BottomGlide): bars at the bottom ride with it. */
-    fun setBottomShift(y: Float) {
-        val t = if (barsAtBottom) y else 0f
-        header.translationY = t
-        subheader.translationY = t
+    /** The cards of new tabs take the home page's new picture. */
+    private fun showHomePicture() {
+        if (visibility != View.VISIBLE || dragging) return
+        adapter.items.forEachIndexed { i, item ->
+            val home = when (item) {
+                is Item.TabCard -> item.tab.isHome
+                is Item.GroupCard -> item.tabIds.any { id -> TabManager.tabs.firstOrNull { it.id == id }?.isHome == true }
+                is Item.Banner -> false
+            }
+            if (home) adapter.notifyItemChanged(i, CHANGED_PICTURE)
+        }
     }
 
-    /** Closes the grid; with [page], the chosen tab's picture grows from its card to there. */
+    /** The wait is over: the grid comes over the page, once its cards are in their places. */
+    private fun startOpening() {
+        val o = opening ?: return
+        opening = null
+        removeCallbacks(openAnyway)
+        val run = ++runs
+        whenLaidOut { if (run == runs && isOpen) comeOver(o) }
+    }
+
+    /**
+     * [action] now if the cards are where they belong, otherwise right after the layout that puts
+     * them there (before that frame is drawn), or a moment later should no frame come: the grid must
+     * not stay open and unseen.
+     */
+    private fun whenLaidOut(action: () -> Unit) {
+        if (isLaidOut && !isLayoutRequested && !grid.isLayoutRequested) {
+            action()
+            return
+        }
+        var done = false
+        val once = {
+            if (!done) {
+                done = true
+                action()
+            }
+        }
+        doOnPreDraw { once() }
+        postDelayed({ once() }, NO_FRAME_MS)
+    }
+
+    /**
+     * The grid comes over the page: the page's picture shrinks into its card while the bar (over the
+     * address bar, which so fades out), the search box and the other cards fade in. With its card
+     * out of sight the grid only fades in.
+     */
+    private fun comeOver(o: Opening) {
+        val tab = o.tab
+        // From now on the grid's colour is behind everything but the bar: under the picture, which
+        // covers the page's whole place at first.
+        body.visibility = View.VISIBLE
+        val place = placeOf(tab)
+        var from: PageZoom.Spot? = null
+        var to: PageZoom.Spot? = null
+        if (place != null) {
+            // What the screen shows now: the home page, or the page as just pictured (its card has that picture by now).
+            val picture = if (o.home) homePicture(tab) else Thumbnails.cached(tab) ?: place.showing
+            showMover(tab, picture)
+            hide(place.box)
+            from = spotOf(o.page)
+            to = place.spot(picture)
+        }
+        run(from, to, coming = true)
+    }
+
+    /** Closes the grid; with [page], the open tab's picture grows from its card to there, and the page shows. */
     fun close(page: Rect? = null) {
-        if (visibility != View.VISIBLE || closing) return
-        closing = true
-        listener?.onSwitcherCovers(false)
-        hideKeyboard()
-        animate().cancel()
+        // Before the keyboard is sent away (a search), which moves the screen's bottom.
+        if (page != null) notePage(page)
+        if (!startLeaving()) return
         val tab = TabManager.current
-        val zoomed = page != null && tab != null && zoom(tab, page, intoCard = false)
-        // With the picture growing to the page, the grid fades behind it; otherwise all of it fades.
-        val fading = if (zoomed) (0 until childCount).map { getChildAt(it) }.filter { it !== zoomView } else listOf(this)
-        fading.forEach { it.animate().cancel() }
-        if (zoomed) fadeBackground(255, 0)
-        fading.forEachIndexed { i, v ->
-            Motion.anim(v, if (zoomed) ZOOM_MS else Motion.SHORT).alpha(0f).withLayer().withEndAction(if (i > 0) null else Runnable {
-                visibility = View.GONE
-                fading.forEach { it.alpha = 1f }
-                alpha = 1f
-                background?.alpha = 255
-                closing = false
-                stopZoom()
-            }).start()
+        if (page == null || tab == null || !leave(tab, page)) fadeAway()
+        listener?.onSwitcherClosed()
+    }
+
+    /**
+     * 3.2.0: a new tab was opened from the grid (see [Listener.onNewTab]): a blank page in its colour
+     * grows from the button that asked for it to [page], where the new tab's page is, and the grid goes.
+     */
+    fun closeForNewTab(page: Rect) {
+        val button = growFrom ?: newTab
+        growFrom = null
+        notePage(page)
+        if (!startLeaving()) return
+        val tab = TabManager.current
+        val start = boxOf(button)
+        if (tab == null || start == null) {
+            fadeAway()
+        } else {
+            stopMotion(keep = true)
+            showMover(tab, null)
+            val corner = Ui.dpf(context, NEW_TAB_RADIUS.toFloat())
+            run(PageZoom.Spot(start.left.toFloat(), start.top.toFloat(), start.right.toFloat(), start.bottom.toFloat(), corner, corner), spotOf(page), coming = false)
         }
         listener?.onSwitcherClosed()
         // 3.2.0: the open tab is on screen again (see open).
         AppLock.browserChanged(context)
     }
 
-    // ------------------------------------------------------------------ the open tab's picture moving between page and card
+    /**
+     * What every way of closing starts with; false when there is nothing left to move: the grid
+     * isn't open, or it had shown nothing yet, or nothing moves on this phone (it is gone at once then).
+     */
+    private fun startLeaving(): Boolean {
+        if (visibility != View.VISIBLE || closing) return false
+        val waited = opening != null
+        opening = null
+        removeCallbacks(openAnyway)
+        runs++
+        closing = true
+        listener?.onSwitcherCovers(false)
+        hideKeyboard()
+        ChromeMenu.dismiss(animate = false)
+        // A pane's colour still on its way to another's: there at once (one colour leaves the screen).
+        backgroundAnim?.let {
+            backgroundAnim = null
+            it.cancel()
+            paintPage(look.page)
+        }
+        if (!waited && Motion.enabled(context)) return true
+        stopMotion(keep = true)
+        hideNow()
+        listener?.onSwitcherBars(look.page, 0f)
+        listener?.onSwitcherClosed()
+        return false
+    }
 
-    private var zoomView: TopCropImageView? = null
-    private var zoomSpring: androidx.dynamicanimation.animation.SpringAnimation? = null
-    private var zoomHidden: View? = null
+    /** [tab]'s picture grows from its card to [page]; false when its card isn't on screen. */
+    private fun leave(tab: Tab, page: Rect): Boolean {
+        // Still on its way in (the grid closed as it opened): back from where the picture is now.
+        var from = moverSpot.takeIf { motion != null && mover.visibility == View.VISIBLE }
+        val place = if (from == null) placeOf(tab) else null
+        if (from == null && place == null) return false
+        stopMotion(keep = true)
+        if (place != null) {
+            // The very picture its card shows, so nothing changes as it starts to grow; for a tab in a
+            // group (its card shows four small ones), the tab's own.
+            val picture = place.showing ?: if (tab.isHome) homePicture(tab) else Thumbnails.cached(tab)
+            showMover(tab, picture)
+            hide(place.box)
+            from = place.spot(picture)
+        }
+        run(from, spotOf(page), coming = false)
+        return true
+    }
 
-    /** The moving picture's corners now (px): square on the page, its place's own in the grid. */
-    private var zoomCorners = 0f
-    private val zoomOutline = object : android.view.ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: android.graphics.Outline) {
-            outline.setRoundRect(0, 0, view.width, view.height, zoomCorners)
+    /** The whole grid fades away where it is (nothing to grow out of it). */
+    private fun fadeAway() {
+        stopMotion(keep = true)
+        listener?.onSwitcherBars(look.page, 0f)
+        Motion.anim(this, Motion.SHORT, Motion.exit).alpha(0f).withLayer().withEndAction { hideNow() }.start()
+    }
+
+    /**
+     * Moves the picture from [from] to [to] (neither: nothing moves) while the grid comes over the
+     * page ([coming]) or leaves it: the bars fade with the time, the cards with the picture (they are
+     * nearly all there when it has shrunk half the way, as in Chrome), and on the way out stay until
+     * the picture has grown over them. On from wherever a movement before this one had got to.
+     */
+    private fun run(from: PageZoom.Spot?, to: PageZoom.Spot?, coming: Boolean) {
+        val moving = from != null && to != null
+        // With no picture to cover the page's place, the cards fade in with their background; with one,
+        // the background is there at once, under the picture, and the cards fade in on it.
+        val bars = if (moving) listOf(header, subheader, searchRow) else listOf(header, subheader, body)
+        val shownFrom = shown
+        val shownTo = if (coming) 1f else 0f
+        val cardsFrom = if (moving) gridBox.alpha else 1f
+        // Each fades as one picture of itself, not every card and button on its own.
+        for (v in bars + gridBox) {
+            v.animate().cancel()
+            v.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
+        if (moving) {
+            body.alpha = 1f
+            body.setLayerType(View.LAYER_TYPE_NONE, null)
+        } else {
+            searchRow.alpha = 1f
+            gridBox.alpha = 1f
+        }
+        val step = { t: Float ->
+            val way = PageZoom.emphasized(t)
+            shown = PageZoom.mix(shownFrom, shownTo, t)
+            for (v in bars) v.alpha = shown
+            if (from != null && to != null) {
+                gridBox.alpha = if (coming) PageZoom.mix(cardsFrom, 1f, way) else PageZoom.mix(cardsFrom, 0f, t)
+                // The page's end of the way reaches down to where the page ends now (see spotOf).
+                val bottom = (hostHeight() - pageGap).toFloat()
+                moveTo(PageZoom.between(if (coming) from.copy(bottom = bottom) else from, if (coming) to else to.copy(bottom = bottom), way))
+            }
+            listener?.onSwitcherBars(look.page, shown)
+        }
+        val animator = ValueAnimator.ofFloat(0f, 1f)
+        motion = animator
+        animator.duration = PageZoom.MS
+        animator.interpolator = LinearInterpolator()
+        animator.addUpdateListener { step(it.animatedFraction) }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            private var stopped = false
+
+            override fun onAnimationCancel(animation: Animator) {
+                stopped = true
+            }
+
+            override fun onAnimationEnd(animation: Animator) {
+                if (stopped || motion !== animation) return
+                motion = null
+                if (coming) arrived() else left()
+            }
+        })
+        step(0f)
+        animator.start()
+    }
+
+    /** The grid is over the page: the picture's own place shows again, and the picture fades into it. */
+    private fun arrived() {
+        shown = 1f
+        showGrid(true)
+        hiddenBox?.alpha = 1f
+        hiddenBox = null
+        if (mover.visibility == View.VISIBLE) {
+            Motion.anim(mover, PageZoom.SETTLE_MS, Motion.exit).alpha(0f).withEndAction { putMoverAway() }.start()
+        }
+        listener?.onSwitcherBars(look.page, 1f)
+        listener?.onSwitcherCovers(true)
+    }
+
+    /** The grid has left: only the picture is over the page still, and fades into the page itself. */
+    private fun left() {
+        shown = 0f
+        column.visibility = View.INVISIBLE
+        listener?.onSwitcherBars(look.page, 0f)
+        if (mover.visibility == View.VISIBLE) {
+            Motion.anim(mover, PageZoom.SETTLE_MS, Motion.exit).alpha(0f).withEndAction { hideNow() }.start()
+        } else {
+            hideNow()
         }
     }
 
-    /** Moves [tab]'s picture between [page] and its card; false when its card isn't on screen. */
-    private fun zoom(tab: Tab, page: Rect, intoCard: Boolean): Boolean {
+    /** Gone, and as it has to be when it opens the next time. */
+    private fun hideNow() {
+        animate().cancel()
+        visibility = View.GONE
+        alpha = 1f
+        putMoverAway()
+        hiddenBox?.alpha = 1f
+        hiddenBox = null
+        showGrid(true)
+        shown = 0f
+        closing = false
+        frozen = false
+        growFrom = null
+    }
+
+    /**
+     * Stops what is moving where it is. Unless [keep] (something else moves on from there), the
+     * grid is put back as it is when open and still.
+     */
+    private fun stopMotion(keep: Boolean = false) {
+        motion?.let {
+            motion = null
+            it.cancel()
+        }
+        animate().cancel()
+        mover.animate().cancel()
+        if (keep) return
+        opening = null
+        removeCallbacks(openAnyway)
+        runs++
+        alpha = 1f
+        putMoverAway()
+        hiddenBox?.alpha = 1f
+        hiddenBox = null
+        showGrid(true)
+    }
+
+    /** All of the grid shows, or none of it yet (the page under it does). */
+    private fun showGrid(all: Boolean) {
+        for (v in listOf(header, subheader, searchRow, gridBox)) {
+            v.animate().cancel()
+            v.alpha = if (all) 1f else 0f
+            v.setLayerType(View.LAYER_TYPE_NONE, null)
+        }
+        column.visibility = View.VISIBLE
+        body.alpha = 1f
+        body.setLayerType(View.LAYER_TYPE_NONE, null)
+        // Laid out either way, so the cards are in their places when the picture starts for one.
+        body.visibility = if (all) View.VISIBLE else View.INVISIBLE
+    }
+
+    private fun showMover(tab: Tab, picture: Bitmap?) {
+        mover.animate().cancel()
+        moverTab = tab
+        mover.alpha = 1f
+        if (picture != null) {
+            showPicture(tab, picture)
+        } else {
+            mover.setImageDrawable(null)
+            mover.fill = pageColour(tab)
+        }
+        mover.visibility = View.VISIBLE
+    }
+
+    /** The moving picture shows [picture]; where that ends before the page does, the page's own colour goes on. */
+    private fun showPicture(tab: Tab, picture: Bitmap) {
+        mover.setImageBitmap(picture)
+        val y = picture.height - 1
+        val row = IntArray(BAND_SAMPLES) { i -> picture.getPixel(((i + 0.5f) * picture.width / BAND_SAMPLES).toInt().coerceIn(0, picture.width - 1), y) }
+        mover.fill = PageZoom.bandColour(row, pageColour(tab))
+    }
+
+    private fun moveTo(spot: PageZoom.Spot) {
+        moverSpot = spot
+        mover.place(spot)
+    }
+
+    private fun putMoverAway() {
+        mover.animate().cancel()
+        mover.visibility = View.INVISIBLE
+        mover.alpha = 1f
+        mover.setImageDrawable(null)
+        moverTab = null
+        moverSpot = null
+    }
+
+    /** The picture's place stays empty while it is on the way in or out; the card's head stays. */
+    private fun hide(box: View) {
+        hiddenBox?.alpha = 1f
+        hiddenBox = box
+        box.alpha = 0f
+    }
+
+    /** The colour of [tab]'s page before anything is drawn on it. */
+    private fun pageColour(tab: Tab): Int =
+        color(if (tab.incognito) R.color.incognito_bg else if (tab.showsHome) R.color.home_bg else R.color.page_bg)
+
+    /**
+     * How far above the screen's bottom the page ends (the address bar's height when that is at the
+     * bottom), as it was when the screen said where the page is ([notePage]). Kept apart from the
+     * page's place, because the bottom itself may still be moving then: the keyboard on its way out,
+     * when a tab found by a search is chosen or the grid opens from a search in the page.
+     */
+    private var pageGap = 0
+
+    private fun notePage(page: Rect) {
+        pageGap = hostHeight() - page.bottom
+    }
+
+    /** The height of what the grid fills (its own, before it was ever laid out, is 0). */
+    private fun hostHeight(): Int = (parent as? View)?.height ?: height
+
+    /** [page] as the picture's place there: as wide as the page, with square corners. */
+    private fun spotOf(page: Rect) = PageZoom.Spot(page.left.toFloat(), page.top.toFloat(), page.right.toFloat(), page.bottom.toFloat())
+
+    /** Where [v] is in the grid, or null when it isn't shown. */
+    private fun boxOf(v: View): Rect? {
+        if (!v.isShown || v.width <= 0 || v.height <= 0) return null
+        val r = Rect()
+        v.getDrawingRect(r)
+        offsetDescendantRectToMyCoords(v, r)
+        return r
+    }
+
+    /** The place of a card's picture: [box], at [at] in the grid, with these corners (px); [showing] is the picture in it now, if any. */
+    private class Place(val box: View, val at: Rect, val cornerTop: Float, val cornerBottom: Float, val showing: Bitmap?) {
+        /** [picture] as its card draws it. */
+        fun spot(picture: Bitmap?): PageZoom.Spot {
+            val zoom = if (picture == null) 1f else PageZoom.zoomInCard(picture.width, picture.height, at.width().toFloat(), at.height().toFloat())
+            return PageZoom.Spot(at.left.toFloat(), at.top.toFloat(), at.right.toFloat(), at.bottom.toFloat(), cornerTop, cornerBottom, zoom)
+        }
+    }
+
+    /** Where [tab]'s picture is in the grid (its group's pictures for a tab in a group); null when that isn't on screen. */
+    private fun placeOf(tab: Tab): Place? {
         val idx = adapter.items.indexOfFirst {
             (it is Item.TabCard && it.tab === tab) || (it is Item.GroupCard && it.group.id == tab.groupId)
         }
@@ -318,152 +819,82 @@ class TabSwitcherView @JvmOverloads constructor(
             is RowHolder -> holder.thumbBox
             is GroupHolder -> holder.mosaic
             else -> null
-        } ?: return false
-        val boxCorners = Ui.dpf(context, when (holder) {
-            is RowHolder -> Corners.nested(ROW_RADIUS, ROW_GAP)
-            is GroupHolder -> Corners.nested(CARD_RADIUS, MOSAIC_MARGIN)
-            else -> Corners.nested(CARD_RADIUS, CARD_GAP)
-        }.toFloat())
-        val card = Rect()
-        box.getDrawingRect(card)
-        offsetDescendantRectToMyCoords(box, card)
-        if (card.isEmpty || !Rect(0, 0, width, height).intersect(card)) return false
-
-        // 3.0.4: still on its way (the grid closed as it opened): on from where the picture is now.
-        val moving = zoomView?.takeIf { zoomSpring != null && it.visibility == View.VISIBLE }?.let { Rect(it.left, it.top, it.right, it.bottom) }
-        stopZoom()
-        val v = zoomView ?: TopCropImageView(context).also {
-            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            it.outlineProvider = zoomOutline
-            it.clipToOutline = true
-            addView(it, LayoutParams(0, 0))
-            zoomView = it
+        } ?: return null
+        val at = boxOf(box) ?: return null
+        if (at.isEmpty || !Rect(0, 0, width, height).intersect(at)) return null
+        val row = holder is RowHolder
+        val thumb = when (holder) {
+            is CardHolder -> holder.thumb.takeIf { holder.tab === tab }
+            is RowHolder -> holder.thumb.takeIf { holder.tab === tab }
+            else -> null
         }
-        v.setBackgroundColor(color(if (tab.incognito) R.color.incognito_bg else if (tab.isHome) R.color.home_bg else R.color.page_bg))
-        v.setImageDrawable(null)
-        if (!tab.isHome) Thumbnails.load(tab) { bmp -> if (zoomView === v && bmp != null) v.setImageBitmap(bmp) }
-        v.visibility = View.VISIBLE
-        v.bringToFront()
-        // The picture's place stays empty while it is on the way in or out; the card's title and ring stay.
-        box.alpha = 0f
-        zoomHidden = box
-        val from = moving ?: if (intoCard) Rect(page) else card
-        val to = if (intoCard) card else Rect(page)
-        val cornersFrom = if (moving != null) zoomCorners else if (intoCard) 0f else boxCorners
-        val cornersTo = if (intoCard) boxCorners else 0f
-        zoomCorners = cornersFrom
-        v.layout(from.left, from.top, from.right, from.bottom)
-        v.invalidateOutline()
-        // 3.0.4 (spring motion): on a spring, quick and settling without a bounce.
-        if (!Motion.enabled(context)) {
-            zoomCorners = cornersTo
-            v.layout(to.left, to.top, to.right, to.bottom)
-            v.invalidateOutline()
-            if (intoCard) stopZoom()
-            return true
-        }
-        val spring = androidx.dynamicanimation.animation.SpringAnimation(androidx.dynamicanimation.animation.FloatValueHolder(0f)).apply {
-            spring = androidx.dynamicanimation.animation.SpringForce(1f).setStiffness(ZOOM_STIFFNESS).setDampingRatio(1f)
-            minimumVisibleChange = androidx.dynamicanimation.animation.DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE
-            addUpdateListener { _, f, _ ->
-                zoomCorners = cornersFrom + (cornersTo - cornersFrom) * f
-                v.layout(
-                    lerp(from.left, to.left, f), lerp(from.top, to.top, f),
-                    lerp(from.right, to.right, f), lerp(from.bottom, to.bottom, f),
-                )
-                v.invalidateOutline()
-            }
-        }
-        spring.addEndListener { a, canceled, _, _ ->
-            if (zoomSpring !== a || canceled) return@addEndListener
-            zoomSpring = null
-            if (intoCard) stopZoom()
-        }
-        zoomSpring = spring
-        spring.start()
-        return true
+        return Place(
+            box, at,
+            Ui.dpf(context, (if (row) ROW_PICTURE else TabCards.PICTURE_TOP).toFloat()),
+            Ui.dpf(context, (if (row) ROW_PICTURE else TabCards.PICTURE_BOTTOM).toFloat()),
+            (thumb?.drawable as? BitmapDrawable)?.bitmap,
+        )
     }
 
-    private fun lerp(a: Int, b: Int, f: Float) = (a + (b - a) * f).toInt()
+    /** While the grid comes, goes or waits for the page's picture, a touch does nothing. */
+    private fun busy() = opening != null || motion != null || closing
 
-    private var backgroundAnim: android.animation.ValueAnimator? = null
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = busy() || super.onInterceptTouchEvent(ev)
 
-    /** [done]: Swift for Android 10, once it got there (not when stopped on the way). */
-    private fun fadeBackground(from: Int, to: Int, done: (() -> Unit)? = null) {
+    override fun onDetachedFromWindow() {
+        // Its screen is going (closed, or made again in another look): nothing moves on without it.
+        stopMotion(keep = true)
+        removeCallbacks(openAnyway)
         backgroundAnim?.cancel()
-        val bg = background ?: return
-        bg.alpha = from
-        backgroundAnim = android.animation.ValueAnimator.ofInt(from, to).apply {
-            duration = ZOOM_MS
-            interpolator = Motion.standard
-            addUpdateListener { bg.alpha = it.animatedValue as Int }
-            if (done != null) {
-                addListener(object : android.animation.AnimatorListenerAdapter() {
-                    private var stopped = false
-
-                    override fun onAnimationCancel(animation: android.animation.Animator) {
-                        stopped = true
-                    }
-
-                    override fun onAnimationEnd(animation: android.animation.Animator) {
-                        if (!stopped && !closing) done()
-                    }
-                })
-            }
-            start()
-        }
+        super.onDetachedFromWindow()
     }
+
+    // ------------------------------------------------------------------ the bars
+
+    /** 3.0.12: the grid's own bars are at the bottom, near the thumb, when the address bar is (see [placeBars]). */
+    private var barsAtBottom = false
 
     /**
-     * Swift for Android 10: [v]'s rounded fill (the picture's place), made once and only recoloured;
-     * a new one was made for every card shown while the grid scrolled.
+     * 3.0.12: with the address bar at the bottom, the grid's bar and a group's go under the grid
+     * too. 3.2.0: so does the search box, right above the bar.
      */
-    private fun setFill(v: View, fill: Int, radiusDp: Int) {
-        val d = v.background as? GradientDrawable
-        if (d != null && d.cornerRadius == Ui.dpf(context, radiusDp.toFloat())) {
-            if (d.color?.defaultColor != fill) d.setColor(fill)
-            return
+    private fun placeBars() {
+        val bottom = SwiftApp.prefs.toolbarAtBottom
+        if (bottom == barsAtBottom) return
+        barsAtBottom = bottom
+        column.removeView(header)
+        column.removeView(subheader)
+        body.removeView(searchRow)
+        if (bottom) {
+            column.addView(subheader)
+            column.addView(header)
+            body.addView(searchRow)
+        } else {
+            column.addView(header, 0)
+            column.addView(subheader, 1)
+            body.addView(searchRow, 0)
         }
-        v.background = Ui.shape(context, fill, radiusDp)
+        // The search box keeps 8 dp from the bar, and the cards 8 dp from the search box.
+        searchRow.setPadding(0, if (bottom) 0 else dp(GAP), 0, if (bottom) dp(GAP) else 0)
+        grid.setPadding(grid.paddingLeft, dp(GAP), grid.paddingRight, dp(if (bottom) GAP else GRID_END))
+        setBottomShift(0f)
     }
 
-    /** The page's colour going from [from] to [to], over the same time as the page's own move. */
-    private fun fadePageColour(from: Int, to: Int) {
-        backgroundAnim?.cancel()
-        backgroundAnim = android.animation.ValueAnimator.ofArgb(from, to).apply {
-            duration = Motion.PAGE_MS
-            interpolator = Motion.page
-            addUpdateListener { setBackgroundColor(it.animatedValue as Int) }
-            start()
-        }
-    }
-
-    private fun stopZoom() {
-        zoomSpring?.let {
-            zoomSpring = null
-            it.cancel()
-        }
-        zoomHidden?.alpha = 1f
-        zoomHidden = null
-        zoomView?.let {
-            it.visibility = View.GONE
-            it.setImageDrawable(null)
-        }
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        // The moving picture is placed by its animation, not by the layout.
-        val v = zoomView
-        val keep = if (v != null && zoomSpring != null) Rect(v.left, v.top, v.right, v.bottom) else null
-        super.onLayout(changed, left, top, right, bottom)
-        if (keep != null) v?.layout(keep.left, keep.top, keep.right, keep.bottom)
+    /** 3.0.12: the keyboard moved the bottom of the screen (MainActivity's BottomGlide): bars at the bottom ride with it. */
+    fun setBottomShift(y: Float) {
+        val t = if (barsAtBottom) y else 0f
+        header.translationY = t
+        subheader.translationY = t
+        searchRow.translationY = t
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         // The screen turned: three tabs a row when it is wide, and every card takes the new size.
         if (w != oldw && oldw > 0) post {
-            (grid.layoutManager as GridLayoutManager).spanCount = columns()
+            // What was moving was going to places that are no more: it is there at once.
+            motion?.end()
+            fitColumns()
             adapter.notifyDataSetChanged()
         }
     }
@@ -471,77 +902,86 @@ class TabSwitcherView @JvmOverloads constructor(
     private fun landscape(): Boolean =
         resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
+    /** What shows is a list of rows, not picture cards. */
+    private fun showsRows() = SwitcherPanes.rows(pane, mode, asList)
+
     /** Cards two a row (three when wide); 3.0.4: the list one a row (two when wide). */
-    private fun columns() = if (asList) (if (landscape()) 2 else 1) else if (landscape()) 3 else 2
+    private fun fitColumns() {
+        val n = SwitcherPanes.columns(showsRows(), landscape())
+        (grid.layoutManager as GridLayoutManager).let { if (it.spanCount != n) it.spanCount = n }
+    }
 
     /** 3.0.4: picture cards or the compact list; the open tab stays in sight. */
     private fun switchLayout() {
         asList = !asList
         SwiftApp.prefs.tabsAsList = asList
-        showLayoutButton()
-        (grid.layoutManager as GridLayoutManager).spanCount = columns()
-        adapter.notifyDataSetChanged()
+        skipListMotion()
+        refresh()
         val idx = adapter.items.indexOfFirst { (it is Item.TabCard && it.current) || (it is Item.GroupCard && it.current) }
         if (idx >= 0) grid.scrollToPosition(idx)
         if (grid.visibility == View.VISIBLE) Motion.fadeIn(grid, fromDy = 0, duration = Motion.SHORT)
     }
 
-    /** The button shows what it switches to. */
-    private fun showLayoutButton() {
-        Motion.swapIcon(layoutButton, if (asList) R.drawable.ic_grid_view else R.drawable.ic_view_list)
-        layoutButton.contentDescription = if (asList) "Grid of tabs" else "List of tabs"
-        androidx.appcompat.widget.TooltipCompat.setTooltipText(layoutButton, layoutButton.contentDescription)
-    }
-
-    /** Back from a group, the inactive tabs or a search; false when the grid itself is shown. */
+    /** Back from a group, the inactive tabs or a search; false when a pane itself is shown. */
     fun back(): Boolean {
-        if (mode == Mode.GRID) return false
-        setMode(Mode.GRID)
+        if (mode == Mode.PANE) return false
+        setMode(Mode.PANE)
         return true
     }
 
-    private fun setPage(incognito: Boolean) {
-        if (showingIncognito == incognito) return
-        showingIncognito = incognito
-        mode = Mode.GRID
+    /** 3.2.0: another pane (the switch in the bar). */
+    private fun setPane(to: Pane) {
+        val wanted = SwitcherPanes.shown(to, TabManager.incognitoTabs().size)
+        if (wanted == pane && mode == Mode.PANE) return
+        val from = pane
+        pane = wanted
+        if (mode == Mode.SEARCH) clearSearch()
+        mode = Mode.PANE
         openGroup = null
-        val colourBefore = (background as? ColorDrawable)?.color
+        val colourBefore = look.page
         applyPage()
+        skipListMotion()
         refresh(scrollToCurrent = true)
-        Motion.pageIn(grid, if (incognito) Motion.FORWARD else Motion.BACK)
-        val colourNow = (background as? ColorDrawable)?.color
-        if (colourBefore != null && colourNow != null) fadePageColour(colourBefore, colourNow)
+        if (from != wanted) Motion.pageIn(grid, SwitcherPanes.direction(from, wanted))
+        if (colourBefore != look.page) fadePageColour(colourBefore, look.page) else listener?.onSwitcherBars(look.page, shown)
+        // 3.2.0: locked incognito tabs ask before their side shows (AppLock): it is told which side is up.
         AppLock.browserChanged(context)
     }
 
     /** 3.2.0: the normal tabs' side, for "See other tabs" on locked incognito tabs (AppLock). */
-    fun showNormalTabs() = setPage(false)
+    fun showNormalTabs() = setPane(Pane.TABS)
 
     private fun setMode(m: Mode, group: TabGroup? = null) {
-        if (mode == Mode.SEARCH && m != Mode.SEARCH) hideKeyboard()
+        if (mode == Mode.SEARCH && m != Mode.SEARCH) clearSearch()
         val leftGroup = openGroup
+        val was = mode
         mode = m
         openGroup = group
-        if (m == Mode.SEARCH) {
-            query = ""
-            subSearch.setText("")
-        }
+        if (m == Mode.SEARCH) query = ""
         applyMode()
         skipListMotion()
-        refresh(scrollToCurrent = m == Mode.GRID && leftGroup == null)
-        if (m != Mode.GRID) {
+        refresh(scrollToCurrent = m == Mode.PANE && leftGroup == null)
+        if (m != Mode.PANE) {
             grid.scrollToPosition(0)
         } else if (leftGroup != null) {
             val idx = adapter.items.indexOfFirst { it is Item.GroupCard && it.group === leftGroup }
             if (idx >= 0) grid.scrollToPosition(idx)
         }
-        Motion.pageIn(grid, if (m == Mode.GRID) Motion.BACK else Motion.FORWARD)
-        Motion.fadeIn(if (mode == Mode.GRID) header else subheader, fromDy = 0, duration = Motion.SHORT)
+        Motion.pageIn(grid, if (m == Mode.PANE) Motion.BACK else Motion.FORWARD)
+        // The bars that came fade in where they are (those at the bottom ride with the keyboard, so nothing moves them here).
+        if (was != m) {
+            val bars = SwitcherPanes.bars(m)
+            for (v in listOfNotNull(header.takeIf { bars.top }, subheader.takeIf { bars.sub }, searchRow.takeIf { bars.search })) {
+                v.animate().cancel()
+                v.alpha = 0f
+                Motion.anim(v, Motion.SHORT, Motion.enter).alpha(1f).start()
+            }
+        }
         if (m == Mode.SEARCH) {
-            subSearch.requestFocus()
-            subSearch.post {
+            search.requestFocus()
+            search.post {
                 val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showSoftInput(subSearch, InputMethodManager.SHOW_IMPLICIT)
+                imm.showSoftInput(search, InputMethodManager.SHOW_IMPLICIT)
             }
         }
     }
@@ -551,12 +991,20 @@ class TabSwitcherView @JvmOverloads constructor(
         if (grid.itemAnimator == null) return
         grid.itemAnimator = null
         grid.doOnNextLayout { grid.itemAnimator = listMotion }
+        // Also when nothing in the list turns out to change.
+        grid.requestLayout()
     }
 
     /** Updates the grid after tabs were opened, closed, moved or changed. */
     fun refresh(scrollToCurrent: Boolean = false) {
+        if (frozen) return
         if (dragging) {
             refreshPending = true
+            return
+        }
+        // 3.2.0: the incognito pane goes with its last tab, as in Chrome.
+        if (SwitcherPanes.shown(pane, TabManager.incognitoTabs().size) != pane) {
+            setPane(Pane.TABS)
             return
         }
         val current = TabManager.current
@@ -565,23 +1013,25 @@ class TabSwitcherView @JvmOverloads constructor(
         val inactive = if (showingIncognito) emptyList() else listed.filter { TabManager.isInactive(it, now) }
         val group = openGroup
         if (mode == Mode.GROUP && (group == null || group !in TabManager.groups)) {
-            mode = Mode.GRID
+            mode = Mode.PANE
             openGroup = null
         }
-        if (mode == Mode.INACTIVE && inactive.isEmpty()) mode = Mode.GRID
+        if (mode == Mode.INACTIVE && inactive.isEmpty()) mode = Mode.PANE
         applyMode()
 
         val items = ArrayList<Item>()
         when (mode) {
-            Mode.GRID -> {
-                if (inactive.isNotEmpty()) items += Item.Banner(BANNER_INACTIVE, inactive.size)
+            Mode.PANE -> {
+                // 3.2.0: the Tab groups pane lists the groups, in the order their cards have among the tabs.
+                val groupsOnly = pane == Pane.GROUPS
+                if (!groupsOnly && inactive.isNotEmpty()) items += Item.Banner(BANNER_INACTIVE, inactive.size)
                 val hidden = inactive.toHashSet()
                 val shownGroups = HashSet<Long>()
                 for (t in listed) {
                     if (t in hidden) continue
                     val g = TabManager.groupOf(t)
                     if (g == null) {
-                        items += tabCard(t, current)
+                        if (!groupsOnly) items += tabCard(t, current)
                     } else if (shownGroups.add(g.id)) {
                         val members = TabManager.tabsIn(g)
                         items += Item.GroupCard(
@@ -610,6 +1060,8 @@ class TabSwitcherView @JvmOverloads constructor(
         }
         val n = TabManager.profileTabs().size
         Motion.swapText(normalCount, if (n > 99) ":D" else n.toString())
+        toggleNormal.contentDescription = if (n == 1) "1 tab" else "$n tabs"
+        showSwitch()
         if (mode == Mode.GROUP) openGroup?.let { subTitle.text = TabManager.groupTitle(it) }
         showEmpty(items.none { it !is Item.Banner })
     }
@@ -638,6 +1090,7 @@ class TabSwitcherView @JvmOverloads constructor(
         }
         val incognito = showingIncognito
         val searching = mode == Mode.SEARCH
+        val groups = pane == Pane.GROUPS && !searching
         val soft = color(if (incognito) R.color.incognito_url else Looks.accent.container)
         val ink = color(if (incognito) R.color.incognito_text else Looks.accent.onContainer)
         findViewById<ImageView>(R.id.switcher_empty_icon).apply {
@@ -664,21 +1117,28 @@ class TabSwitcherView @JvmOverloads constructor(
         findViewById<TextView>(R.id.switcher_empty_title).apply {
             text = when {
                 searching -> "No tabs found"
+                groups -> "No tab groups"
                 incognito -> "No incognito tabs"
                 else -> "No open tabs"
             }
-            setTextColor(color(if (incognito) R.color.incognito_text else R.color.text_primary))
+            setTextColor(look.text)
         }
         findViewById<TextView>(R.id.switcher_empty_text).apply {
             text = when {
                 searching -> if (query.isBlank()) "" else "No tab has \"${query.trim()}\" in its title or address."
+                groups -> "Hold a tab and drop it on another to put the two in a group."
                 incognito -> "Incognito tabs keep no history. Their cookies and site data are deleted when the last one closes."
                 else -> ""
             }
-            setTextColor(color(if (incognito) R.color.incognito_hint else R.color.text_secondary))
+            setTextColor(look.soft)
         }
         findViewById<TextView>(R.id.switcher_empty_new).apply {
-            text = if (searching) "Show all tabs" else if (incognito) "New incognito tab" else "New tab"
+            text = when {
+                searching -> "Show all tabs"
+                groups -> "New tab group"
+                incognito -> "New incognito tab"
+                else -> "New tab"
+            }
             visibility = if (searching && query.isBlank()) View.GONE else View.VISIBLE
         }
         if (empty.visibility != View.VISIBLE) Motion.fadeIn(empty, fromDy = 12)
@@ -698,7 +1158,7 @@ class TabSwitcherView @JvmOverloads constructor(
         val picture = Thumbnails.cached(tab)
         val newPicture = picture != null && shownPictures[tab.id]?.get() !== picture
         // Told once: a card out of sight takes it when it comes back.
-        if (newPicture) pictureShown(tab, picture!!)
+        if (picture != null && newPicture) pictureShown(tab, picture)
         when (val item = adapter.items[idx]) {
             is Item.TabCard -> {
                 val fresh = item.copy(title = tab.displayTitle, url = tab.url)
@@ -728,71 +1188,113 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /** The picture each tab's card shows (3.0): a card is redrawn only for a new one. */
-    private val shownPictures = HashMap<Long, java.lang.ref.WeakReference<android.graphics.Bitmap>>()
+    private val shownPictures = HashMap<Long, java.lang.ref.WeakReference<Bitmap>>()
 
-    private fun pictureShown(tab: Tab, bmp: android.graphics.Bitmap) {
+    private fun pictureShown(tab: Tab, bmp: Bitmap) {
         shownPictures[tab.id] = java.lang.ref.WeakReference(bmp)
     }
 
-    private fun applyPage() {
-        val dark = showingIncognito
-        backgroundAnim?.cancel()
-        setBackgroundColor(color(if (dark) R.color.incognito_bg else R.color.switcher_bg))
-        val text = color(if (dark) R.color.incognito_text else R.color.text_primary)
-        // "New tab" is a tonal pill button.
-        val pillText = color(if (dark) R.color.incognito_text else Looks.accent.onContainer)
-        newTab.setTextColor(pillText)
-        newTab.background = Ui.ripple(
-            context,
-            GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(color(if (dark) R.color.incognito_url else Looks.accent.container))
-            },
-            20,
-            if (dark) Ui.RIPPLE_ON_DARK else null,
+    private fun lookFor(pane: Pane): Look {
+        if (pane != Pane.INCOGNITO) {
+            return Look(
+                color(R.color.switcher_bg), color(R.color.menu_button_bg), color(R.color.sheet_bg), color(R.color.surface_alt),
+                color(R.color.tab_card_bg), color(R.color.tab_thumb_bg), color(R.color.text_primary), color(R.color.text_secondary),
+                Ui.accent(context), Ui.onAccent(context), null,
+            )
+        }
+        // Incognito's own: its page colour, the colour of what is raised on it, and for the accent and
+        // the chosen pane's highlight what its menu has (ChromeMenu.incognito).
+        val page = color(R.color.incognito_bg)
+        val raised = color(R.color.incognito_url)
+        val menu = (context as? Activity)?.let { ChromeMenu.incognito(it) }
+        return Look(
+            page, Tones.mix(page, raised, 0.5), menu?.panel ?: raised, raised, raised, page,
+            color(R.color.incognito_text), color(R.color.incognito_hint),
+            menu?.accent ?: color(R.color.incognito_text), menu?.onAccent ?: page, Ui.RIPPLE_ON_DARK,
         )
-        val plus = ContextCompat.getDrawable(context, R.drawable.ic_add)?.mutate()?.also {
-            it.setTint(pillText)
-            it.setBounds(0, 0, dp(20), dp(20))
-        }
-        newTab.setCompoundDrawablesRelative(plus, null, null, null)
-        toggle.background = GradientDrawable().apply {
-            cornerRadius = dp(20).toFloat()
-            setColor(color(if (dark) R.color.incognito_url else R.color.surface_alt))
-        }
-        val selectedColor = if (dark) color(R.color.incognito_hint) else color(Looks.accent.container)
-        toggleNormal.background = toggleBackground(selectedColor)
-        toggleIncognito.background = toggleBackground(selectedColor)
-        toggleNormal.isSelected = !dark
-        toggleIncognito.isSelected = dark
-        normalCount.setTextColor(text)
-        normalCount.background = MainActivity.tabCountBackground(context, text)
-        // On incognito's own page it sits on the chosen pill: the page's dark colour reads there.
-        incognitoIcon.imageTintList = ColorStateList.valueOf(if (dark) color(R.color.incognito_bg) else text)
-        val icons = ColorStateList.valueOf(color(if (dark) R.color.incognito_hint else R.color.text_secondary))
-        searchButton.imageTintList = icons
-        layoutButton.imageTintList = icons
-        val subText = ColorStateList.valueOf(text)
-        subBack.imageTintList = subText
-        subAdd.imageTintList = subText
-        subMore.imageTintList = subText
-        subTitle.setTextColor(text)
-        // 3.0.5: the one search box of every screen, in the colour of the cards around it.
-        Ui.searchBox(subSearch, fill = color(if (dark) R.color.incognito_url else R.color.tab_card_bg), ink = text, soft = color(if (dark) R.color.incognito_hint else R.color.text_secondary))
-        subAction.setTextColor(color(if (dark) R.color.incognito_text else Looks.accent.primary))
-        subAction.background = Ui.ripple(context, null, Ui.R_SMALL, if (dark) Ui.RIPPLE_ON_DARK else null)
+    }
+
+    /** The bars and the page in the pane's look. */
+    private fun applyPage() {
+        look = lookFor(pane)
+        val l = look
+        backgroundAnim?.cancel()
+        paintPage(l.page)
+        val text = ColorStateList.valueOf(l.text)
+        val soft = ColorStateList.valueOf(l.soft)
+        // New tab: a rounded square in the accent.
+        newTab.background = Ui.ripple(context, Ui.shape(context, l.accent, NEW_TAB_RADIUS), NEW_TAB_RADIUS, l.ripple)
+        newTab.imageTintList = ColorStateList.valueOf(l.onAccent)
+        newTab.contentDescription = if (showingIncognito) "New incognito tab" else "New tab"
+        TooltipCompat.setTooltipText(newTab, newTab.contentDescription)
+        // The switch: a card, and in it the chosen pane's button on a lighter square.
+        toggle.background = Ui.shape(context, l.switchCard, SWITCH_RADIUS)
+        for (b in listOf(toggleIncognito, toggleNormal, toggleGroups)) b.background = chosenBackground(l)
+        normalCount.setTextColor(l.text)
+        normalCount.background = MainActivity.tabCountBackground(context, l.text)
+        toggleIncognito.imageTintList = text
+        toggleGroups.imageTintList = text
+        menuButton.imageTintList = text
+        for (b in listOf(menuButton, subBack, subAdd, subMore, searchBack, searchClear)) b.background = Ui.rippleBorderless(context, l.ripple)
+        // The search box: fully round, in the colour of the cards under it.
+        searchBox.background = Ui.shape(context, l.box, SEARCH_BOX / 2)
+        search.setTextColor(l.text)
+        search.setHintTextColor(l.soft)
+        search.hint = SwitcherPanes.searchHint(pane)
+        Palette.cursor(search)
+        searchBack.imageTintList = text
+        searchClear.imageTintList = soft
+        subBack.imageTintList = text
+        subAdd.imageTintList = text
+        subMore.imageTintList = text
+        subTitle.setTextColor(l.text)
+        subTitle.background = Ui.ripple(context, null, Ui.R_SMALL, l.ripple)
+        subAction.setTextColor(l.accent)
+        subAction.background = Ui.ripple(context, null, Ui.R_SMALL, l.ripple)
+        showSwitch()
         adapter.notifyDataSetChanged()
     }
 
+    /** The switch's buttons: incognito's only while incognito tabs are open; the chosen pane's is marked. */
+    private fun showSwitch() {
+        val buttons = SwitcherPanes.buttons(TabManager.incognitoTabs().size)
+        toggleIncognito.visibility = if (Pane.INCOGNITO in buttons) View.VISIBLE else View.GONE
+        toggleIncognito.isSelected = pane == Pane.INCOGNITO
+        toggleNormal.isSelected = pane == Pane.TABS
+        toggleGroups.isSelected = pane == Pane.GROUPS
+    }
+
+    /** The grid's colour behind the bars and behind the cards. */
+    private fun paintPage(colour: Int) {
+        header.setBackgroundColor(colour)
+        subheader.setBackgroundColor(colour)
+        body.setBackgroundColor(colour)
+    }
+
     private fun applyMode() {
-        val grid = mode == Mode.GRID
-        header.visibility = if (grid) View.VISIBLE else View.GONE
-        subheader.visibility = if (grid) View.GONE else View.VISIBLE
-        if (grid) return
+        val bars = SwitcherPanes.bars(mode)
+        header.visibility = if (bars.top) View.VISIBLE else View.GONE
+        subheader.visibility = if (bars.sub) View.VISIBLE else View.GONE
+        searchRow.visibility = if (bars.search) View.VISIBLE else View.GONE
+        searchBack.visibility = if (bars.back) View.VISIBLE else View.GONE
+        // 16 dp from the side, or right after the Back arrow.
+        (searchBox.layoutParams as MarginLayoutParams).let { lp ->
+            val start = if (bars.back) 0 else dp(Ui.MARGIN)
+            if (lp.marginStart != start) {
+                lp.marginStart = start
+                searchBox.layoutParams = lp
+            }
+        }
+        // Only a search has the keyboard (see the search box's own tap).
+        val searching = mode == Mode.SEARCH
+        if (search.isFocusableInTouchMode != searching) {
+            search.isFocusable = searching
+            search.isFocusableInTouchMode = searching
+        }
+        if (!bars.sub) return
         val group = openGroup
         subDot.visibility = if (mode == Mode.GROUP) View.VISIBLE else View.GONE
         if (group != null) subDot.backgroundTintList = ColorStateList.valueOf(color(TabGroup.colorRes(group.color)))
-        subTitle.visibility = if (mode == Mode.SEARCH) View.GONE else View.VISIBLE
         subTitle.isClickable = mode == Mode.GROUP
         subTitle.text = when (mode) {
             Mode.GROUP -> group?.let { TabManager.groupTitle(it) }.orEmpty()
@@ -800,32 +1302,53 @@ class TabSwitcherView @JvmOverloads constructor(
             else -> ""
         }
         subTitle.contentDescription = if (mode == Mode.GROUP) "${subTitle.text}. Tap to rename" else null
-        subSearch.visibility = if (mode == Mode.SEARCH) View.VISIBLE else View.GONE
         subAdd.visibility = if (mode == Mode.GROUP) View.VISIBLE else View.GONE
         subMore.visibility = if (mode == Mode.GROUP) View.VISIBLE else View.GONE
         subAction.visibility = if (mode == Mode.INACTIVE) View.VISIBLE else View.GONE
         subAction.text = "Close all"
     }
 
-    /** Pill behind the chosen page of the toggle. */
-    private fun toggleBackground(selected: Int) = StateListDrawable().apply {
-        // 3.0.3: Normal and Incognito cross-fade as you switch, instead of jumping.
-        setEnterFadeDuration(Motion.SHORT.toInt())
-        setExitFadeDuration(Motion.SHORT.toInt())
-        addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply {
-            cornerRadius = dp(17).toFloat()
-            setColor(selected)
-        })
-        addState(intArrayOf(), GradientDrawable().apply {
-            cornerRadius = dp(17).toFloat()
-            setColor(Color.TRANSPARENT)
-        })
+    /** The square behind the chosen pane's button in the switch. */
+    private fun chosenBackground(l: Look) = Ui.ripple(
+        context,
+        StateListDrawable().apply {
+            // 3.0.3: the panes' buttons cross-fade as you switch, instead of jumping.
+            setEnterFadeDuration(Motion.SHORT.toInt())
+            setExitFadeDuration(Motion.SHORT.toInt())
+            addState(intArrayOf(android.R.attr.state_selected), Ui.shape(context, l.chosen, CHOSEN_RADIUS))
+            addState(intArrayOf(), Ui.shape(context, Color.TRANSPARENT, CHOSEN_RADIUS))
+        },
+        CHOSEN_RADIUS, l.ripple,
+    )
+
+    private var backgroundAnim: ValueAnimator? = null
+
+    /** The page's colour going from [from] to [to] (normal tabs to incognito ones or back), over the same time as the pane's own move. */
+    private fun fadePageColour(from: Int, to: Int) {
+        backgroundAnim?.cancel()
+        backgroundAnim = ValueAnimator.ofArgb(from, to).apply {
+            duration = Motion.PAGE_MS
+            interpolator = Motion.page
+            addUpdateListener {
+                val c = it.animatedValue as Int
+                paintPage(c)
+                listener?.onSwitcherBars(c, shown)
+            }
+            start()
+        }
+    }
+
+    /** The search is over: its box is empty again and lets go of the keyboard. */
+    private fun clearSearch() {
+        query = ""
+        if (search.text.isNotEmpty()) search.setText("")
+        hideKeyboard()
     }
 
     private fun hideKeyboard() {
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(windowToken, 0)
-        subSearch.clearFocus()
+        search.clearFocus()
     }
 
     private fun color(res: Int) = Palette.color(context, res)
@@ -834,6 +1357,73 @@ class TabSwitcherView @JvmOverloads constructor(
 
     /** 3.0.5: tabs' pictures and icons a little dimmer in the dark look; incognito's dark cards count as dark. */
     private fun softPictures() = showingIncognito || Palette.isNight(context)
+
+    // ------------------------------------------------------------------ 3.2.0: the bar's buttons and its menu
+
+    /** A new tab is asked for from [button]: the screen opens it and the grid leaves, a blank page growing out of the button. */
+    private fun askNewTab(button: View, incognito: Boolean) {
+        if (busy()) return
+        growFrom = button
+        frozen = true
+        listener?.onNewTab(incognito)
+        // The screen didn't take the grid away (it has no page to show): as it was.
+        if (!closing) frozen = false
+    }
+
+    private fun askNewTabIn(group: TabGroup) {
+        if (busy()) return
+        growFrom = subAdd.takeIf { it.isShown }
+        frozen = true
+        listener?.onNewTabInGroup(group)
+        if (!closing) frozen = false
+    }
+
+    /**
+     * The ⋮ menu, as Chrome's: its own entries first, then, after a line, what Swift's grid offered
+     * in its bar before 3.2.0 and has no other place now.
+     */
+    private fun showMenu() {
+        val a = context as? MainActivity ?: return
+        if (busy()) return
+        val incognito = showingIncognito
+        val any = (if (incognito) TabManager.incognitoTabs() else TabManager.profileTabs()).isNotEmpty()
+        val entries = listOf(
+            ChromeMenu.Item(R.drawable.ic_new_tab_box, "New tab") { askNewTab(newTab, false) },
+            ChromeMenu.Item(R.drawable.ic_incognito, "New Incognito tab") { askNewTab(newTab, true) },
+            ChromeMenu.Item(R.drawable.ic_tab_group, "New tab group") { newTabGroup() },
+            ChromeMenu.Item(R.drawable.ic_close, if (incognito) "Close incognito tabs" else "Close all tabs", enabled = any) { closeAll() },
+            ChromeMenu.Item(R.drawable.ic_delete, "Delete browsing data") { ClearData.show(a) },
+            ChromeMenu.Item(R.drawable.ic_settings, "Settings") { a.openList(SettingsActivity::class.java) },
+            ChromeMenu.Divider,
+            ChromeMenu.Item(if (asList) R.drawable.ic_grid_view else R.drawable.ic_view_list, if (asList) "Show as a grid" else "Show as a list") { switchLayout() },
+            ChromeMenu.Item(R.drawable.ic_reopen, "Recently closed tabs") { Sheets.recentlyClosed(a) },
+        )
+        ChromeMenu.show(a, menuButton, entries, look = if (incognito) ChromeMenu.incognito(a) else ChromeMenu.look(a))
+    }
+
+    /**
+     * "New tab group": a group is made of tabs, so, as in Chrome, a new tab in a group of its own;
+     * the group shows, and its name is asked for.
+     */
+    private fun newTabGroup() {
+        val a = context as? MainActivity ?: return
+        if (busy()) return
+        val tab = TabManager.newTab(incognito = showingIncognito)
+        val group = TabManager.newGroupWith(tab)
+        setMode(Mode.GROUP, group)
+        Sheets.renameGroup(a, group)
+    }
+
+    /** Normal tabs close at once, with Undo (2.3); incognito ones ask first, as their data goes for good (as the main menu does it). */
+    private fun closeAll() {
+        if (!showingIncognito) {
+            TabManager.closeAll(false)
+            return
+        }
+        Dialogs.confirm(context, "Close all incognito tabs?", "Their cookies and site data are deleted.", "Close all", danger = true) {
+            TabManager.closeAll(true)
+        }
+    }
 
     // ------------------------------------------------------------------ groups and inactive tabs
 
@@ -844,7 +1434,7 @@ class TabSwitcherView @JvmOverloads constructor(
 
     private fun groupOptions(group: TabGroup) {
         val activity = context as? MainActivity ?: return
-        Sheets.groupOptions(activity, group) { listener?.onNewTabInGroup(group) }
+        Sheets.groupOptions(activity, group) { askNewTabIn(group) }
     }
 
     private fun closeInactive() {
@@ -854,12 +1444,12 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /**
-     * A card held in a search or among the inactive tabs (3.0): its menu at once. Cards can't be
-     * dragged there, and elsewhere the menu comes from a drag let go without moving, so holding one
-     * there did nothing.
+     * A card held where cards can't be dragged (3.0: a search, the inactive tabs; 3.2.0: the list of
+     * groups): its menu at once. Elsewhere the menu comes from a drag let go without moving, so
+     * holding one there did nothing.
      */
     private fun heldInList(h: RecyclerView.ViewHolder): Boolean {
-        if (mode != Mode.SEARCH && mode != Mode.INACTIVE) return false
+        if (SwitcherPanes.canArrange(pane, mode)) return false
         val item = adapter.items.getOrNull(h.bindingAdapterPosition) ?: return false
         Haptics.hold(h.itemView)
         if (mode == Mode.SEARCH) hideKeyboard()
@@ -890,10 +1480,11 @@ class TabSwitcherView @JvmOverloads constructor(
 
     /** Saves the order the cards were dragged into. */
     private fun commitOrder() {
+        if (!SwitcherPanes.canArrange(pane, mode)) return
         val listed = if (showingIncognito) TabManager.incognitoTabs() else TabManager.profileTabs()
         val order = ArrayList<Tab>(listed.size)
         when (mode) {
-            Mode.GRID -> {
+            Mode.PANE -> {
                 for (item in adapter.items) {
                     when (item) {
                         is Item.TabCard -> order += item.tab
@@ -920,7 +1511,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private fun trackMerge(rv: RecyclerView, dragged: RecyclerView.ViewHolder, dX: Float, dY: Float) {
         val draggedItem = adapter.items.getOrNull(dragged.bindingAdapterPosition)
         // 3.0.4: a pinned tab is in no group: it joins none, and none joins it.
-        if (mode != Mode.GRID || draggedItem !is Item.TabCard || draggedItem.tab.pinned) return
+        if (mode != Mode.PANE || draggedItem !is Item.TabCard || draggedItem.tab.pinned) return
         val v = dragged.itemView
         val cx = v.left + dX + v.width / 2f
         val cy = v.top + dY + v.height / 2f
@@ -945,34 +1536,55 @@ class TabSwitcherView @JvmOverloads constructor(
         if (hit != null) postDelayed(mergeCheck, MERGE_HOLD_MS)
     }
 
+    /** The ring that marks a card as the one a dragged tab will join. */
+    private fun ringOf(holder: RecyclerView.ViewHolder): View? = when (holder) {
+        is CardHolder -> holder.selected
+        is GroupHolder -> holder.selected
+        is RowHolder -> holder.selected
+        else -> null
+    }
+
     /** Shows which card the dragged tab will join when let go. */
     private fun setMergeTarget(holder: RecyclerView.ViewHolder?) {
         if (holder === mergeHolder) return
-        mergeHolder?.itemView?.let { v ->
-            Motion.anim(v, Motion.SHORT).scaleX(1f).scaleY(1f).start()
-            v.findViewById<View>(R.id.card_selected)?.visibility = View.GONE
-            v.findViewById<View>(R.id.group_selected)?.visibility = View.GONE
-            v.findViewById<View>(R.id.row_selected)?.visibility = View.GONE
+        mergeHolder?.let { old ->
+            Motion.anim(old.itemView, Motion.SHORT).scaleX(1f).scaleY(1f).start()
+            ringOf(old)?.visibility = View.GONE
         }
         mergeHolder = holder
         draggedHolder?.itemView?.let { d ->
             val scale = if (holder != null) 0.9f else 1.05f
             Motion.anim(d, Motion.SHORT).alpha(if (holder != null) 0.55f else 1f).scaleX(scale).scaleY(scale).start()
         }
-        holder?.itemView?.let { v ->
-            Motion.anim(v, Motion.SHORT).scaleX(0.92f).scaleY(0.92f).start()
-            v.findViewById<View>(R.id.card_selected)?.visibility = View.VISIBLE
-            v.findViewById<View>(R.id.group_selected)?.visibility = View.VISIBLE
-            v.findViewById<View>(R.id.row_selected)?.visibility = View.VISIBLE
-            Haptics.tick(v)
+        if (holder == null) return
+        val v = holder.itemView
+        Motion.anim(v, Motion.SHORT).scaleX(0.92f).scaleY(0.92f).start()
+        // 3.2.0: the open tab's card is filled with the accent, so its ring is in the colour on that.
+        val open = when (val item = adapter.items.getOrNull(holder.bindingAdapterPosition)) {
+            is Item.TabCard -> item.current
+            is Item.GroupCard -> item.current
+            else -> false
         }
+        ringOf(holder)?.let {
+            it.background = ring(if (open) look.onAccent else look.accent)
+            it.visibility = View.VISIBLE
+        }
+        Haptics.tick(v)
+    }
+
+    /** A line round a card (the one a dragged tab is about to join), with the card's own corners. */
+    private fun ring(colour: Int) = GradientDrawable().apply {
+        val width = (2.5f * resources.displayMetrics.density).toInt()
+        // 3.0.5: a line is drawn on its shape's edge, half of it outside: its own outer edge follows the card's corner.
+        cornerRadius = dp(TabCards.RADIUS) - width / 2f
+        setStroke(width, colour)
     }
 
     private inner class DragAndSwipe : ItemTouchHelper.Callback() {
         override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int {
             val item = adapter.items.getOrNull(vh.bindingAdapterPosition) ?: return 0
             if (item is Item.Banner) return 0
-            val drag = if (mode == Mode.GRID || mode == Mode.GROUP) {
+            val drag = if (SwitcherPanes.canArrange(pane, mode)) {
                 ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
             } else {
                 0
@@ -982,8 +1594,8 @@ class TabSwitcherView @JvmOverloads constructor(
             return makeMovementFlags(drag, swipe)
         }
 
-        // Held cards in a search or the inactive tabs open their menu instead of being dragged (they
-        // have no drag there: their own long click does it, 3.0, heldInList).
+        // Held cards where they can't be dragged open their menu instead (their own long click does
+        // it, 3.0, heldInList).
         override fun isLongPressDragEnabled() = true
 
         override fun canDropOver(rv: RecyclerView, current: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
@@ -1101,8 +1713,10 @@ class TabSwitcherView @JvmOverloads constructor(
         val title: TextView = view.findViewById(R.id.card_title)
         val close: ImageButton = view.findViewById(R.id.card_close)
         val thumbBox: View = view.findViewById(R.id.card_thumb_box)
-        val thumb: ImageView = view.findViewById(R.id.card_thumb)
+        val thumb: TabPicture = view.findViewById(R.id.card_thumb)
         val placeholder: ImageView = view.findViewById(R.id.card_placeholder)
+
+        /** 3.2.0: the ring of the card a dragged tab is about to join (the open tab's card is filled, not ringed). */
         val selected: View = view.findViewById(R.id.card_selected)
 
         /** 3.0.4: the speaker while it plays sound or is muted. */
@@ -1125,8 +1739,9 @@ class TabSwitcherView @JvmOverloads constructor(
                 setMargins(side, 0, side, 0)
             })
             placeholderName.translationY = Ui.dp(view.context, 38).toFloat()
-            // The page's picture has its own rounded corners inside the card.
-            thumbBox.clipToOutline = true
+            // 3.2.0: Chrome's shape: the picture's corners follow the card's own at the bottom, smaller at the top.
+            thumb.corners(Ui.dpf(view.context, TabCards.PICTURE_TOP.toFloat()), Ui.dpf(view.context, TabCards.PICTURE_BOTTOM.toFloat()))
+            fadingTitle(title)
             Ui.pressable(close, Motion.PRESS_ICON)
             Ui.pressable(sound, Motion.PRESS_ICON)
             // 3.0: a finger-sized place to close it; the 40 dp button fits its title row.
@@ -1139,7 +1754,7 @@ class TabSwitcherView @JvmOverloads constructor(
     /** 3.0.4: a tab, or a group, as a row of the list (item_tab_row). */
     private class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
         val thumbBox: View = view.findViewById(R.id.row_thumb_box)
-        val thumb: ImageView = view.findViewById(R.id.row_thumb)
+        val thumb: TabPicture = view.findViewById(R.id.row_thumb)
         val placeholder: ImageView = view.findViewById(R.id.row_placeholder)
         val title: TextView = view.findViewById(R.id.row_title)
         val host: TextView = view.findViewById(R.id.row_host)
@@ -1150,8 +1765,11 @@ class TabSwitcherView @JvmOverloads constructor(
         var group: TabGroup? = null
 
         init {
-            // The small picture has its own rounded corners.
-            thumbBox.clipToOutline = true
+            val corner = Ui.dpf(view.context, ROW_PICTURE.toFloat())
+            thumb.corners(corner, corner)
+            // 3.2.0: a row's two lines as rows have them everywhere.
+            Ui.size(title, Ui.Type.BODY)
+            Ui.size(host, Ui.Type.BODY_SECONDARY)
             Ui.pressable(close, Motion.PRESS_ICON)
             Ui.pressable(sound, Motion.PRESS_ICON)
             // Swift for Android 10: finger-sized places for the small buttons.
@@ -1166,7 +1784,7 @@ class TabSwitcherView @JvmOverloads constructor(
         val count: TextView = view.findViewById(R.id.group_count)
         val close: ImageButton = view.findViewById(R.id.group_close)
         val mosaic: View = view.findViewById(R.id.group_mosaic)
-        val thumbs: List<ImageView> = listOf(
+        val thumbs: List<TabPicture> = listOf(
             view.findViewById(R.id.group_thumb0), view.findViewById(R.id.group_thumb1),
             view.findViewById(R.id.group_thumb2), view.findViewById(R.id.group_thumb3),
         )
@@ -1174,8 +1792,18 @@ class TabSwitcherView @JvmOverloads constructor(
         var group: TabGroup? = null
 
         init {
+            // 3.2.0: together the four pictures have a tab's picture's shape; between them their corners are small.
+            val top = Ui.dpf(view.context, TabCards.PICTURE_TOP.toFloat())
+            val bottom = Ui.dpf(view.context, TabCards.PICTURE_BOTTOM.toFloat())
+            val inner = Ui.dpf(view.context, Ui.R_XSMALL.toFloat())
+            thumbs[0].corners(top, inner, inner, inner)
+            thumbs[1].corners(inner, top, inner, inner)
+            thumbs[2].corners(inner, inner, inner, bottom)
+            thumbs[3].corners(inner, inner, bottom, inner)
+            fadingTitle(title)
+            Ui.size(count, Ui.Type.SMALL)
             Ui.pressable(close, Motion.PRESS_ICON)
-            // 3.0: as on a tab's card (the button was 36 dp).
+            // 3.0: as on a tab's card.
             Ui.touchArea(close, view as ViewGroup)
         }
     }
@@ -1184,14 +1812,32 @@ class TabSwitcherView @JvmOverloads constructor(
         val icon: ImageView = view.findViewById(R.id.banner_icon)
         val title: TextView = view.findViewById(R.id.banner_title)
         val text: TextView = view.findViewById(R.id.banner_text)
-        val chevron: View = view.findViewById(R.id.banner_chevron)
+        val chevron: ImageView = view.findViewById(R.id.banner_chevron)
+
+        init {
+            Ui.size(title, Ui.Type.BODY)
+            Ui.size(text, Ui.Type.BODY_SECONDARY)
+        }
     }
 
     private inner class GridAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         var items: MutableList<Item> = ArrayList()
             private set
 
+        /** What it shows is drawn as rows (the list, the Tab groups pane), not as cards. */
+        private var rows = false
+
         fun submit(newItems: List<Item>) {
+            // 3.2.0: cards become rows, or rows cards (another pane, the list asked for): each is made again.
+            val asRows = showsRows()
+            if (asRows != rows) {
+                rows = asRows
+                items = ArrayList(newItems)
+                fitColumns()
+                notifyDataSetChanged()
+                return
+            }
+            fitColumns()
             val old = items
             val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
                 override fun getOldListSize() = old.size
@@ -1226,23 +1872,20 @@ class TabSwitcherView @JvmOverloads constructor(
         override fun getItemCount() = items.size
 
         override fun getItemViewType(position: Int) = when (items[position]) {
-            is Item.TabCard -> if (asList) TYPE_TAB_ROW else TYPE_TAB
-            is Item.GroupCard -> if (asList) TYPE_GROUP_ROW else TYPE_GROUP
+            is Item.TabCard -> if (rows) TYPE_TAB_ROW else TYPE_TAB
+            is Item.GroupCard -> if (rows) TYPE_GROUP_ROW else TYPE_GROUP
             is Item.Banner -> TYPE_BANNER
         }
 
         /**
          * The picture height for the grid's width now. Worked out on every bind, not once per card:
          * cards made while the screen was turned (a full-screen video) would otherwise come back
-         * taller than the others.
+         * taller than the others. 3.2.0: in Chrome's shape ([TabCards]).
          */
         private fun thumbHeight(): Int {
             // The screen's width now: the grid's own may still be the one before the screen turned.
             val width = resources.displayMetrics.widthPixels - grid.paddingLeft - grid.paddingRight
-            val wide = landscape()
-            // Wide screens: shorter pictures, so a whole row of cards fits on the screen.
-            val aspect = if (wide) CARD_ASPECT_WIDE else CARD_ASPECT
-            return ((width / (if (wide) 3 else 2) - dp(12)) * aspect).toInt()
+            return TabCards.pictureHeight(width, resources.displayMetrics.density, landscape())
         }
 
         private fun fitHeight(v: View) {
@@ -1311,24 +1954,14 @@ class TabSwitcherView @JvmOverloads constructor(
         }
 
         /**
-         * The open tab's ring (2.6): in the accent chosen, your own included (a ring's colour in a
-         * drawable file stayed the preset one), with the card's own corners.
+         * 3.0.5: a card is plain filled, as Settings' rows are: no outline or shadow; its background
+         * is made once per card and only recoloured. 3.2.0: the open tab's ([open]) is filled with the
+         * accent, as in Chrome (it had a ring round it).
          */
-        private fun ring(radius: Int = CARD_RADIUS) = GradientDrawable().apply {
-            val width = (2.5f * resources.displayMetrics.density).toInt()
-            // 3.0.5: a line is drawn on its shape's edge, half of it outside: its own outer edge follows the card's corner.
-            cornerRadius = dp(radius) - width / 2f
-            setStroke(width, Ui.accent(context))
-        }
-
-        /**
-         * 3.0.5: a card is plain filled, as Settings' rows are: no outline or shadow (the grid's page is
-         * a step darker than the cards); its background is made once per card and only recoloured.
-         */
-        private fun setCard(v: View, dark: Boolean, radius: Int = CARD_RADIUS) {
-            val fill = color(if (dark) R.color.incognito_url else R.color.tab_card_bg)
+        private fun setCard(v: View, open: Boolean) {
+            val fill = if (open) look.accent else look.card
             val shape = v.background as? CardShape ?: CardShape().also {
-                it.cornerRadius = dp(radius).toFloat()
+                it.cornerRadius = dp(TabCards.RADIUS).toFloat()
                 v.background = it
             }
             if (shape.filled != fill) {
@@ -1336,11 +1969,33 @@ class TabSwitcherView @JvmOverloads constructor(
                 shape.setColor(fill)
             }
             // The touch ripple inside the card's own corners, and light on incognito's dark cards.
-            if (shape.rippleDark != dark) {
-                shape.rippleDark = dark
-                v.foreground = Ui.ripple(context, null, radius, if (dark) Ui.RIPPLE_ON_DARK else null)
+            val ripple = look.ripple ?: 0
+            if (shape.ripple != ripple) {
+                shape.ripple = ripple
+                v.foreground = Ui.ripple(context, null, TabCards.RADIUS, look.ripple)
                 // Its small buttons' ripples stay in their own round place: a free one spread past the card's corner.
-                for (id in CARD_BUTTONS) v.findViewById<View>(id)?.background = Ui.ripple(context, null, 20, if (dark) Ui.RIPPLE_ON_DARK else null)
+                for (id in CARD_BUTTONS) v.findViewById<View>(id)?.background = Ui.ripple(context, null, 20, look.ripple)
+            }
+        }
+
+        /** What is written on a card: on the open tab's, in the colour on the accent. */
+        private fun ink(open: Boolean) = if (open) look.onAccent else look.text
+
+        /** Its quieter marks and buttons. */
+        private fun softInk(open: Boolean) = if (open) look.onAccent else look.soft
+
+        /** The place of a card's picture, in its colour; made once and only recoloured (a new one was made for every card shown while the grid scrolled). */
+        private fun setBox(v: View, top: Int, bottom: Int) {
+            val fill = look.picture
+            val shape = v.background as? CardShape ?: CardShape().also {
+                val t = dp(top).toFloat()
+                val b = dp(bottom).toFloat()
+                it.cornerRadii = floatArrayOf(t, t, t, t, b, b, b, b)
+                v.background = it
+            }
+            if (shape.filled != fill) {
+                shape.filled = fill
+                shape.setColor(fill)
             }
         }
 
@@ -1348,43 +2003,40 @@ class TabSwitcherView @JvmOverloads constructor(
             val tab = card.tab
             h.tab = tab
             fitHeight(h.thumbBox)
-            val dark = showingIncognito
             // 3.0.5: the page's picture and the site's icon a little dimmer (SoftPictures).
             SoftPictures.apply(h.thumb, softPictures())
             SoftPictures.apply(h.icon, softPictures())
             SoftPictures.apply(h.placeholder, softPictures())
-            setCard(h.itemView, dark)
+            setCard(h.itemView, card.current)
             h.itemView.scaleX = 1f
             h.itemView.scaleY = 1f
             givePressBack(h)
-            h.title.setTextColor(color(if (dark) R.color.incognito_text else R.color.text_primary))
-            // 3.0.3: a rounded background, not a plain colour: the picture is clipped to it, so its
-            // corners stay inside the card's rounded border and the open tab's ring (3.0.5: nesting them).
-            setFill(h.thumbBox, color(if (dark) R.color.incognito_bg else R.color.tab_thumb_bg), Corners.nested(CARD_RADIUS, CARD_GAP))
-            h.selected.visibility = if (card.current) View.VISIBLE else View.GONE
-            if (card.current) h.selected.background = ring()
+            h.title.setTextColor(ink(card.current))
+            setBox(h.thumbBox, TabCards.PICTURE_TOP, TabCards.PICTURE_BOTTOM)
+            h.selected.visibility = View.GONE
             bindTitle(h, card, icon = true)
-            bindKept(h.title, tab)
+            bindKept(h.title, tab, card.current)
             h.thumb.animate().cancel()
             h.thumb.alpha = 1f
             h.thumb.setImageDrawable(null)
             h.placeholder.visibility = View.VISIBLE
             bindPicture(h, card)
             bindSound(h.sound, card)
-            bindClose(h.close, tab)
+            bindClose(h.close, tab, card.current)
             h.itemView.setOnClickListener { listener?.onTabChosen(tab) }
         }
 
         /** The card's title, and its icon when [icon]. */
         private fun bindTitle(h: CardHolder, card: Item.TabCard, icon: Boolean = false) {
             h.title.text = titleOf(card)
+            Ui.fadeTextEnd(h.title, true)
             h.itemView.contentDescription = describe(card)
             if (icon) bindIcon(h, card)
         }
 
-        /** Its title, with the word searched for marked (incognito's cards keep their own colour, so bold only). */
+        /** Its title, with the word searched for marked (where the card has its own colour, the open tab's and incognito's, in bold only). */
         private fun titleOf(card: Item.TabCard): CharSequence =
-            markedText(card.title, card.mark, if (showingIncognito) color(R.color.incognito_text) else Ui.accent(context))
+            markedText(card.title, card.mark, if (card.current) look.onAccent else if (showingIncognito) look.text else look.accent)
 
         /** What screen readers hear for a tab: its title, then (3.0.4) pinned, kept loaded and its sound. */
         private fun describe(card: Item.TabCard): String {
@@ -1400,11 +2052,11 @@ class TabSwitcherView @JvmOverloads constructor(
         }
 
         /** 3.0.1: a tab kept loaded has the memory mark after its title. */
-        private fun bindKept(title: TextView, tab: Tab) {
+        private fun bindKept(title: TextView, tab: Tab, open: Boolean) {
             // 3.0.4: filled, as Swift's icons are for what is on.
             val mark = if (!tab.kept) null else ContextCompat.getDrawable(context, R.drawable.ic_memory_on)?.mutate()?.apply {
                 setBounds(0, 0, dp(14), dp(14))
-                setTint(color(if (showingIncognito) R.color.incognito_hint else R.color.text_secondary))
+                setTint(softInk(open))
             }
             title.setCompoundDrawablesRelative(null, null, mark, null)
             title.compoundDrawablePadding = dp(4)
@@ -1425,9 +2077,9 @@ class TabSwitcherView @JvmOverloads constructor(
             // Before it shows: a speaker just coming into view has nothing to change from.
             Motion.swapIcon(v, if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume)
             v.visibility = View.VISIBLE
-            v.imageTintList = ColorStateList.valueOf(color(if (showingIncognito) R.color.incognito_hint else R.color.text_secondary))
+            v.imageTintList = ColorStateList.valueOf(softInk(card.current))
             v.contentDescription = if (muted) "Unmute tab" else "Mute tab"
-            androidx.appcompat.widget.TooltipCompat.setTooltipText(v, v.contentDescription)
+            TooltipCompat.setTooltipText(v, v.contentDescription)
             v.setOnClickListener {
                 Haptics.tick(v)
                 Helper.setMuted(tab, !tab.muted)
@@ -1439,29 +2091,29 @@ class TabSwitcherView @JvmOverloads constructor(
          * The × that closes the tab. 3.0.4: a pinned tab has a pin mark in its place instead (it isn't
          * closed by a tap there, nor swiped away: its menu closes or unpins it).
          */
-        private fun bindClose(v: ImageButton, tab: Tab) {
+        private fun bindClose(v: ImageButton, tab: Tab, open: Boolean) {
             if (tab.pinned) {
                 // 3.0.4: filled, as Swift's icons are for what is on.
                 v.setImageResource(R.drawable.ic_pin_on)
-                v.imageTintList = ColorStateList.valueOf(if (showingIncognito) color(R.color.incognito_text) else Ui.accent(context))
+                v.imageTintList = ColorStateList.valueOf(if (open) look.onAccent else if (showingIncognito) look.text else look.accent)
                 v.contentDescription = "Pinned"
                 v.setOnClickListener {
-                    (context as? android.app.Activity)?.let { Messages.show(it, "Pinned tabs stay open. Hold the tab to unpin or close it.") }
+                    (context as? Activity)?.let { Messages.show(it, "Pinned tabs stay open. Hold the tab to unpin or close it.") }
                 }
             } else {
                 v.setImageResource(R.drawable.ic_close)
-                v.imageTintList = ColorStateList.valueOf(color(if (showingIncognito) R.color.incognito_hint else R.color.text_secondary))
+                v.imageTintList = ColorStateList.valueOf(softInk(open))
                 v.contentDescription = "Close tab"
                 v.setOnClickListener { TabManager.close(tab, undoable = true) }
             }
-            androidx.appcompat.widget.TooltipCompat.setTooltipText(v, v.contentDescription)
+            TooltipCompat.setTooltipText(v, v.contentDescription)
         }
 
         /** Its site's icon. */
         private fun bindIcon(h: CardHolder, card: Item.TabCard) {
             val tab = card.tab
             if (tab.isBlank) h.icon.setImageDrawable(Ui.logo(context)) else h.icon.setImageResource(R.drawable.ic_globe)
-            h.icon.imageTintList = if (tab.isBlank) null else ColorStateList.valueOf(color(R.color.text_secondary))
+            h.icon.imageTintList = if (tab.isBlank) null else ColorStateList.valueOf(softInk(card.current))
             if (!tab.isBlank) {
                 Favicons.load(card.url) { bmp ->
                     if (bmp != null && h.tab === tab) {
@@ -1477,20 +2129,26 @@ class TabSwitcherView @JvmOverloads constructor(
             val tab = card.tab
             h.placeholderName.visibility = View.GONE
             if (tab.isHome) {
+                // 3.2.0: the home page as it last looked, as Chrome's new tabs show their page.
+                homePicture(tab)?.let { shot ->
+                    h.thumb.setImageBitmap(shot)
+                    h.placeholder.visibility = View.GONE
+                    return
+                }
                 // 3.0.1: Swift's mark plain and quiet, like the globe of other cards: a few new tabs no longer
                 // fill the grid with coloured logos.
                 h.placeholder.setImageResource(if (tab.incognito) R.drawable.ic_incognito else R.drawable.ic_logo_mark)
-                h.placeholder.imageTintList = ColorStateList.valueOf(color(if (tab.incognito) R.color.incognito_hint else R.color.text_secondary))
+                h.placeholder.imageTintList = ColorStateList.valueOf(look.soft)
                 return
             }
             h.placeholder.setImageResource(R.drawable.ic_globe)
-            h.placeholder.imageTintList = ColorStateList.valueOf(color(R.color.text_secondary))
+            h.placeholder.imageTintList = ColorStateList.valueOf(look.soft)
             // 3.0.3: no picture yet (or only a black one, as a page playing a video gives): the site's own
             // icon and its name, instead of an empty box.
             val site = com.swiftbrowser.core.UrlUtils.host(tab.url)?.removePrefix("www.")?.removePrefix("m.")
             if (site != null) {
                 h.placeholderName.text = site
-                h.placeholderName.setTextColor(color(if (showingIncognito) R.color.incognito_hint else R.color.text_secondary))
+                h.placeholderName.setTextColor(look.soft)
                 h.placeholderName.visibility = View.VISIBLE
                 Favicons.load(tab.url) { icon ->
                     if (icon != null && h.tab === tab && h.placeholder.visibility == View.VISIBLE) {
@@ -1524,29 +2182,27 @@ class TabSwitcherView @JvmOverloads constructor(
             val tab = card.tab
             h.tab = tab
             h.group = null
-            val dark = showingIncognito
             // 3.0.5: as the cards' (SoftPictures).
             SoftPictures.apply(h.thumb, softPictures())
             SoftPictures.apply(h.placeholder, softPictures())
-            setCard(h.itemView, dark, ROW_RADIUS)
+            setCard(h.itemView, card.current)
             h.itemView.scaleX = 1f
             h.itemView.scaleY = 1f
-            setFill(h.thumbBox, color(if (dark) R.color.incognito_bg else R.color.tab_thumb_bg), Corners.nested(ROW_RADIUS, ROW_GAP))
-            h.title.setTextColor(color(if (dark) R.color.incognito_text else R.color.text_primary))
-            h.host.setTextColor(color(if (dark) R.color.incognito_hint else R.color.text_secondary))
-            // Always the ring, shown for the open tab (and for the row a dragged tab is about to join).
-            h.selected.background = ring(ROW_RADIUS)
-            h.selected.visibility = if (card.current) View.VISIBLE else View.GONE
+            // In the pictures' own colour again, should a group's row have tinted it (bindGroupRow).
+            setBox(h.thumbBox, ROW_PICTURE, ROW_PICTURE)
+            h.title.setTextColor(ink(card.current))
+            h.host.setTextColor(softInk(card.current))
+            h.selected.visibility = View.GONE
             bindRowTitle(h, card)
             bindRowPicture(h, card)
             bindSound(h.sound, card)
-            bindClose(h.close, tab)
+            bindClose(h.close, tab, card.current)
             h.itemView.setOnClickListener { listener?.onTabChosen(tab) }
         }
 
         private fun bindRowTitle(h: RowHolder, card: Item.TabCard) {
             h.title.text = titleOf(card)
-            bindKept(h.title, card.tab)
+            bindKept(h.title, card.tab, card.current)
             val site = rowSite(card.tab, card.url)
             h.host.text = site
             h.host.visibility = if (site.isEmpty()) View.GONE else View.VISIBLE
@@ -1566,8 +2222,15 @@ class TabSwitcherView @JvmOverloads constructor(
             val tab = card.tab
             h.thumb.setImageDrawable(null)
             h.placeholder.visibility = View.VISIBLE
-            h.placeholder.imageTintList = ColorStateList.valueOf(color(if (tab.incognito) R.color.incognito_hint else R.color.text_secondary))
+            h.placeholder.background = null
+            h.placeholder.imageTintList = ColorStateList.valueOf(look.soft)
             if (tab.isHome) {
+                // 3.2.0: as a new tab's card (bindPicture).
+                homePicture(tab)?.let { shot ->
+                    h.thumb.setImageBitmap(shot)
+                    h.placeholder.visibility = View.GONE
+                    return
+                }
                 h.placeholder.setImageResource(if (tab.incognito) R.drawable.ic_incognito else R.drawable.ic_logo_mark)
                 return
             }
@@ -1587,26 +2250,34 @@ class TabSwitcherView @JvmOverloads constructor(
             }
         }
 
-        /** A group's row: its colour, its name and how many tabs; it opens the group, as its card does. */
+        /**
+         * A group's row: its colour, its name and how many tabs; it opens the group, as its card does.
+         * 3.2.0: the rows of the Tab groups pane too; the group's colour is a dot, as on its card.
+         */
         private fun bindGroupRow(h: RowHolder, card: Item.GroupCard) {
             val group = card.group
             h.group = group
             h.tab = null
-            val dark = showingIncognito
             // 3.0.5: the group's mark at full strength, also in a row that showed a tab's picture.
             SoftPictures.apply(h.placeholder, false)
-            setCard(h.itemView, dark, ROW_RADIUS)
+            setCard(h.itemView, card.current)
             h.itemView.scaleX = 1f
             h.itemView.scaleY = 1f
             val groupColor = color(TabGroup.colorRes(card.color))
-            val surface = color(if (dark) R.color.incognito_url else R.color.tab_card_bg)
-            setFill(h.thumbBox, Tones.mix(groupColor, surface, 0.82), Corners.nested(ROW_RADIUS, ROW_GAP))
+            // Where a tab has its picture: a soft tint of the group's colour, with its dot in the middle.
+            setBox(h.thumbBox, ROW_PICTURE, ROW_PICTURE)
+            (h.thumbBox.background as? CardShape)?.let { box ->
+                val tint = Tones.mix(groupColor, look.card, 0.82)
+                box.filled = tint
+                box.setColor(tint)
+            }
             h.thumb.setImageDrawable(null)
             h.placeholder.visibility = View.VISIBLE
-            h.placeholder.setImageResource(R.drawable.ic_layers)
-            h.placeholder.imageTintList = ColorStateList.valueOf(groupColor)
+            h.placeholder.imageTintList = null
+            h.placeholder.setImageDrawable(null)
+            h.placeholder.background = android.graphics.drawable.InsetDrawable(Ui.circle(groupColor), dp(GROUP_DOT_INSET))
             h.title.text = card.title
-            h.title.setTextColor(color(if (dark) R.color.incognito_text else R.color.text_primary))
+            h.title.setTextColor(ink(card.current))
             h.title.setCompoundDrawablesRelative(null, null, null, null)
             val count = if (card.count == 1) "1 tab" else "${card.count} tabs"
             // A group without a name is called by its number of tabs: its sites say more below it.
@@ -1616,15 +2287,14 @@ class TabSwitcherView @JvmOverloads constructor(
                 count
             }
             h.host.visibility = View.VISIBLE
-            h.host.setTextColor(color(if (dark) R.color.incognito_hint else R.color.text_secondary))
+            h.host.setTextColor(softInk(card.current))
             h.sound.visibility = View.GONE
             h.close.setImageResource(R.drawable.ic_close)
-            h.close.imageTintList = ColorStateList.valueOf(color(if (dark) R.color.incognito_hint else R.color.text_secondary))
+            h.close.imageTintList = ColorStateList.valueOf(softInk(card.current))
             h.close.contentDescription = "Close group"
-            androidx.appcompat.widget.TooltipCompat.setTooltipText(h.close, h.close.contentDescription)
+            TooltipCompat.setTooltipText(h.close, h.close.contentDescription)
             h.close.setOnClickListener { TabManager.closeGroup(group) }
-            h.selected.background = ring(ROW_RADIUS)
-            h.selected.visibility = if (card.current) View.VISIBLE else View.GONE
+            h.selected.visibility = View.GONE
             h.itemView.setOnClickListener { setMode(Mode.GROUP, group) }
             h.itemView.contentDescription = "Group ${card.title}, $count"
         }
@@ -1633,27 +2303,21 @@ class TabSwitcherView @JvmOverloads constructor(
             val group = card.group
             h.group = group
             fitHeight(h.mosaic)
-            val dark = showingIncognito
-            setCard(h.itemView, dark)
+            setCard(h.itemView, card.current)
             h.itemView.scaleX = 1f
             h.itemView.scaleY = 1f
             givePressBack(h)
             val groupColor = color(TabGroup.colorRes(card.color))
             h.dot.backgroundTintList = ColorStateList.valueOf(groupColor)
             h.title.text = card.title
-            h.title.setTextColor(color(if (dark) R.color.incognito_text else R.color.text_primary))
+            h.title.setTextColor(ink(card.current))
+            Ui.fadeTextEnd(h.title, true)
             h.count.text = card.count.toString()
             h.count.visibility = if (group.name.isBlank()) View.GONE else View.VISIBLE
-            h.count.setTextColor(color(if (dark) R.color.incognito_text else R.color.text_secondary))
-            h.count.background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(color(if (dark) R.color.incognito_bg else R.color.surface_alt))
-            }
-            h.close.imageTintList = ColorStateList.valueOf(color(if (dark) R.color.incognito_hint else R.color.text_secondary))
-            // 3.0.3: rounded too, so the group's square fill no longer covers the card's border.
-            h.mosaic.background = Ui.shape(context, color(if (dark) R.color.incognito_url else R.color.tab_card_bg), Corners.nested(CARD_RADIUS, MOSAIC_MARGIN))
-            h.selected.visibility = if (card.current) View.VISIBLE else View.GONE
-            if (card.current) h.selected.background = ring()
+            h.count.setTextColor(look.soft)
+            h.count.background = Ui.shape(context, look.picture, 10)
+            h.close.imageTintList = ColorStateList.valueOf(softInk(card.current))
+            h.selected.visibility = View.GONE
             h.thumbs.forEach { it.setImageDrawable(null) }
             bindMosaic(h, card)
             h.itemView.setOnClickListener { setMode(Mode.GROUP, group) }
@@ -1664,26 +2328,22 @@ class TabSwitcherView @JvmOverloads constructor(
         /** The pictures of the group's first four tabs. */
         private fun bindMosaic(h: GroupHolder, card: Item.GroupCard) {
             val group = card.group
-            val dark = showingIncognito
-            val radius = dp(Corners.nested(CARD_RADIUS, MOSAIC_GAP)).toFloat()
             h.thumbs.forEachIndexed { i, view ->
-                view.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                view.clipToOutline = true
                 // 3.0.5: as the cards' (SoftPictures).
                 SoftPictures.apply(view, softPictures())
                 val id = card.tabIds.getOrNull(i)
                 val tab = id?.let { tid -> TabManager.tabs.firstOrNull { it.id == tid } }
                 // An empty place has the same fill as a taken one, so the mosaic doesn't look half-built.
-                view.background = GradientDrawable().apply {
-                    cornerRadius = radius
-                    setColor(color(if (dark) R.color.incognito_bg else R.color.tab_thumb_bg))
-                }
+                view.fill = look.picture
                 // A new tab's mark is tinted (3.0.1); a page's picture in this place again must not be.
                 view.imageTintList = null
+                val shot = tab?.takeIf { it.isHome }?.let { homePicture(it) }
                 if (tab == null) {
                     view.setImageDrawable(null)
+                } else if (shot != null) {
+                    // 3.2.0: as a new tab's card (bindPicture).
+                    view.setImageBitmap(shot)
                 } else if (!tab.isHome) {
-                    view.scaleType = ImageView.ScaleType.CENTER_CROP
                     Thumbnails.load(tab) { bmp ->
                         if (bmp != null && h.group === group) {
                             view.setImageBitmap(bmp)
@@ -1691,20 +2351,22 @@ class TabSwitcherView @JvmOverloads constructor(
                         }
                     }
                 } else {
-                    view.scaleType = ImageView.ScaleType.CENTER_INSIDE
                     // 3.0.1: the same quiet mark as a new tab's card.
                     view.setImageResource(if (tab.incognito) R.drawable.ic_incognito else R.drawable.ic_logo_mark)
-                    view.imageTintList = ColorStateList.valueOf(color(if (tab.incognito) R.color.incognito_hint else R.color.text_secondary))
+                    view.imageTintList = ColorStateList.valueOf(look.soft)
                 }
             }
         }
 
         private fun bindBanner(h: BannerHolder, banner: Item.Banner) {
             val days = SwiftApp.prefs.inactiveDays
-            val dark = showingIncognito
-            setCard(h.itemView, dark)
+            setCard(h.itemView, false)
             // 3.0: in code, so it follows your own colours (a tint in the layout isn't recoloured).
-            h.icon.backgroundTintList = ColorStateList.valueOf(color(if (dark) R.color.incognito_bg else R.color.surface_alt))
+            h.icon.backgroundTintList = ColorStateList.valueOf(look.picture)
+            h.icon.imageTintList = ColorStateList.valueOf(look.soft)
+            h.chevron.imageTintList = ColorStateList.valueOf(look.soft)
+            h.title.setTextColor(look.text)
+            h.text.setTextColor(look.soft)
             if (banner.kind == BANNER_INACTIVE) {
                 h.title.text = if (banner.count == 1) "1 inactive tab" else "${banner.count} inactive tabs"
                 h.text.text = "Not opened for $days days"
@@ -1721,12 +2383,50 @@ class TabSwitcherView @JvmOverloads constructor(
         }
     }
 
-    /** 3.0.5: a card's background, made once and only recoloured (setCard). */
+    /** 3.0.5: a card's background, or the place of its picture, made once and only recoloured (setCard, setBox). */
     private class CardShape : GradientDrawable() {
         var filled = 0
 
-        /** Which ripple its card has (the page's look it was made for), null before the first. */
-        var rippleDark: Boolean? = null
+        /** The touch highlight its card was given (0: the look's own); null before the first. */
+        var ripple: Int? = null
+    }
+
+    /**
+     * 3.2.0: how cards come and go, as in Chrome: a closed card shrinks a little as it fades away and
+     * the others move into its place; a card that only changed is redrawn where it is.
+     */
+    private class CardMotion : DefaultItemAnimator() {
+        private val shrinking = HashMap<RecyclerView.ViewHolder, Animator>()
+
+        init {
+            removeDuration = PageZoom.CARD_MS
+            moveDuration = PageZoom.CARD_MS
+            addDuration = PageZoom.CARD_MS
+            changeDuration = 0
+            supportsChangeAnimations = false
+        }
+
+        override fun animateRemove(holder: RecyclerView.ViewHolder): Boolean {
+            // Its size by an animator of its own: the fade is the list's (the two don't get in each other's way).
+            shrinking.remove(holder)?.cancel()
+            shrinking[holder] = ObjectAnimator.ofPropertyValuesHolder(
+                holder.itemView,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, PageZoom.CARD_SHRINK),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, PageZoom.CARD_SHRINK),
+            ).apply {
+                duration = removeDuration
+                interpolator = Motion.exit
+                start()
+            }
+            return super.animateRemove(holder)
+        }
+
+        override fun onRemoveFinished(item: RecyclerView.ViewHolder) {
+            shrinking.remove(item)?.cancel()
+            // Its view shows another card next: at its full size.
+            item.itemView.scaleX = 1f
+            item.itemView.scaleY = 1f
+        }
     }
 
     /**
@@ -1743,16 +2443,6 @@ class TabSwitcherView @JvmOverloads constructor(
     private companion object {
         const val BANNER_INACTIVE = 1
         const val NOTE_INACTIVE = 2
-
-        /** How long the open tab takes to shrink into its card, or to grow back out of it. */
-        const val ZOOM_MS = 220L
-
-        /** 3.0.4: the moving picture's spring: done in about the same 220 ms, settling gently. */
-        const val ZOOM_STIFFNESS = 600f
-
-        /** A card picture's height for its width (the top of the page is shown). */
-        const val CARD_ASPECT = 1.02f
-        const val CARD_ASPECT_WIDE = 0.72f
 
         /** How far a dragged card rises over the others (dp). */
         const val DRAG_RAISE_DP = 6f
@@ -1777,18 +2467,37 @@ class TabSwitcherView @JvmOverloads constructor(
         const val TYPE_TAB_ROW = 3
         const val TYPE_GROUP_ROW = 4
 
-        /** Corner radii (dp): a card's, and (3.0.4) a row's. */
-        const val CARD_RADIUS = Ui.R_MEDIUM
-        const val ROW_RADIUS = Ui.R_SMALL
+        // 3.2.0: Chrome's measures (dp), as the layouts have them (view_tab_switcher; a card's own are TabCards').
 
-        /**
-         * 3.0.5: how far in from the edge what is inside sits (dp), which its corners follow
-         * (Corners.nested): a card's picture (item_tab_card), a row's (item_tab_row), and a group's
-         * card (item_group_card): its mosaic, and the mosaic's pictures (margin, padding and their own margin).
-         */
-        const val CARD_GAP = 4
-        const val ROW_GAP = 6
-        const val MOSAIC_MARGIN = 2
-        const val MOSAIC_GAP = 7
+        /** The corners of a row's small picture. */
+        const val ROW_PICTURE = Ui.R_SMALL
+
+        /** How far inside that place a group's dot is: a 16 dp dot in 24 dp. */
+        const val GROUP_DOT_INSET = 4
+
+        /** The New tab button, the pane switch's card and its chosen button. */
+        const val NEW_TAB_RADIUS = Ui.R_SMALL
+        const val SWITCH_RADIUS = Ui.R_MEDIUM
+        const val CHOSEN_RADIUS = Ui.R_SMALL
+
+        /** The search box's height: it is fully round. */
+        const val SEARCH_BOX = 40
+
+        /** Between the bar and the search box, and between the search box and the cards' cells; under the last cards. */
+        const val GAP = 8
+        const val GRID_END = 24
+
+        /** How many points of a picture's bottom row say what colour the page goes on in ([PageZoom.bandColour]). */
+        const val BAND_SAMPLES = 9
+
+        /** How long the opening grid waits for the frame its cards are laid out in before it shows anyway. */
+        const val NO_FRAME_MS = 120L
+
+        /** A card's title: one line that fades at its end instead of being cut with dots. */
+        fun fadingTitle(title: TextView) {
+            Ui.size(title, Ui.Type.LABEL)
+            // After each layout: its width, or a mark at its end, may have changed.
+            title.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> Ui.fadeTextEnd(title, true) }
+        }
     }
 }

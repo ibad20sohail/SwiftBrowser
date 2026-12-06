@@ -2165,6 +2165,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         EdgeToEdge.statusColour(this, statusColour(c.bar))
         // 3.0.12: Android's own bottom bar: under the address bar in its colour; under a page, Swift's background.
         Looks.paintNavigationBar(this, if (bottomBar) navColour(c.bar) else color(R.color.page_bg))
+        // 3.2.0: with the tab grid over the screen, both rooms are (partly) in the grid's colour.
+        paintGridBars()
         // 3.0.5: the picture's share behind a bar that isn't solid; nothing to draw behind a solid one.
         val behind = if (android.graphics.Color.alpha(c.bar) < 255) home.barPicture else null
         if (appBar.background !== behind) appBar.background = behind
@@ -2501,19 +2503,28 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 }
             }
 
+            // 3.2.0: the new tab first, so its page's place is known; then a blank page grows over the
+            // grid from the button, as in Chrome.
             override fun onNewTab(incognito: Boolean) {
-                s.close()
                 TabManager.newTab(incognito = incognito)
+                s.closeForNewTab(pageRect())
             }
 
             override fun onNewTabInGroup(group: TabGroup) {
-                s.close()
                 TabManager.newTabInGroup(group)
+                s.closeForNewTab(pageRect())
             }
 
             // 3.0: not a page under the home page (pageOnScreen).
             override fun onSwitcherClosed() {
                 activateIfSeen()
+            }
+
+            // 3.2.0: the rooms of the status bar and of Android's bottom bar go to the grid's colour as
+            // it comes over the screen, and back to the address bar's as it leaves (Chrome's do).
+            override fun onSwitcherBars(colour: Int, share: Float) {
+                gridBars = if (share > 0f) colour to share else null
+                if (gridBars != null) paintGridBars() else barShown?.let { paintSystemBars(statusColour(it.bar), if (bottomBar) navColour(it.bar) else color(R.color.page_bg)) }
             }
 
             // Swift for Android 10: the home page (its picture, cards and news) isn't drawn under the open
@@ -2533,6 +2544,38 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** Swift for Android 10: the home page is see-through under the open tab grid (see onSwitcherCovers). */
     private var homeUnderGrid = false
+
+    /**
+     * 3.2.0: the tab grid's colour and how far it has come over the screen (0 to 1), while any of it
+     * shows (see onSwitcherBars); null without the grid.
+     */
+    private var gridBars: Pair<Int, Float>? = null
+
+    /**
+     * 3.2.0: with the tab grid over the screen, the rooms of the status bar and of Android's bottom
+     * bar are that far in the grid's colour, whatever the address bar under it has ([paintBar] goes
+     * on painting it, a website's colour too).
+     */
+    private fun paintGridBars() {
+        val (grid, share) = gridBars ?: return
+        val bar = barShown ?: return
+        val under = if (bottomBar) navColour(bar.bar) else color(R.color.page_bg)
+        paintSystemBars(
+            androidx.core.graphics.ColorUtils.blendARGB(statusColour(bar.bar), grid, share),
+            androidx.core.graphics.ColorUtils.blendARGB(under, grid, share),
+        )
+    }
+
+    /** 3.2.0: the status bar's room in [status] and Android's bottom bar's in [nav], their own icons dark or light to show on them. */
+    private fun paintSystemBars(status: Int, nav: Int) {
+        EdgeToEdge.statusColour(this, status)
+        Looks.paintNavigationBar(this, nav)
+        val dark = Contrast.ratio(BarTones.BLACK, status) > Contrast.ratio(BarTones.WHITE, status)
+        if (dark != statusIconsDark) {
+            statusIconsDark = dark
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = dark
+        }
+    }
 
     /** Holding the tab button: the quick things to do with tabs. */
     private fun tabButtonMenu() {
@@ -2557,7 +2600,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (tab == null) return
         captureThumbnail(tab) {
             if (switcherOpen) {
-                switcher.refreshTab(tab)
+                // 3.2.0: the page's picture is there: the grid comes over the page now, the picture
+                // shrinking into its card (it waited for it, as Chrome's does).
+                switcher.pictureTaken(tab)
                 // Nothing on the page needs drawing while the grid covers it.
                 if (current === tab) tab.session?.let { if (it.isOpen) it.setActive(false) }
             }

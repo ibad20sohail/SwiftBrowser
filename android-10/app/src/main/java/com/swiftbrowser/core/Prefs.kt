@@ -265,6 +265,16 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("hint_bar_swipe", false)
         set(v) = sp.edit { putBoolean("hint_bar_swipe", v) }
 
+    /** 3.2.0: the one-time offer to make Swift the default browser was shown (DefaultBrowser). */
+    var defaultBrowserAsked: Boolean
+        get() = sp.getBoolean("default_browser_asked", false)
+        set(v) = sp.edit { putBoolean("default_browser_asked", v) }
+
+    /** 3.2.0: the one-time hint at a download that Android may stop Swift in the background was shown (KeepRunning). */
+    var keepRunningAsked: Boolean
+        get() = sp.getBoolean("keep_running_asked", false)
+        set(v) = sp.edit { putBoolean("keep_running_asked", v) }
+
     /** 3.0.4: the tab grid shows its tabs as a compact list instead of picture cards. */
     var tabsAsList: Boolean
         get() = sp.getBoolean("tabs_as_list", false)

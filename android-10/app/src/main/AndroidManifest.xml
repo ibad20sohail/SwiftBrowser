@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 3.2.0: to ask Android to leave Swift running in the background, so downloads and music go on
+         (Settings → Speed, data & battery → Keep Swift running in the background). -->
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        tools:ignore="BatteryLife" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -82,6 +87,24 @@
             <intent-filter>
                 <action android:name="android.intent.action.WEB_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- 3.2.0: "Search with Swift" in the menu of text selected in other apps: a search, or the
+             address, in a new tab. A screen of its own that shows nothing and hands the text to the
+             browser, not another name for the browser: Android starts it inside the other app, to
+             get an answer back, and a second browser would be made there. -->
+        <activity
+            android:name=".ui.SearchSelection"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/search_with_swift"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

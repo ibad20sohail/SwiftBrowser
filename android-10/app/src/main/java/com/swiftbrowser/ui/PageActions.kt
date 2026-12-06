@@ -58,6 +58,21 @@ object PageActions {
     private val readerUses = HashMap<String, Int>()
     private val readerOffered = HashSet<String>()
 
+    /**
+     * 3.2.0: the menu's "Listen to this page", as Chrome has it: the page's article opens in reader
+     * view and is read aloud at once (reader view's own Listen, without the tap); in reader view
+     * already, reading starts there.
+     */
+    fun listen(a: MainActivity, tab: Tab) {
+        val reader = Helper.isReaderUrl(tab.url)
+        if ((!reader && !UrlUtils.isHttp(tab.url)) || tab.session == null || !Helper.listen(tab)) {
+            a.snack("This page can't be read aloud")
+            return
+        }
+        // As when reader view is opened by hand: Back to the page stays on the page.
+        if (!reader) tab.autoReaderDone.add(tab.url.substringBefore('#'))
+    }
+
     // ------------------------------------------------------------------ how sites look
 
     /**

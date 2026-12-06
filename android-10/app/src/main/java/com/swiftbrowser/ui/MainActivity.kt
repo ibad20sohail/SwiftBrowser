@@ -143,13 +143,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private val switcherOpen: Boolean get() = switcherView?.isOpen == true
     private lateinit var tabSwipe: TabSwipe
 
-    /** The ⋮ menu; built once, when the app is idle after starting. */
-    private val quickMenuLazy = lazy { QuickMenu(this, root) }
-    private val quickMenu by quickMenuLazy
-
-    /** The menu is made and open (asked without making it). */
-    private val menuOpen: Boolean get() = quickMenuLazy.isInitialized() && quickMenu.isOpen
-
     private val handler = Handler(Looper.getMainLooper())
     private val suggestionAdapter = SuggestionAdapter({ bottomBar }, ::onSuggestion, ::fillSuggestion)
     private var suggestJob: Job? = null
@@ -299,7 +292,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /**
      * 3.0.13: Swift opened on a site, without its start screen: what waits for the start screen waits
-     * for the browser's first frame instead (the windows of what's new, the menu built ahead).
+     * for the browser's first frame instead (the windows of what's new, the tab grid built ahead).
      */
     private var waitsForFirstFrame = false
 
@@ -492,13 +485,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         showCrashReportIfAny()
         showProblemIfAny()
         showStartupUntilReady(realStart)
-        // The menu was open when the screen restarted for a dark mode switch: it stays open.
-        if (savedInstanceState?.getBoolean(STATE_MENU_OPEN) == true) {
-            root.post { if (!isFinishing) quickMenu.open(animate = false) }
-        }
         whenStarted { Looper.myQueue().addIdleHandler {
-            quickMenu
-            // The tab grid next, a few seconds on (2.6), so the first tap on the tabs button doesn't build it.
+            // The tab grid, a few seconds on (2.6), so the first tap on the tabs button doesn't build it.
+            // 3.2.0: the menu isn't made ahead any more: Chrome's popup is made as it opens.
             handler.postDelayed({
                 Looper.myQueue().addIdleHandler {
                     if (!isFinishing && switcherView == null) switcher
@@ -603,11 +592,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             setIntent(intent)
             intentWaits = true
         }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(STATE_MENU_OPEN, built && quickMenu.isOpen)
     }
 
     private fun startupChores() {
@@ -1164,6 +1148,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             return
         }
         com.swiftbrowser.vpn.Vpn.removeListener(vpnListener)
+        // 3.2.0: a menu left open goes with this screen (it would still count as open on the screen made next).
+        ChromeMenu.dismiss(animate = false)
         // 3.0.13: the ad blocker's Load now message belongs to this screen.
         loadNowPill?.dismiss()
         loadNowPill = null
@@ -1308,7 +1294,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             intent.action = Intent.ACTION_MAIN
             stopEditing()
             switcherView?.close()
-            quickMenu.close()
+            ChromeMenu.dismiss()
             when (action) {
                 ACTION_NEW_TAB -> TabManager.newTab(incognito = false)
                 ACTION_INCOGNITO -> TabManager.newTab(incognito = true)
@@ -1374,7 +1360,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
         menuBtn.setOnClickListener {
             stopEditing()
-            quickMenu.open()
+            // 3.2.0: Chrome's menu, growing out of the button (it was a sheet of tiles from the bottom).
+            AppMenu.show(this, menuBtn)
         }
         homeBtn.setOnClickListener { goHome() }
         videoBtn.setOnClickListener { current?.let { Sheets.videos(this, it) } }
@@ -2557,7 +2544,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     fun openTabSwitcher() {
         if (switcherOpen) return
-        quickMenu.close()
+        ChromeMenu.dismiss()
         stopEditing()
         closeFind()
         val tab = current
@@ -2735,8 +2722,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         tabSwipe.onTabShown(tab)
         // 3.0.11: nor does a new tab's cover (animateNewTab sets it again for another new tab below).
         if (coverWaitsForPaint != null && coverWaitsForPaint !== tab) stopCoverWait()
-        // 3.0.10: the menu stays open under its sheets, but not over another tab (one reopened from a sheet).
-        if (menuOpen && quickMenu.openedFor !== tab) quickMenu.close()
+        // 3.2.0: the menu is about the tab it opened on: it doesn't stay over another one (a link another app sent).
+        AppMenu.onTabShown(tab)
         if (resumeChipFor != null && resumeChipFor !== tab) hideResumeChip(null)
         // What this tab's page asked while it wasn't on screen (an alert, a sign-in) shows now (2.6).
         tab.session?.let { s -> root.post { if (current === tab) com.swiftbrowser.tabs.SessionFactory.prompts.showWaiting(s) } }
@@ -3838,6 +3825,16 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         openUrlLauncher.launch(Intent(this, cls))
     }
 
+    /**
+     * 3.2.0: Settings on one of its pages ([topic]: the page's name there, as "ABOUT"), for the menu's
+     * "Help and feedback". [only]: Back leaves Settings from that page instead of showing the rest.
+     */
+    fun openSettings(topic: String, only: Boolean = false) {
+        openUrlLauncher.launch(
+            Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TOPIC, topic).putExtra(SettingsActivity.EXTRA_ONLY, only),
+        )
+    }
+
     // ------------------------------------------------------------------ context menu
 
     override fun onContextMenu(tab: Tab, element: GeckoSession.ContentDelegate.ContextElement) {
@@ -3936,7 +3933,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.0.11: Swift no longer turns the screen itself ("Turn full-screen videos sideways" is gone):
         // the phone's own auto-rotate decides.
         coverFullscreenSwitch(turns = false)
-        quickMenu.close()
+        ChromeMenu.dismiss()
         stopEditing()
         cancelPullRefresh()
         applyToolbarShown(0f)
@@ -4096,8 +4093,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // Also follows a change made in Settings.
         if (!hasFocus) return
         if (fullscreenTab != null) hideSystemBars() else applySystemBars()
-        // 3.0.10: back from a sheet opened from the menu (it stays open under them).
-        if (menuOpen) quickMenu.refresh()
     }
 
     private val hideHud = Runnable {
@@ -4291,8 +4286,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // the browser instead, so Swift's own Back stays (it sends Swift to the background too).
         if (!launcherStart || !taskRoot) return true
         val tab = current ?: return true
-        // The menu isn't made just to ask (it is made the first time it opens).
-        return (quickMenuLazy.isInitialized() && quickMenu.isOpen) || switcherOpen || fullscreenTab != null ||
+        // 3.2.0: the menu isn't asked about: open, it has a Back of its own (ChromeMenu), which comes before this screen's.
+        return switcherOpen || fullscreenTab != null ||
             findBar.visibility == View.VISIBLE || editing ||
             tab.homeShown || TabManager.isRestoring(tab) || (tab.canGoBack && tab.session != null) ||
             (tab.leftHome && !tab.isHome) ||
@@ -4303,7 +4298,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private fun handleBack() {
         val tab = current
         when {
-            quickMenu.isOpen -> quickMenu.onBack()
             switcherOpen -> if (!switcher.back()) switcher.close(pageRect())
             fullscreenTab != null -> leaveFullscreenOnBack(tab)
             findBar.visibility == View.VISIBLE -> closeFind()
@@ -4323,6 +4317,25 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 moveTaskToBack(true)
             }
             else -> moveTaskToBack(true)
+        }
+    }
+
+    /**
+     * 3.2.0: whether the menu's Back button has a step to take: one of the steps [handleBack] takes
+     * inside the tab (from the home page shown over its page, through its pages, to the home page it
+     * was opened from), by the same tests. Never out of the tab or out of Swift, as in Chrome.
+     */
+    fun canStepBack(tab: Tab): Boolean = tab.homeShown ||
+        (!TabManager.isRestoring(tab) && ((tab.canGoBack && tab.session != null) || (tab.leftHome && !tab.isHome)))
+
+    /** 3.2.0: the menu's Back button: that step (see [canStepBack]). */
+    fun stepBack(tab: Tab) {
+        when {
+            tab !== current -> Unit
+            tab.homeShown -> leaveHome(tab)
+            TabManager.isRestoring(tab) -> Unit
+            tab.canGoBack && tab.session != null -> TabManager.goBack(tab)
+            tab.leftHome && !tab.isHome -> TabManager.returnHome(tab)
         }
     }
 
@@ -4460,7 +4473,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val host = object : TabSwipe.Host {
             override fun canSwipeTabs(rawX: Float, rawY: Float): Boolean {
                 val tab = current ?: return false
-                if (editing || fullscreenTab != null || switcherOpen || quickMenu.isOpen) return false
+                if (editing || fullscreenTab != null || switcherOpen || ChromeMenu.isShowing) return false
                 if (findBar.visibility == View.VISIBLE) return false
                 if (!toolbarWanted || toolbarShown < barPx || TabManager.swipeOrder(tab).size < 2) return false
                 // 3.0.4: on the bar itself.
@@ -4545,7 +4558,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 barSwipeMode = 0
                 val tab = current ?: return false
                 val mode = prefs.barSwipes
-                if (mode == 0 || editing || fullscreenTab != null || switcherOpen || quickMenu.isOpen || tab.showsHome ||
+                if (mode == 0 || editing || fullscreenTab != null || switcherOpen || ChromeMenu.isShowing || tab.showsHome ||
                     findBar.visibility == View.VISIBLE
                 ) {
                     return false
@@ -4976,7 +4989,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 r.run()
             }, "suggest")
         }.asCoroutineDispatcher()
-        private const val STATE_MENU_OPEN = "menu_open"
 
         /** 3.0.10: full screen's black: kept this long after the window's new size, this long at most. */
         private const val FULLSCREEN_SETTLE_MS = 250L
@@ -5000,8 +5012,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
         /** Opens this file in a new tab (a page saved as PDF, from Downloads). */
         const val EXTRA_OPEN_FILE = "open_file"
-
-        /** From Settings → Look & screen: open the menu ready to arrange (2.2). */
 
         /** App icon shortcuts (res/xml/shortcuts.xml, 2.3). */
         const val ACTION_NEW_TAB = "com.swiftbrowser.action.NEW_TAB"

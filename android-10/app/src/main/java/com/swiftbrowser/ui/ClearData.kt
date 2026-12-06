@@ -39,7 +39,8 @@ object ClearData {
         val c = quitChoices()
         val names = listOfNotNull(if (TABS in c) "Open tabs" else null) +
             Clearing.What.entries.filter { it.name in c }.map { it.label }
-        return if (names.isEmpty()) "≡ → Quit closes Swift and clears nothing" else "≡ → Quit also clears: " + names.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }
+        // 3.2.0: "Menu" in words, not the old menu button's ≡ sign: the menu is Chrome's now, whatever its button shows.
+        return if (names.isEmpty()) "Menu → Quit closes Swift and clears nothing" else "Menu → Quit also clears: " + names.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }
     }
 
     /** 2.8: the days chosen last ("20261012-20261020"), kept like the other choices. */
@@ -302,11 +303,11 @@ object ClearData {
         }
     }
 
-    /** Settings → When you quit: what ≡ → Quit clears (all of it), open tabs included. */
+    /** Settings → When you quit: what the menu's Quit clears (all of it), open tabs included. */
     fun chooseForQuit(a: Activity, done: () -> Unit) {
         val ticked = quitChoices().toMutableSet()
         val col = Sheets.column(a)
-        col.addView(Sheets.header(a, "When you quit", "≡ → Quit closes Swift and clears what is ticked, all of it."))
+        col.addView(Sheets.header(a, "When you quit", "Menu → Quit closes Swift and clears what is ticked, all of it."))
         val list = column(a)
         list.addView(row(a, "Open tabs", "They close and don't come back", TABS in ticked) { on -> if (on) ticked += TABS else ticked -= TABS })
         for (w in Clearing.What.entries) {
@@ -323,7 +324,7 @@ object ClearData {
         sheet.showImmersive()
     }
 
-    /** ≡ → Quit: clears what was chosen, then closes Swift completely (downloads and playing stop). */
+    /** The menu's Quit: clears what was chosen, then closes Swift completely (downloads and playing stop). */
     fun quit(a: Activity) {
         val choices = quitChoices()
         val running = Downloads.activeCount()

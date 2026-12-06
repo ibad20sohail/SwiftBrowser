@@ -119,7 +119,14 @@ function render(article) {
   document.getElementById('byline').textContent = article.byline || '';
   document.getElementById('content').appendChild(clean(article.content || ''));
   document.getElementById('original').href = article.url;
-  restorePlace(article.url, article.title);
+  restorePlace(article.url, article.title).then(tellShown, tellShown);
+}
+
+// 3.2.0: tells the app the article is on show, once it is back where it was left (the frame after
+// restorePlace's scroll): the app's menu may have opened it to listen to it, and then answers "listen"
+// (onState). This also opens the page's line to the app, so the menu can ask the same later.
+function tellShown() {
+  requestAnimationFrame(() => send({ type: 'reader-shown' }));
 }
 
 document.getElementById('smaller').addEventListener('click', () => {
@@ -166,6 +173,11 @@ function send(msg) {
 }
 
 function onState(st) {
+  // 3.2.0: the app's menu asked to listen to this page ("Listen to this page").
+  if (st && st.type === 'listen') {
+    startListening();
+    return;
+  }
   if (!st || st.type !== 'tts-state') { return; }
   if (st.error) {
     setState('idle');
@@ -249,7 +261,15 @@ function firstVisible() {
   return 0;
 }
 
-listen.addEventListener('click', () => {
+// The Listen button, and (3.2.0) the app's menu: asked while reading, nothing changes; while paused,
+// reading goes on.
+function startListening() {
+  if (state === 'speaking') { return; }
+  if (state === 'paused') {
+    setState('speaking');
+    send({ type: 'tts-resume' });
+    return;
+  }
   paragraphs = collect();
   if (paragraphs.length === 0) { return; }
   const from = firstVisible();
@@ -263,7 +283,9 @@ listen.addEventListener('click', () => {
     lang: document.documentElement.lang || '',
     title: document.title,
   });
-});
+}
+
+listen.addEventListener('click', startListening);
 
 toggle.addEventListener('click', () => {
   if (state === 'speaking') {

@@ -213,6 +213,15 @@ object Helper {
             "reader-style" -> TabManager.ui?.let { ui ->
                 if (tab === TabManager.current && ui.onScreen) com.swiftbrowser.ui.Sheets.readerStyle(ui.activity)
             }
+            // 3.2.0: reader view has its article on show. Opened by the menu's "Listen to this page",
+            // it is told to read aloud at once (it starts as from its own Listen button).
+            "reader-shown" -> if (listenAsked(tab)) {
+                try {
+                    port?.postMessage(JSONObject().put("type", "listen"))
+                } catch (e: Exception) {
+                    L.w("Couldn't start reading aloud", e)
+                }
+            }
             // Read aloud, from the reader view page in this tab: it hears back how far it got.
             "tts-start", "tts-pause", "tts-resume", "tts-stop", "tts-skip", "tts-rate" -> {
                 val ctx = SwiftApp.instance ?: return
@@ -275,11 +284,15 @@ object Helper {
             }
             "reader-failed" -> {
                 val tab = tabsByExtId[msg.optInt("tabId", -1)] ?: return
+                // 3.2.0: asked for by "Listen to this page": said in its words.
+                val toListen = listenAsked(tab)
                 if (tab.quietReader) {
                     tab.quietReader = false
                     return
                 }
-                if (tab === TabManager.current) TabManager.ui?.showMessage("This page has no article to show in reader view")
+                if (tab === TabManager.current) {
+                    TabManager.ui?.showMessage(if (toListen) "This page has no article to read aloud" else "This page has no article to show in reader view")
+                }
             }
         }
     }
@@ -304,6 +317,33 @@ object Helper {
     /** Reader view pages are the extension's own; they show as such in the address bar. */
     fun isReaderUrl(url: String?): Boolean =
         url != null && url.startsWith("moz-extension://") && url.contains("/reader/view.html")
+
+    /**
+     * 3.2.0: the menu's "Listen to this page". In reader view, it is told to read aloud; on a website's
+     * page, reader view is asked for as by [startReader], and reads aloud as soon as it has the article
+     * on show ("reader-shown"). False when nothing in the tab could be told.
+     */
+    fun listen(tab: Tab): Boolean {
+        if (isReaderUrl(tab.url)) return postToFrames(tab, JSONObject().put("type", "listen"))
+        if (!startReader(tab)) return false
+        listenTab = tab.id
+        listenUntil = android.os.SystemClock.uptimeMillis() + LISTEN_WAIT_MS
+        return true
+    }
+
+    /** 3.2.0: the tab whose reader view is to read aloud once it shows, and until when that holds (uptime ms). */
+    private var listenTab = Long.MIN_VALUE
+    private var listenUntil = 0L
+
+    /** 3.2.0: how long reader view may take to come up and still read aloud by itself (a page left meanwhile reads nothing later). */
+    private const val LISTEN_WAIT_MS = 20_000L
+
+    /** 3.2.0: whether [tab]'s reader view was just asked for to be read aloud; the answer forgets the request. */
+    private fun listenAsked(tab: Tab): Boolean {
+        if (listenTab != tab.id) return false
+        listenTab = Long.MIN_VALUE
+        return android.os.SystemClock.uptimeMillis() < listenUntil
+    }
 
     /**
      * 3.0.7: where each of Lite mode's page styles applies, from the level for all sites and the
@@ -492,14 +532,18 @@ object Helper {
         postToFrames(tab, JSONObject().put("type", "resume").put("t", position).put("d", length))
     }
 
-    private fun postToFrames(tab: Tab, msg: JSONObject) {
+    /** True when at least one of the tab's frames (or its reader view) took the message. */
+    private fun postToFrames(tab: Tab, msg: JSONObject): Boolean {
+        var sent = false
         for (p in tab.helperPorts.toList()) {
             try {
                 p.postMessage(msg)
+                sent = true
             } catch (_: Exception) {
                 tab.helperPorts.remove(p)
             }
         }
+        return sent
     }
 
     private var nextHeaderRequest = 1

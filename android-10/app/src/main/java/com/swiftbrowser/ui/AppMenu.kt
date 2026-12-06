@@ -1,0 +1,362 @@
+package com.swiftbrowser.ui
+
+import android.view.View
+import com.swiftbrowser.R
+import com.swiftbrowser.SwiftApp
+import com.swiftbrowser.adblock.AdBlock
+import com.swiftbrowser.adblock.AdLevel
+import com.swiftbrowser.core.L
+import com.swiftbrowser.core.LiteLevel
+import com.swiftbrowser.core.SiteSettings
+import com.swiftbrowser.core.UrlUtils
+import com.swiftbrowser.engine.Power
+import com.swiftbrowser.media.Helper
+import com.swiftbrowser.media.SleepTimer
+import com.swiftbrowser.tabs.Tab
+import com.swiftbrowser.tabs.TabManager
+import com.swiftbrowser.tabs.TabRules
+import com.swiftbrowser.vpn.Vpn
+import java.lang.ref.WeakReference
+
+/**
+ * 3.2.0: what the main menu holds, as Chrome's does: five round buttons across its top (back, forward,
+ * bookmark, download, refresh), Chrome's rows in Chrome's order with its hairlines between the groups,
+ * then Swift's own things (ad blocking, Lite mode, the VPN and the rest of what the old menu's tiles
+ * did), then Settings and help. A row with nothing to work on is dimmed; what is on has its box ticked.
+ *
+ * Decided from a few plain facts about the tab on screen ([State]), with no Android in it, so the PC's
+ * tests can check the order, the hairlines and what the new tab page dims.
+ */
+object MenuRows {
+    /** Everything the menu does: its five buttons (the last one is Refresh, or Stop while the page loads), then its rows. */
+    enum class Action {
+        BACK, FORWARD, BOOKMARK, DOWNLOAD, REFRESH, STOP,
+        NEW_TAB, INCOGNITO_TAB, GROUP,
+        HISTORY, CLEAR_DATA, SITE,
+        DOWNLOADS, BOOKMARKS, RECENT_TABS,
+        ZOOM,
+        SHARE, FIND, TRANSLATE, LISTEN, READER, HOME_SCREEN, DESKTOP,
+        RELOAD_TO_BLOCK, AD_BLOCKING, LITE, VPN, DARK, FULL_SCREEN,
+        SAVE, HIDE_AD, COPY, PAGE_QR, SCAN,
+        MUTE, SPEED, SLEEP,
+        CLOSE_ALL, QUIT,
+        SETTINGS, HELP,
+    }
+
+    /** What the tab's address is: none (a new tab), a website's, reader view's, or anything else (a file, a page of the engine's own). */
+    enum class Address { NONE, WEB, READER, OTHER }
+
+    /** The tab on screen and Swift's switches, as far as the menu shows them. */
+    data class State(
+        /**
+         * The new tab page is on screen: a new tab, or the home page shown over a page. Nothing of a
+         * page is offered then, as in the address bar (the old menu went on working on the page underneath).
+         */
+        val home: Boolean = false,
+        val address: Address = Address.NONE,
+        /** The engine holds the tab's page. */
+        val live: Boolean = false,
+        /** The page's site can have settings of its own (Site controls, Zoom). */
+        val site: Boolean = false,
+        /** Back has a step to take in this tab, and Forward a page to go to. */
+        val canGoBack: Boolean = false,
+        val canGoForward: Boolean = false,
+        val loading: Boolean = false,
+        val bookmarked: Boolean = false,
+        val desktop: Boolean = false,
+        val incognito: Boolean = false,
+        /** Swift found videos on the page: the download button lists them. */
+        val videos: Boolean = false,
+        /** The tab plays sound or is muted: it can be muted or unmuted. */
+        val sound: Boolean = false,
+        val muted: Boolean = false,
+        /** There is a group to choose (another one, or the tab's own to leave): the group picker opens. */
+        val groups: Boolean = false,
+        /** Ad blocking is on for the page's site, and for all sites (only then can a part of a page be hidden). */
+        val adBlocking: Boolean = true,
+        val adBlocker: Boolean = true,
+        /** The page loaded before the ad blocker was ready: loading it again blocks its ads. */
+        val unfiltered: Boolean = false,
+        val lite: Boolean = false,
+        val vpn: Boolean = false,
+        val dark: Boolean = false,
+        val fullScreen: Boolean = false,
+        val sleepTimer: Boolean = false,
+        /** The tab's playback speed in words ("1.5×") when it isn't the normal one. */
+        val speed: String? = null,
+    ) {
+        /** A website's page is on screen. */
+        val web: Boolean get() = !home && address == Address.WEB
+
+        /** A page the engine shows is on screen: a website's, reader view, a file. */
+        val page: Boolean get() = !home && live
+
+        val reader: Boolean get() = !home && address == Address.READER
+
+        /** The page can be shown in reader view and read aloud, or is in reader view. */
+        val article: Boolean get() = (web && page) || reader
+    }
+
+    /** One of the round buttons across the top; [active]: in the accent (the star of a bookmarked page). */
+    data class Button(val action: Action, val icon: Int, val label: String, val enabled: Boolean = true, val active: Boolean = false)
+
+    /** A row: its icon and words, whether it can be used on this page, and its tick box ([checked] null: none). */
+    data class Row(val action: Action, val icon: Int, val label: String, val enabled: Boolean = true, val checked: Boolean? = null)
+
+    /** In [rows]: a hairline between two groups. */
+    val DIVIDER: Row? = null
+
+    /** The buttons across the top, in Chrome's order. */
+    fun buttons(s: State): List<Button> {
+        val starred = s.web && s.bookmarked
+        val loading = !s.home && s.loading
+        return listOf(
+            Button(Action.BACK, R.drawable.ic_back, "Back", enabled = s.canGoBack),
+            Button(Action.FORWARD, R.drawable.ic_forward, "Forward", enabled = !s.home && s.canGoForward),
+            Button(Action.BOOKMARK, if (starred) R.drawable.ic_star else R.drawable.ic_star_border, if (starred) "Remove bookmark" else "Bookmark", enabled = s.web, active = starred),
+            // The videos Swift found on the page, or else the page itself, saved to read offline.
+            Button(Action.DOWNLOAD, R.drawable.ic_download, "Download", enabled = (!s.home && s.videos) || (s.web && s.page)),
+            // Stop while the page loads: the button does what it showed, also if the page has loaded since.
+            Button(
+                if (loading) Action.STOP else Action.REFRESH, if (loading) R.drawable.ic_close else R.drawable.ic_refresh,
+                if (loading) "Stop" else "Refresh", enabled = !s.home && s.address != Address.NONE,
+            ),
+        )
+    }
+
+    /** The rows from top to bottom, [DIVIDER] between their groups. */
+    fun rows(s: State): List<Row?> = buildList {
+        // Chrome's rows, in Chrome's order and groups, in Chrome's words where Swift does the same thing.
+        add(Row(Action.NEW_TAB, R.drawable.ic_new_tab_box, "New tab"))
+        add(Row(Action.INCOGNITO_TAB, R.drawable.ic_incognito, "New Incognito tab"))
+        add(Row(Action.GROUP, R.drawable.ic_tab_group, if (s.groups) "Add tab to group" else "Add tab to new group"))
+        add(DIVIDER)
+        add(Row(Action.HISTORY, R.drawable.ic_history, "History"))
+        add(Row(Action.CLEAR_DATA, R.drawable.ic_delete, "Delete browsing data"))
+        add(Row(Action.SITE, R.drawable.ic_tune, "Site controls", enabled = s.web && s.site))
+        add(DIVIDER)
+        add(Row(Action.DOWNLOADS, R.drawable.ic_download_done, "Downloads"))
+        add(Row(Action.BOOKMARKS, R.drawable.ic_star, "Bookmarks"))
+        add(Row(Action.RECENT_TABS, R.drawable.ic_devices, "Recent tabs"))
+        add(DIVIDER)
+        add(Row(Action.ZOOM, R.drawable.ic_zoom, "Zoom", enabled = s.web && s.site))
+        add(DIVIDER)
+        add(Row(Action.SHARE, R.drawable.ic_share, "Share…", enabled = s.web))
+        add(Row(Action.FIND, R.drawable.ic_find, "Find in page", enabled = s.page))
+        add(Row(Action.TRANSLATE, R.drawable.ic_translate, "Translate…", enabled = s.web && s.page))
+        add(Row(Action.LISTEN, R.drawable.ic_play_circle, "Listen to this page", enabled = s.article))
+        add(Row(Action.READER, R.drawable.ic_article, if (s.reader) "Hide Reading mode" else "Show Reading mode", enabled = s.article))
+        add(Row(Action.HOME_SCREEN, R.drawable.ic_home_add, "Add to Home screen", enabled = s.web))
+        add(Row(Action.DESKTOP, R.drawable.ic_desktop, "Desktop site", enabled = !s.home, checked = s.desktop))
+        add(DIVIDER)
+        // Swift's own, the most used first. What is on or off has a tick box; its row opens its levels.
+        if (s.web && s.unfiltered) {
+            add(Row(Action.RELOAD_TO_BLOCK, R.drawable.ic_shield, "Reload to block ads"))
+        } else {
+            add(Row(Action.AD_BLOCKING, R.drawable.ic_shield, "Ad blocking", checked = s.adBlocking))
+        }
+        add(Row(Action.LITE, R.drawable.ic_lite, "Lite mode", checked = s.lite))
+        add(Row(Action.VPN, R.drawable.ic_vpn, "VPN", checked = s.vpn))
+        add(Row(Action.DARK, R.drawable.ic_dark, "Dark mode", checked = s.dark))
+        add(Row(Action.FULL_SCREEN, R.drawable.ic_fullscreen, "Full screen", checked = s.fullScreen))
+        add(DIVIDER)
+        add(Row(Action.SAVE, R.drawable.ic_offline, "Save offline", enabled = s.web && s.page))
+        add(Row(Action.HIDE_AD, R.drawable.ic_block, "Hide an ad", enabled = s.web && s.page && s.adBlocker))
+        add(Row(Action.COPY, R.drawable.ic_copy, "Copy address", enabled = s.web))
+        add(Row(Action.PAGE_QR, R.drawable.ic_qr_code, "QR code for this page", enabled = s.web))
+        add(Row(Action.SCAN, R.drawable.ic_qr, "Scan a QR code"))
+        add(DIVIDER)
+        // Only while the tab plays sound or is muted, as its speaker in the tab grid.
+        if (s.sound) add(Row(Action.MUTE, R.drawable.ic_volume_off, "Mute this tab", checked = s.muted))
+        // Not a switch: a speed other than the normal one is said in its name, as in the Videos sheet.
+        add(Row(Action.SPEED, R.drawable.ic_speed, if (s.speed == null) "Playback speed" else "Playback speed (${s.speed})"))
+        add(Row(Action.SLEEP, R.drawable.ic_timer, "Sleep timer", checked = s.sleepTimer))
+        add(DIVIDER)
+        add(Row(Action.CLOSE_ALL, R.drawable.ic_close, if (s.incognito) "Close Incognito tabs" else "Close all tabs"))
+        add(Row(Action.QUIT, R.drawable.ic_quit, "Quit"))
+        add(DIVIDER)
+        add(Row(Action.SETTINGS, R.drawable.ic_settings, "Settings"))
+        add(Row(Action.HELP, R.drawable.ic_help, "Help and feedback"))
+    }
+}
+
+/**
+ * 3.2.0: the main menu, from the menu button in the address bar: Chrome's popup ([ChromeMenu]) with
+ * the buttons and rows [MenuRows] gives for the tab on screen. It took the place of the sheet of
+ * tiles that slid up from the bottom (QuickMenu, with its pages and its arranging): the rows have one
+ * order, Chrome's. Whatever is chosen closes the menu first, as in Chrome; a switch (dark mode, desktop
+ * site, full screen) shows its new state the next time the menu opens.
+ */
+object AppMenu {
+    /** The tab the menu last opened on. */
+    private var openedOn: WeakReference<Tab>? = null
+
+    /** Shows the menu for the tab on screen, growing out of [anchor] (the menu button). */
+    fun show(a: MainActivity, anchor: View) {
+        val tab = TabManager.current ?: return
+        openedOn = WeakReference(tab)
+        val state = state(a, tab)
+        val entries = MenuRows.rows(state).map { row ->
+            if (row == null) ChromeMenu.Divider
+            else ChromeMenu.Item(row.icon, row.label, row.enabled, row.checked) { run(a, tab, row.action) }
+        }
+        val top = MenuRows.buttons(state).map { b ->
+            ChromeMenu.TopButton(b.icon, b.label, b.enabled, b.active) { run(a, tab, b.action) }
+        }
+        // An incognito tab's menu is dark grey in the light look too, as its address bar is.
+        ChromeMenu.show(a, anchor, entries, top, if (tab.incognito) ChromeMenu.incognito(a) else ChromeMenu.look(a))
+    }
+
+    /**
+     * [tab] is on show: a menu opened on another tab closes, as it was about that one (a link another
+     * app sent opened a tab under it, say). The same tab shown again (its new window opened) keeps it.
+     */
+    fun onTabShown(tab: Tab) {
+        if (openedOn?.get() !== tab) ChromeMenu.dismiss()
+    }
+
+    /** What the menu shows of [tab] and of Swift's switches, read as it opens. */
+    private fun state(a: MainActivity, tab: Tab): MenuRows.State {
+        val prefs = SwiftApp.prefs
+        val site = UrlUtils.site(tab.url)
+        val level = AdBlock.levelFor(tab.url)
+        // Lite mode's level here: this site's own or the one for all sites (at least Medium while saving battery).
+        val lite = LiteLevel.effective(prefs.liteLevel, SiteSettings.liteLevel(site), Power.saving)
+        val web = UrlUtils.isHttp(tab.url)
+        return MenuRows.State(
+            home = tab.showsHome,
+            address = when {
+                tab.isBlank -> MenuRows.Address.NONE
+                web -> MenuRows.Address.WEB
+                Helper.isReaderUrl(tab.url) -> MenuRows.Address.READER
+                else -> MenuRows.Address.OTHER
+            },
+            live = !tab.isHome && tab.session != null,
+            site = site != null,
+            canGoBack = a.canStepBack(tab),
+            canGoForward = tab.canGoForward && tab.session != null,
+            loading = tab.loading,
+            bookmarked = web && !tab.showsHome && bookmarked(tab),
+            desktop = tab.desktop,
+            incognito = tab.incognito,
+            videos = tab.media.isNotEmpty(),
+            sound = TabRules.sound(tab.playing, tab.muted) != TabRules.Sound.NONE,
+            muted = tab.muted,
+            // As Sheets.chooseGroup decides: with no group to choose, it makes a new one straight away.
+            groups = tab.groupId != null || TabManager.groupsFor(tab.incognito, tab.profileId).isNotEmpty(),
+            adBlocking = level != AdLevel.OFF,
+            adBlocker = AdBlock.global != AdLevel.OFF,
+            // uBlock Origin's "!" is no count: the page loaded before it could filter it.
+            unfiltered = tab.badge == "!" && level != AdLevel.OFF,
+            lite = lite != LiteLevel.OFF,
+            vpn = Vpn.state == Vpn.State.ON,
+            dark = prefs.darkMode,
+            fullScreen = prefs.fullScreen,
+            sleepTimer = SleepTimer.label() != null,
+            speed = if (tab.speed != 1.0) a.formatSpeed(tab.speed) else null,
+        )
+    }
+
+    /**
+     * Whether [tab]'s page is bookmarked. Read here, as the menu opens (one look-up by the page's
+     * address, as the address bar's star does): Chrome's menu is built once, so its star can't fill
+     * in a moment later, as the old menu's did when the answer came from another thread.
+     */
+    private fun bookmarked(tab: Tab): Boolean = try {
+        SwiftApp.db.isBookmarked(tab.profileId, tab.url)
+    } catch (e: Exception) {
+        L.w("Couldn't ask whether the page is bookmarked", e)
+        false
+    }
+
+    /** What each button and row does, once the menu has closed. */
+    private fun run(a: MainActivity, tab: Tab, action: MenuRows.Action) {
+        // The menu was about the tab it opened on: nothing is done to another one, or to a screen that has gone.
+        if (TabManager.current !== tab || a.isFinishing || a.isDestroyed) return
+        val prefs = SwiftApp.prefs
+        when (action) {
+            MenuRows.Action.BACK -> a.stepBack(tab)
+            MenuRows.Action.FORWARD -> TabManager.goForward(tab)
+            MenuRows.Action.BOOKMARK -> a.toggleBookmark(tab)
+            // The videos Swift found on the page (what the address bar's download button lists), or the page itself.
+            MenuRows.Action.DOWNLOAD -> if (tab.media.isNotEmpty()) Sheets.videos(a, tab) else PageActions.savePage(a, tab)
+            MenuRows.Action.REFRESH -> TabManager.reload(tab)
+            MenuRows.Action.STOP -> tab.session?.stop()
+
+            MenuRows.Action.NEW_TAB -> TabManager.newTab(incognito = false)
+            MenuRows.Action.INCOGNITO_TAB -> TabManager.newTab(incognito = true)
+            MenuRows.Action.GROUP -> Sheets.chooseGroup(a, tab)
+            MenuRows.Action.HISTORY -> a.openList(HistoryActivity::class.java)
+            MenuRows.Action.CLEAR_DATA -> ClearData.show(a)
+            // The site's own settings, as the icon in front of the address opens them.
+            MenuRows.Action.SITE -> UrlUtils.site(tab.url)?.let { Sheets.siteSettings(a, it, tab) }
+            MenuRows.Action.DOWNLOADS -> a.openDownloads()
+            MenuRows.Action.BOOKMARKS -> a.openList(BookmarksActivity::class.java)
+            MenuRows.Action.RECENT_TABS -> Sheets.recentlyClosed(a)
+            MenuRows.Action.ZOOM -> Sheets.textSize(a, tab)
+            MenuRows.Action.SHARE -> a.share(tab.url)
+            MenuRows.Action.FIND -> a.openFind()
+            MenuRows.Action.TRANSLATE -> Translate.sheet(a, tab)
+            MenuRows.Action.LISTEN -> PageActions.listen(a, tab)
+            MenuRows.Action.READER -> PageActions.reader(a, tab)
+            MenuRows.Action.HOME_SCREEN -> PageActions.addToHomeScreen(a, tab)
+            MenuRows.Action.DESKTOP -> TabManager.setDesktop(tab, !tab.desktop)
+
+            MenuRows.Action.RELOAD_TO_BLOCK -> TabManager.reload(tab)
+            MenuRows.Action.AD_BLOCKING -> Sheets.shield(a)
+            MenuRows.Action.LITE -> Sheets.lite(a)
+            MenuRows.Action.VPN -> a.showVpnSheet()
+            // The screen is made again in the other look, under a picture of this one that fades away
+            // (ThemeFade): taken once the menu has gone, or the menu would stay on show in that picture.
+            MenuRows.Action.DARK -> afterMenuGone(a) { Sheets.setDarkMode(!prefs.darkMode) }
+            MenuRows.Action.FULL_SCREEN -> {
+                prefs.fullScreen = !prefs.fullScreen
+                a.applySystemBars()
+            }
+            MenuRows.Action.SAVE -> PageActions.savePage(a, tab)
+            MenuRows.Action.HIDE_AD -> if (AdBlock.pickElement(tab)) {
+                a.snack("Tap the ad or banner you want gone, then Create. It stays hidden on this site.", long = true)
+            } else {
+                a.snack("The ad blocker is still starting on this page. Try again in a moment.")
+            }
+            MenuRows.Action.COPY -> a.copy(tab.url)
+            MenuRows.Action.PAGE_QR -> PageActions.showQr(a, tab)
+            MenuRows.Action.SCAN -> a.scanQr()
+            MenuRows.Action.MUTE -> {
+                Helper.setMuted(tab, !tab.muted)
+                a.snack(if (tab.muted) "Tab muted" else "Tab unmuted")
+            }
+            MenuRows.Action.SPEED -> Sheets.speed(a, tab)
+            MenuRows.Action.SLEEP -> Sheets.sleepTimer(a)
+            MenuRows.Action.CLOSE_ALL -> closeAll(a, tab)
+            MenuRows.Action.QUIT -> ClearData.quit(a)
+
+            MenuRows.Action.SETTINGS -> a.openList(SettingsActivity::class.java)
+            // About Swift, where the problem report is; Back returns to the page.
+            MenuRows.Action.HELP -> a.openSettings("ABOUT", only = true)
+        }
+    }
+
+    /**
+     * [action] once the closing menu is out of sight: its fade takes 150 ms (ChromeMenu), so a little
+     * longer than that. At once with Android's animations off: the menu is gone already.
+     */
+    private fun afterMenuGone(a: MainActivity, action: () -> Unit) {
+        if (!Motion.enabled(a)) {
+            action()
+            return
+        }
+        a.window.decorView.postDelayed({ if (!a.isFinishing && !a.isDestroyed) action() }, Motion.NORMAL)
+    }
+
+    /** Normal tabs close at once, with Undo (2.3); incognito ones ask first, as their data goes for good. */
+    private fun closeAll(a: MainActivity, tab: Tab) {
+        if (!tab.incognito) {
+            TabManager.closeAll(false)
+            return
+        }
+        Dialogs.confirm(a, "Close all incognito tabs?", "Their cookies and site data are deleted.", "Close all", danger = true) {
+            TabManager.closeAll(true)
+        }
+    }
+}

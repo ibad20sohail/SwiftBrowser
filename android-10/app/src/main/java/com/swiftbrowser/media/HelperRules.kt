@@ -24,8 +24,11 @@ object HelperRules {
         "google-account", "theme-color", "address-form",
     )
 
-    /** 3.0.4: reader view's own: where it was read to, and its Aa button (Swift's panel for its look). */
-    private val FROM_READER = setOf("reader-place", "reader-style")
+    /**
+     * 3.0.4: reader view's own: where it was read to, and its Aa button (Swift's panel for its look).
+     * 3.2.0: "reader-shown", its article is on show (the menu's "Listen to this page" then has it read aloud).
+     */
+    private val FROM_READER = setOf("reader-place", "reader-style", "reader-shown")
 
     /** Read aloud, from reader view. */
     private val READ_ALOUD = setOf("tts-start", "tts-pause", "tts-resume", "tts-stop", "tts-skip", "tts-rate")

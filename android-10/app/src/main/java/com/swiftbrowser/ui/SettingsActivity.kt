@@ -695,6 +695,12 @@ class SettingsActivity : AppCompatActivity() {
                 prefs.edgeSwipe = it
             }
         }
+        // 3.2.0: a link another app opens "in a custom tab" shows in a small window over that app (LinkActivity).
+        def(Topic.BROWSING, "Pages", "Open links from other apps in a small window", "custom tab tabs in-app browser window gmail whatsapp links apps over quick") {
+            switch(R.drawable.ic_open_new, "Open links from other apps in a small window", { "Apps that ask for it get a quick browser over them, with \"Open in Swift\"" }, checked = { prefs.customTabs }) {
+                prefs.customTabs = it
+            }
+        }
         // 3.0.4: a strip of the open group's tabs by the address bar (GroupStrip).
         def(Topic.BROWSING, "Tabs", "Group's tabs by the address bar", "group tabs strip bar switch chips") {
             switch(R.drawable.ic_tab, "Group's tabs by the address bar", {

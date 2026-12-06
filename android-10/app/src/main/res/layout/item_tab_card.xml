@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 3.2.0: a tab's card as Chrome has it: 8 dp inside its cell, a 40 dp head (the site's icon, the
+     title fading at its end, the close button) over the page's picture, which sits 4 dp inside the
+     card's sides and bottom. TabSwitcherView gives it its colours (the accent for the open tab), its
+     corners and the picture's height. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="6dp"
-    android:background="@drawable/bg_tab_card"
-    android:foreground="?attr/selectableItemBackground">
+    android:layout_margin="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,25 +19,26 @@
             android:layout_height="40dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp">
+            android:paddingStart="8dp">
 
+            <!-- A 24 dp place whose middle is 20 dp from the card's side; the icon is drawn 18 dp in it. -->
             <ImageView
                 android:id="@+id/card_icon"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:importantForAccessibility="no" />
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:padding="3dp"
+                android:scaleType="fitCenter" />
 
             <TextView
                 android:id="@+id/card_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_label" />
+                android:ellipsize="none"
+                android:singleLine="true" />
 
             <!-- 3.0.4: the tab plays sound (or is muted); tapping it mutes or unmutes the tab. -->
             <ImageButton
@@ -48,31 +50,29 @@
                 android:padding="11dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_volume"
-                android:visibility="gone"
-                app:tint="@color/text_secondary" />
+                android:visibility="gone" />
 
+            <!-- Its cross is 20 dp from the card's top and side; TabSwitcherView makes it 48 dp to touch. -->
             <ImageButton
                 android:id="@+id/card_close"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Close tab"
-                android:padding="11dp"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ic_close"
-                app:tint="@color/text_secondary" />
+                android:src="@drawable/ic_close" />
         </LinearLayout>
 
         <FrameLayout
             android:id="@+id/card_thumb_box"
             android:layout_width="match_parent"
-            android:layout_height="200dp"
+            android:layout_height="174dp"
             android:layout_marginStart="4dp"
             android:layout_marginEnd="4dp"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_thumb">
+            android:layout_marginBottom="4dp">
 
-            <com.swiftbrowser.ui.TopCropImageView
+            <com.swiftbrowser.ui.TabPicture
                 android:id="@+id/card_thumb"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -87,10 +87,10 @@
         </FrameLayout>
     </LinearLayout>
 
+    <!-- A ring round the card a dragged tab is about to join. -->
     <View
         android:id="@+id/card_selected"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/bg_tab_card_selected"
         android:visibility="gone" />
 </FrameLayout>

@@ -464,9 +464,12 @@ object Palette {
         else -> false
     }
 
-    /** A Material dialog's background in the chosen sheet colour (call on the builder, before create). */
+    /**
+     * A Material dialog's background in the chosen sheet colour (call on the builder, before create).
+     * 3.2.0: with Material 3's 28 dp corners, as Chrome's dialogs have (they were 24).
+     */
     fun dialogBackground(ctx: Context): Drawable = GradientDrawable().apply {
-        cornerRadius = Ui.R_LARGE * ctx.resources.displayMetrics.density
+        cornerRadius = Ui.R_XLARGE * ctx.resources.displayMetrics.density
         setColor(color(ctx, R.color.sheet_bg))
     }
 

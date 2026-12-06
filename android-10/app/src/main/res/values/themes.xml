@@ -204,7 +204,10 @@
         <item name="cornerSizeBottomRight">0dp</item>
     </style>
 
-    <!-- Dialogs: Swift's surface colour and slightly tighter corners than Material's default. -->
+    <!-- Dialogs: Swift's surface colour. 3.2.0: Material 3's dialog as Chrome has it: 28 dp corners,
+         the title 24 sp in the regular weight, text buttons in the accent, lists of choices with rows
+         56 dp tall and the radio button at the left (every dialog in Swift takes its look from here
+         and from Palette.dialogBackground). -->
     <style name="ThemeOverlay.Swift.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="android:windowAnimationStyle">@style/Swift.DialogAnimation</item>
         <item name="android:checkedTextViewStyle">@style/Swift.DialogChoice</item>
@@ -223,9 +226,12 @@
         <item name="buttonBarNeutralButtonStyle">@style/Swift.DialogButton</item>
     </style>
 
-    <!-- 2.1: plain lists (setItems) in normal text too. -->
+    <!-- 2.1: plain lists (setItems) in normal text too. 3.2.0: lists of choices as Chrome's Material 3
+         dialogs have them: rows 56 dp tall, the radio button (or the tick box) at the left. -->
     <style name="Swift.AlertDialog" parent="MaterialAlertDialog.Material3">
         <item name="listItemLayout">@layout/dialog_list_item</item>
+        <item name="singleChoiceItemLayout">@layout/dialog_choice_single</item>
+        <item name="multiChoiceItemLayout">@layout/dialog_choice_multi</item>
     </style>
 
     <!-- Radio lists: the same size as the plain lists beside them (Material's are 16 sp, spaced wider). -->
@@ -234,16 +240,18 @@
         <item name="android:letterSpacing">0</item>
     </style>
 
+    <!-- 3.2.0: Material 3's 28 dp corners, as Chrome's dialogs (Ui.R_XLARGE; they were 24). -->
     <style name="Swift.DialogShape" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
+        <item name="cornerSize">28dp</item>
     </style>
 
-    <!-- 3.0.5: as a bottom sheet's title (the type scale's TITLE, bold), not a size of its own. -->
+    <!-- 3.2.0: a dialog's title as Chrome's: the type scale's HEADLINE, 24 sp in the regular weight
+         (it was the TITLE size in bold). -->
     <style name="Swift.DialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
-        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:textSize">@dimen/text_headline</item>
         <item name="android:fontFamily">@font/swift_sans</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textStyle">normal</item>
         <item name="android:textColor">@color/text_primary</item>
     </style>
 
@@ -253,8 +261,10 @@
         <item name="android:textColor">@color/text_secondary</item>
     </style>
 
+    <!-- 3.2.0: text buttons in the accent, in the type scale's LABEL (14 sp medium), as Material 3's
+         and Chrome's dialogs have them (they were 16 sp). -->
     <style name="Swift.DialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
-        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:textSize">@dimen/text_label</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:stateListAnimator">@animator/swift_press</item>
     </style>

@@ -243,6 +243,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /** Results from the history, bookmarks and settings screens: a URL to open. */
     private val openUrlLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            // 3.2.0: Settings' row of the profile in use asks for the profiles list, which is this screen's
+            // (once this screen is back in front).
+            if (r.data?.getBooleanExtra(EXTRA_PROFILES, false) == true) {
+                window.decorView.post { if (!isFinishing && !isDestroyed) Sheets.profiles(this) }
+            }
             val url = r.data?.getStringExtra(EXTRA_URL) ?: return@registerForActivityResult
             if (r.data?.getBooleanExtra(EXTRA_NEW_TAB, false) == true) TabManager.newTab(url, incognito = false)
             else openInCurrent(url)
@@ -5006,6 +5011,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
         const val EXTRA_URL = "url"
         const val EXTRA_NEW_TAB = "new_tab"
+
+        /** 3.2.0: from Settings' main page: show the profiles list (what the profile button opens). */
+        const val EXTRA_PROFILES = "profiles"
 
         /** Opens this tab (from the playback notification). */
         const val EXTRA_TAB_ID = "tab_id"

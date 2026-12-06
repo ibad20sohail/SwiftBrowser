@@ -53,7 +53,11 @@ object KeepRunning {
         if (isExempt(a)) {
             open(a, list, details(a))
         } else {
-            open(a, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + a.packageName)), list, details(a))
+            val question = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + a.packageName))
+            // Android's own Settings first: on Xiaomi's phones two of Xiaomi's battery screens answer the
+            // question as well, and the phone asked which of them to open, never showing Android's Allow
+            // or Deny at all (seen on a Redmi 12C, HyperOS 1).
+            open(a, Intent(question).setPackage("com.android.settings"), question, list, details(a))
         }
     }
 

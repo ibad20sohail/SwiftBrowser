@@ -67,7 +67,7 @@
 
     <style name="Swift.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:fontFamily">@font/swift_sans</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textStyle">normal</item>
     </style>
 
     <!-- Swift for Android 10: Material's type scale in Swift's font (titles and labels in its medium). -->

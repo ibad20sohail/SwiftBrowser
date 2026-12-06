@@ -283,6 +283,11 @@ object Engine {
             append("prefs:\n")
             // Always with the graphics chip (2.7): on older phones it was the faster one on heavy sites.
             append("  $SOFTWARE_RENDERING_PREF: false\n")
+            // 3.1.0: on Xiaomi, Redmi and POCO phones the engine draws inside Swift, not in a process
+            // of its own. Their Android closes that process seconds after Swift leaves the screen,
+            // and from the second time refuses to start it again ("proc frequent died"): pages then
+            // stayed black until Swift was restarted (seen on a Redmi 12C, HyperOS 1, Android 14).
+            if (ownGraphicsProcessBreaks()) append("  layers.gpu-process.enabled: false\n")
             // 3.0.7: Lite mode Low and up (before, "Show sites as designed" off).
             if (prefs.liteLevel != com.swiftbrowser.core.LiteLevel.OFF) {
                 // Frosted glass (backdrop-filter, e.g. YouTube's bottom bar and the badges on every
@@ -314,6 +319,10 @@ object Engine {
         }
         return file.path
     }
+
+    /** 3.1.0: a phone whose Android won't restart the engine's graphics process (see [writeStartupConfig]). */
+    private fun ownGraphicsProcessBreaks(): Boolean =
+        listOf(android.os.Build.MANUFACTURER, android.os.Build.BRAND).any { it.lowercase() in setOf("xiaomi", "redmi", "poco") }
 
     /** Text size on all sites, 1 = as designed. Pages pick it up when they (re)load. */
     fun setTextScale(scale: Float) {

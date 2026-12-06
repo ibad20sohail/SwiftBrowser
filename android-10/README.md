@@ -6,7 +6,16 @@ viewer: downloaded files, videos, music and documents open in the apps on your p
 
 ## Download
 
-Not released yet. The releases on GitHub are Swift for Android 7 and newer (`../android-7`).
+Swift 3.1.0 for Android 10 and newer comes in two files:
+
+- **[Swift-Android10-64bit-3.1.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.1.0-android10/Swift-Android10-64bit-3.1.0.apk)**
+  (64-bit ARM, about 209 MB): for almost every Android 10 phone.
+- **[Swift-Android10-3.1.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.1.0-android10/Swift-Android10-3.1.0.apk)**
+  (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
+
+Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift
+updates itself (Settings → About Swift → Check for updates) with the releases tagged
+`v<version>-android10`; the other releases on GitHub are Swift for Android 7 (`../android-7`).
 
 ## What Swift does
 

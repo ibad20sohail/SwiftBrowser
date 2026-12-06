@@ -15,11 +15,13 @@ import java.io.File
 
 /**
  * New versions of Swift are published as GitHub releases with the APK attached; this asks GitHub
- * for the newest one. Installing is up to the user: the APK is downloaded like any other file and
- * Android's installer opens it (an update keeps tabs and settings).
+ * for the newest one. 3.1.0: Swift for Android 10 has releases of its own ([ReleaseLine]), next to
+ * those of Swift for Android 7 in the same place, so it reads the list and takes its newest.
+ * Installing is up to the user: the APK is downloaded like any other file and Android's installer
+ * opens it (an update keeps tabs and settings).
  */
 object Updates {
-    private const val LATEST = "https://api.github.com/repos/ibad20sohail/SwiftBrowser/releases/latest"
+    private const val RELEASES = "https://api.github.com/repos/ibad20sohail/SwiftBrowser/releases?per_page=50"
     /**
      * 3.0.9: each start of Swift asks GitHub (it was once a day), but not again within this time, as
      * when the screen only restarts.
@@ -124,7 +126,7 @@ object Updates {
 
     /** Through the engine, like pages (2.6): with the VPN on, the check goes through it too. */
     private fun fetch(): Check {
-        val request = WebRequest.Builder(LATEST)
+        val request = WebRequest.Builder(RELEASES)
             .method("GET")
             .addHeader("Accept", "application/vnd.github+json")
             .addHeader("User-Agent", "Swift/${BuildConfig.VERSION_NAME}")
@@ -151,8 +153,21 @@ object Updates {
             return Check(null, null, problem)
         }
         val bytes = body.use { Storage.readAtMost(it, 4 * 1024 * 1024) } ?: return Check(null, null, "GitHub's answer was too big to read. Try again later.")
-        val json = JSONObject(String(bytes, Charsets.UTF_8))
-        val version = json.optString("tag_name").removePrefix("v").trim()
+        // 3.1.0: the newest release of Swift for Android 10 in the list (drafts and trial ones aside).
+        val all = org.json.JSONArray(String(bytes, Charsets.UTF_8))
+        var json: JSONObject? = null
+        var version = ""
+        for (i in 0 until all.length()) {
+            val r = all.optJSONObject(i) ?: continue
+            if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue
+            val v = ReleaseLine.version(r.optString("tag_name")) ?: continue
+            if (json == null || isNewer(v, version)) {
+                json = r
+                version = v
+            }
+        }
+        // None yet: nothing newer than this Swift.
+        if (json == null) return Check(null, BuildConfig.VERSION_NAME, null)
         val assets = json.optJSONArray("assets")
         if (assets != null) {
             val files = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
@@ -243,8 +258,11 @@ object Updates {
 
     private const val RELEASE_DOWNLOADS = "https://github.com/ibad20sohail/SwiftBrowser/releases/download/"
 
-    /** "Swift-3.0.apk", or "Swift-3.0 (1).apk" when downloaded twice; 3.0.6: also "Swift-64bit-3.0.6.apk". */
-    private val APK_NAME = Regex("^Swift-(?:64bit-)?([0-9.]+)(?: \\(\\d+\\))?\\.apk$", RegexOption.IGNORE_CASE)
+    /**
+     * "Swift-3.0.apk", or "Swift-3.0 (1).apk" when downloaded twice; 3.0.6: also "Swift-64bit-3.0.6.apk";
+     * 3.1.0: also "Swift-Android10-3.1.0.apk" and "Swift-Android10-64bit-3.1.0.apk".
+     */
+    private val APK_NAME = Regex("^Swift-(?:Android10-)?(?:64bit-)?([0-9.]+)(?: \\(\\d+\\))?\\.apk$", RegexOption.IGNORE_CASE)
 
     /**
      * Blocking: deletes update APKs of this version or older (they were installed, or are of no use

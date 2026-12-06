@@ -15,6 +15,38 @@ object PhoneSize {
     /** More memory than this isn't a 2 GB phone (a 2 GB phone tells Android about 1.9 GB). */
     const val BIG_MEMORY = 2_500_000_000L
 
+    /** 3.2.0: up to this much is a 3 or 4 GB phone (a 4 GB phone tells Android about 3.7 GB). */
+    const val MID_MEMORY = 4_500_000_000L
+
+    /** 3.2.0: up to this much is a 6 GB phone. */
+    const val LARGE_MEMORY = 6_500_000_000L
+
+    /**
+     * 3.2.0: how many tabs keep their page loaded until the user chooses a number: 2 on a 2 GB phone,
+     * as before, and more with more memory (4 on a 4 GB phone, then 6 and 8), so going back to a tab
+     * doesn't load it again. Swift still lets pages go when memory runs low (MemoryGuard).
+     */
+    fun defaultLiveTabs(totalMemory: Long): Int = when {
+        totalMemory <= BIG_MEMORY -> 2
+        totalMemory <= MID_MEMORY -> 4
+        totalMemory <= LARGE_MEMORY -> 6
+        else -> 8
+    }
+
+    /**
+     * 3.2.0: how many engine processes share the web pages: one on a 2 GB phone, as before (each
+     * costs 60-100 MB), and two on a phone with more, as Firefox has: a heavy page then holds up
+     * only the tabs in its own process, and losing a process loses only those.
+     */
+    fun pageProcesses(totalMemory: Long): Int = if (totalMemory <= BIG_MEMORY) 1 else 2
+
+    /**
+     * 3.2.0: how long a tab that isn't opened keeps its page (ms): half an hour on a 2 GB phone, as
+     * before (its scripts share the one engine process with the page on screen), four hours on a
+     * phone with more memory.
+     */
+    fun idleUnloadMs(totalMemory: Long): Long = if (totalMemory <= BIG_MEMORY) 30 * 60_000L else 4 * 60 * 60_000L
+
     /** The screen Swift's picture memory was sized on: 720 × 1280. */
     private const val BASE_SCREEN = 720L * 1280
 

@@ -385,7 +385,14 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     @androidx.annotation.RequiresApi(31)
     private fun handOverStartScreen() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
-            splashScreen.setSplashScreenTheme(if (prefs.darkMode) R.style.Theme_Swift_Launch_Dark else R.style.Theme_Swift_Launch_Light)
+            // 3.2.0: following the phone, the start screen does too: its own theme, which is the phone's look.
+            splashScreen.setSplashScreenTheme(
+                when {
+                    prefs.themeMode == Looks.SYSTEM -> android.content.res.Resources.ID_NULL
+                    prefs.darkMode -> R.style.Theme_Swift_Launch_Dark
+                    else -> R.style.Theme_Swift_Launch_Light
+                },
+            )
         }
     }
 

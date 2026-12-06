@@ -48,6 +48,8 @@ class SwiftApp : Application() {
         com.swiftbrowser.ui.Looks.start()
         // Phones with plenty of memory and a graphics chip that draws fast show sites as designed.
         prefs.autoSitesAsDesigned = !GpuInfo.isSlowChip(GpuInfo.renderer(this)) && totalMemory() >= 3_500_000_000L
+        // 3.2.0: and keep more tabs loaded (2 on a 2 GB phone, 4 on a 4 GB one).
+        prefs.autoLiveTabs = com.swiftbrowser.core.PhoneSize.defaultLiveTabs(totalMemory())
         // 3.0.8: sign-ins to sites a restored backup brought, into the engine's file before it reads it.
         com.swiftbrowser.core.BackupSecrets.importAtStart(this)
         // Swift for Android 10: the engine first. It starts on its own threads, so it loads while Swift
@@ -152,6 +154,15 @@ class SwiftApp : Application() {
         }
     }
 
+    /** 3.2.0: the phone turned light or dark: Swift follows when it is set to (Looks.SYSTEM). */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Only the main process has the browser (see onCreate).
+        if (instance !== this) return
+        val night = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        com.swiftbrowser.ui.Looks.systemChanged(night == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (instance == null) return
@@ -219,9 +230,17 @@ class SwiftApp : Application() {
         /** Said once the screen is back in its new theme (2.6). */
         var messageAfterThemeChange: String? = null
 
+        /**
+         * 3.2.0: with "System default" Swift's screens follow the phone by themselves; with the
+         * other choices Swift says light or dark, whatever the phone is.
+         */
         fun applyNightMode(dark: Boolean) {
             AppCompatDelegate.setDefaultNightMode(
-                if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO,
+                when {
+                    prefs.themeMode == com.swiftbrowser.ui.Looks.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                    dark -> AppCompatDelegate.MODE_NIGHT_YES
+                    else -> AppCompatDelegate.MODE_NIGHT_NO
+                },
             )
         }
 

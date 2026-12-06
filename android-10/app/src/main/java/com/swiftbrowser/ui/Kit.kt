@@ -111,6 +111,8 @@ object Looks {
     const val DARK = 1
     /** Dark from 7 in the evening until 7 in the morning. */
     const val NIGHT = 2
+    /** 3.2.0: light or dark as the phone is (Android's dark theme), the choice Swift starts with. */
+    const val SYSTEM = 3
 
     private const val NIGHT_FROM = 19
     private const val NIGHT_UNTIL = 7
@@ -167,8 +169,17 @@ object Looks {
     fun modeLabel(mode: Int) = when (mode) {
         DARK -> "Dark"
         NIGHT -> "Dark at night"
+        SYSTEM -> "System default"
         else -> "Light"
     }
+
+    /**
+     * 3.2.0: whether the phone itself is dark now. Read from Android's own resources: Swift's are
+     * set light or dark by Swift (applyNightMode), so they only say what Swift last chose.
+     */
+    fun systemDark(): Boolean =
+        android.content.res.Resources.getSystem().configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
 
     /** 7 in the evening until 7 in the morning ("Dark at night", the night light). */
     fun isNightTime(): Boolean {
@@ -180,7 +191,27 @@ object Looks {
     fun wantsDark(): Boolean = when (SwiftApp.prefs.themeMode) {
         DARK -> true
         NIGHT -> isNightTime()
+        SYSTEM -> systemDark()
         else -> false
+    }
+
+    /**
+     * 3.2.0: the phone turned light or dark while Swift follows it. Android makes the screens again
+     * by itself (Swift's night mode is "as the phone is" then, see SwiftApp.applyNightMode); the
+     * rest of a change of look is done here: pages, the widget, and the page reload sites need.
+     */
+    fun systemChanged(dark: Boolean) {
+        val prefs = SwiftApp.prefs
+        if (prefs.themeMode != SYSTEM) return
+        if (dark == prefs.darkMode) return
+        prefs.darkMode = dark
+        changedAt = android.os.SystemClock.uptimeMillis()
+        try {
+            Engine.setDark(dark)
+        } catch (_: UninitializedPropertyAccessException) {
+        }
+        SwiftApp.reloadAfterThemeChange = true
+        SwiftApp.instance?.let { SearchWidget.refresh(it) }
     }
 
     /** At start-up, before the engine and any screen: light or dark as chosen. */
@@ -220,6 +251,13 @@ object Looks {
 
     fun setMode(mode: Int) {
         SwiftApp.prefs.themeMode = mode
+        val dark = wantsDark()
+        if (dark == SwiftApp.prefs.darkMode) {
+            // 3.2.0: only who decides changed (the phone, or Swift): nothing to see, but Android is
+            // told whether Swift follows it from now on.
+            SwiftApp.applyNightMode(dark)
+            return
+        }
         sync()
     }
 

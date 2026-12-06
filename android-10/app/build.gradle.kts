@@ -27,8 +27,8 @@ android {
         minSdk = 29
         // 36: every screen is laid out behind Android's bars (EdgeToEdge).
         targetSdk = 36
-        versionCode = 36
-        versionName = "3.1.0"
+        versionCode = 37
+        versionName = "3.2.0"
     }
 
     flavorDimensions += "abi"
@@ -190,6 +190,9 @@ dependencies {
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.lifecycle:lifecycle-runtime:2.11.1")
+    // 3.2.0: links other apps open in a small browser of Swift's over them (Custom Tabs): the
+    // service and the names apps speak to it with.
+    implementation("androidx.browser:browser:1.9.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 

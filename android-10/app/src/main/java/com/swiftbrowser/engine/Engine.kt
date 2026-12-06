@@ -297,9 +297,10 @@ object Engine {
                 // Sites that have a version without decorative animations use it.
                 append("  $REDUCED_MOTION_PREF: 1\n")
             }
-            // All tabs share one engine process for web pages (Firefox allows 8). Each extra
-            // process costs 60-100 MB, which a 2 GB phone doesn't have: Android then closes Swift.
-            append("  dom.ipc.processCount: 1\n")
+            // All tabs share one engine process for web pages on a 2 GB phone: each extra process
+            // costs 60-100 MB, which it doesn't have (Android then closes Swift). 3.2.0: two on a
+            // phone with more memory, as Firefox has (PhoneSize.pageProcesses).
+            append("  dom.ipc.processCount: ${com.swiftbrowser.core.PhoneSize.pageProcesses(com.swiftbrowser.core.PhoneSize.totalMemory(app))}\n")
             // Background tabs share that process with the page on screen, so their scripts are held
             // back much more (2.7): timers at most every 10 s, and about half a percent of the CPU,
             // from 10 s after they loaded. Tabs playing sound are left alone by the engine.

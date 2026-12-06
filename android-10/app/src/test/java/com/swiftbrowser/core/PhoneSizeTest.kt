@@ -10,6 +10,21 @@ class PhoneSizeTest {
     private val gb = 1_000_000_000L
 
     @Test
+    fun morePhoneMemoryKeepsMoreLoaded() {
+        // The Moto E4 (2 GB, Android says 1.9) as it always was.
+        assertEquals(2, PhoneSize.defaultLiveTabs(1_900_000_000L))
+        assertEquals(1, PhoneSize.pageProcesses(1_900_000_000L))
+        assertEquals(30 * 60_000L, PhoneSize.idleUnloadMs(1_900_000_000L))
+        // A 4 GB phone (the Redmi 12C says 3.9).
+        assertEquals(4, PhoneSize.defaultLiveTabs(3_915_000_000L))
+        assertEquals(2, PhoneSize.pageProcesses(3_915_000_000L))
+        assertEquals(4 * 60 * 60_000L, PhoneSize.idleUnloadMs(3_915_000_000L))
+        assertEquals(6, PhoneSize.defaultLiveTabs(5_800_000_000L))
+        assertEquals(8, PhoneSize.defaultLiveTabs(7_600_000_000L))
+        assertEquals(2, PhoneSize.pageProcesses(7_600_000_000L))
+    }
+
+    @Test
     fun theMotoE4KeepsItsPictureMemory() {
         // 2 GB (Android says about 1.9 GB) and 720 × 1280, or less when the navigation bar is left out.
         assertEquals(48 * 1024, PhoneSize.pictureMemoryKb(1_900_000_000L, 720L * 1280))

@@ -15,9 +15,13 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean(DARK_MODE, false)
         set(v) = sp.edit { putBoolean(DARK_MODE, v) }
 
-    /** Light, dark, or dark at night (Looks.LIGHT / DARK / NIGHT). Before 1.9 only on or off. */
+    /**
+     * Light, dark, dark at night, or as the phone is (Looks.LIGHT / DARK / NIGHT / SYSTEM). 3.2.0:
+     * until one is chosen Swift follows the phone's own light or dark look, as Chrome does (it was
+     * light).
+     */
     var themeMode: Int
-        get() = sp.getInt(THEME_MODE, if (darkMode) 1 else 0)
+        get() = sp.getInt(THEME_MODE, 3)
         set(v) = sp.edit { putInt(THEME_MODE, v) }
 
     /**
@@ -212,9 +216,12 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean(PULL_TO_REFRESH, true)
         set(v) = sp.edit { putBoolean(PULL_TO_REFRESH, v) }
 
-    /** How many tabs keep their page loaded in memory; the others reload when opened. */
+    /**
+     * How many tabs keep their page loaded in memory; the others reload when opened. 3.2.0: until a
+     * number is chosen, as many as the phone's memory suits ([autoLiveTabs]; it was 2 on every phone).
+     */
     var maxLiveTabs: Int
-        get() = sp.getString(MAX_LIVE_TABS, "2")?.toIntOrNull()?.coerceIn(1, MAX_LIVE_TABS_LIMIT) ?: 2
+        get() = sp.getString(MAX_LIVE_TABS, null)?.toIntOrNull()?.coerceIn(1, MAX_LIVE_TABS_LIMIT) ?: autoLiveTabs
         set(v) = sp.edit { putString(MAX_LIVE_TABS, v.toString()) }
 
     var currentProfileId: Long
@@ -356,6 +363,9 @@ class Prefs(ctx: Context) {
      * a phone starts with Lite mode Off (sites exactly as designed), others with Low.
      */
     var autoSitesAsDesigned = false
+
+    /** 3.2.0: set at start-up: how many tabs stay loaded on this phone until a number is chosen (PhoneSize.defaultLiveTabs). */
+    var autoLiveTabs = 2
 
     /** uBlock Origin's cookie-notice lists hide "Accept cookies" pop-ups (always on in Extreme). */
     var hideCookieNotices: Boolean

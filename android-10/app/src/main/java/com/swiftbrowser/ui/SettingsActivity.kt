@@ -1598,12 +1598,14 @@ class SettingsActivity : AppCompatActivity() {
     private fun themeText() = when (prefs.themeMode) {
         Looks.NIGHT -> "Dark at night: dark from 7 pm to 7 am (now ${if (prefs.darkMode) "dark" else "light"})"
         Looks.DARK -> "Dark. Sites that can, turn dark too."
+        Looks.SYSTEM -> "System default: dark when your phone's dark theme is on (now ${if (prefs.darkMode) "dark" else "light"})"
         else -> "Light"
     }
 
     private fun chooseTheme() {
-        val modes = intArrayOf(Looks.LIGHT, Looks.DARK, Looks.NIGHT)
-        val labels = arrayOf("Light", "Dark", "Dark at night")
+        // 3.2.0: as the phone is, first, as in Chrome (and what Swift starts with).
+        val modes = intArrayOf(Looks.SYSTEM, Looks.LIGHT, Looks.DARK, Looks.NIGHT)
+        val labels = arrayOf("System default", "Light", "Dark", "Dark at night")
         MaterialAlertDialogBuilder(this)
             .setTitle("Theme")
             .setSingleChoiceItems(labels, modes.indexOf(prefs.themeMode).coerceAtLeast(0)) { d, which ->
@@ -2777,7 +2779,8 @@ class SettingsActivity : AppCompatActivity() {
         1 -> "1 tab: uses the least memory; others load again when you open them"
         2 -> "2 tabs (best for phones with little memory)"
         in 3..4 -> "$n tabs: quicker to switch, uses more memory"
-        else -> "$n tabs: uses a lot of memory"
+        // 3.2.0: on a phone with plenty of memory more is no worry.
+        else -> if (prefs.autoLiveTabs >= n) "$n tabs: quicker to switch, uses more memory" else "$n tabs: uses a lot of memory"
     }
 
     /** A single choice from [labels] (2.9); [picked] then the rows refresh, then [then] (a message about it). */

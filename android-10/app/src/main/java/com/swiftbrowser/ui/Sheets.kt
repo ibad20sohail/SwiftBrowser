@@ -459,10 +459,13 @@ object Sheets {
 
     /** The dark mode switch (menu, Settings tile): light or dark from now on, whatever the mode was. */
     fun setDarkMode(on: Boolean) {
-        if (SwiftApp.prefs.darkMode == on && SwiftApp.prefs.themeMode != Looks.NIGHT) return
-        // Switching by hand ends "Dark at night" (2.6): said, not done silently.
-        if (SwiftApp.prefs.themeMode == Looks.NIGHT) {
+        val mode = SwiftApp.prefs.themeMode
+        if (SwiftApp.prefs.darkMode == on && mode != Looks.NIGHT && mode != Looks.SYSTEM) return
+        // Switching by hand ends "Dark at night" (2.6): said, not done silently. 3.2.0: and following the phone.
+        if (mode == Looks.NIGHT) {
             SwiftApp.messageAfterThemeChange = "Dark at night is off now. Turn it on again in Settings → Look & screen → Theme."
+        } else if (mode == Looks.SYSTEM) {
+            SwiftApp.messageAfterThemeChange = "Swift no longer follows your phone's dark theme. Turn that on again in Settings → Look & screen → Theme."
         }
         Looks.setMode(if (on) Looks.DARK else Looks.LIGHT)
     }

@@ -46,12 +46,14 @@ import com.swiftbrowser.core.Profiles
 import com.swiftbrowser.core.SiteSettings
 import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.customtabs.CustomTabRules
+import com.swiftbrowser.engine.DataSaver
 import com.swiftbrowser.engine.Engine
 import com.swiftbrowser.engine.Power
 import com.swiftbrowser.engine.UserAgent
 import com.swiftbrowser.media.Helper
 import com.swiftbrowser.tabs.TabManager
 import com.swiftbrowser.tabs.TabRules
+import com.swiftbrowser.vpn.Vpn
 import org.json.JSONObject
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
@@ -89,6 +91,9 @@ class CustomTabPage : ViewModel() {
 
     /** A page has shown in the window: it wasn't opened only for a file that Swift downloads. */
     var shown = false
+
+    /** The page couldn't load for lack of a connection (or waits for the VPN): it loads again when there is one, as its error page says. */
+    var waitsForConnection = false
 
     /** When the page was last loaded on purpose: opened, reloaded or gone back to. */
     var userNavAt = 0L
@@ -218,6 +223,10 @@ class CustomTabActivity : AppCompatActivity() {
             reloadedAt = SystemClock.elapsedRealtime()
             showPage(address())
         }
+        DataSaver.onlineListeners += connectionBack
+        Vpn.addListener(connectionBack)
+        // It may have come back while the window was out of sight.
+        loadIfItWaited()
     }
 
     override fun onResume() {
@@ -239,6 +248,8 @@ class CustomTabActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         onScreen = false
+        DataSaver.onlineListeners -= connectionBack
+        Vpn.removeListener(connectionBack)
         if (!::gecko.isInitialized || isChangingConfigurations) return
         // Out of sight its page rests: nothing plays on from a window that has no notification for it.
         page.session?.let {
@@ -363,6 +374,7 @@ class CustomTabActivity : AppCompatActivity() {
         page.loading = true
         page.progress = 5
         page.shown = false
+        page.waitsForConnection = false
         page.userNavAt = System.currentTimeMillis()
         followSite(address)
         // As a page opened from the address bar: once the ad blocker is ready, if it is still starting.
@@ -384,6 +396,7 @@ class CustomTabActivity : AppCompatActivity() {
             return
         }
         page.userNavAt = System.currentTimeMillis()
+        page.waitsForConnection = false
         s.reload()
     }
 
@@ -400,6 +413,7 @@ class CustomTabActivity : AppCompatActivity() {
             }
             canGoBack() -> {
                 page.userNavAt = System.currentTimeMillis()
+                page.waitsForConnection = false
                 s?.goBack()
             }
             else -> finish()
@@ -806,8 +820,23 @@ class CustomTabActivity : AppCompatActivity() {
             return null
         }
 
-        override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? =
-            GeckoResult.fromValue(ErrorPage.create(uri, error))
+        override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
+            // As for a tab: no connection (or pages held back for the VPN) is waited out, a wrong address isn't.
+            page.waitsForConnection = ErrorPage.waitsForConnection(error.code, DataSaver.online) ||
+                (Engine.networkBlocked && error.category == WebRequestError.ERROR_CATEGORY_PROXY)
+            return GeckoResult.fromValue(ErrorPage.create(uri, error))
+        }
+    }
+
+    /** The connection is back, or the VPN connected (or was turned off): a page that failed for lack of it loads again. */
+    private val connectionBack: () -> Unit = { loadIfItWaited() }
+
+    private fun loadIfItWaited() {
+        if (!page.waitsForConnection || !DataSaver.online || Engine.networkBlocked) return
+        val s = page.session?.takeIf { it.isOpen } ?: return
+        page.waitsForConnection = false
+        L.d("Small window: connection back, loading the page again")
+        s.reload()
     }
 
     private fun decidePopup(url: String, eval: (Boolean) -> NavPolicy.Decision): GeckoResult<AllowOrDeny>? = when (eval(false)) {

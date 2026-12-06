@@ -20,26 +20,109 @@ import com.swiftbrowser.R
 import com.swiftbrowser.SwiftApp
 
 /**
- * A small on/off switch in Swift's own colours (the Material one is large and looks like another
- * app). The row it sits in handles taps; this only draws, and slides when changed.
+ * 3.2.0: Material 3's switch in numbers (dp), as Chrome 158 draws it: the track, the thumb when off,
+ * on and pressed, and how far the thumb travels. Plain numbers, so they are tested on the PC
+ * (SwitchShapeTest); [SlimSwitch] draws from them.
+ */
+internal object SwitchShape {
+    /** The track, fully round, and its place in a row. */
+    const val WIDTH = 52f
+    const val HEIGHT = 32f
+
+    /** The border of the track while off. */
+    const val OUTLINE = 2f
+
+    /** The thumb: small while off, bigger while on, bigger still while the row is pressed. */
+    const val THUMB_OFF = 16f
+    const val THUMB_ON = 24f
+    const val THUMB_PRESSED = 28f
+
+    /**
+     * Chrome draws the switch at four fifths of Material's size, in the middle of a place of the full
+     * size: measured on the phone, its track is 41.6 x 25.6 dp, 21 dp from the card's edge (16 dp
+     * and a tenth of 52), its thumb 12.8 dp off and 19.2 dp on. 1 would be Material's own size.
+     */
+    const val SCALE = 0.8f
+
+    /** How big the thumb is, [position] of the way from off (0) to on (1), [press] of the way to pressed. */
+    fun thumb(position: Float, press: Float): Float {
+        val rest = THUMB_OFF + (THUMB_ON - THUMB_OFF) * position
+        return rest + (THUMB_PRESSED - rest) * press
+    }
+
+    /** Where the thumb's middle is from the track's start: half the track's height from either end. */
+    fun thumbCentre(position: Float): Float = HEIGHT / 2f + (WIDTH - HEIGHT) * position
+}
+
+/**
+ * Swift's on/off switch. 3.2.0: Material 3's, as Chrome has it ([SwitchShape]): a round track with
+ * a border and a small grey thumb while off, the accent with a bigger thumb while on; the thumb
+ * slides and grows when it changes, and grows a little more while its row is pressed. The row it
+ * sits in handles taps; this only draws. Its place is always Material's 52 x 32 dp.
  */
 class SlimSwitch(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private val trackOff = Palette.color(context, R.color.surface_alt)
-    private val outline = Palette.color(context, R.color.outline)
-    private val thumbOff = Palette.color(context, R.color.text_secondary)
+
+    // 3.2.0: the border and the thumb while off: Material's "outline", as in Chrome, in both looks.
+    // Swift's own outline colour is that only in the dark look; in the light one it is the fainter
+    // grey of hairlines, in which an off switch could hardly be seen.
+    private val inkOff = Palette.color(context, R.color.m3_outline)
     private val trackOn = Palette.color(context, Looks.accent.primary)
     private val thumbOn = Palette.color(context, Looks.accent.onPrimary)
     private var position = 0f
     private var animator: ValueAnimator? = null
+
+    /** 3.2.0: 0 at rest, 1 while the row is pressed (the thumb grows). */
+    private var press = 0f
+    private var rowPressed = false
+    private var pressAnimator: ValueAnimator? = null
 
     var isChecked = false
         private set
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        // 3.2.0: the row takes the touch; its pressed state comes here too, for the thumb.
+        isDuplicateParentStateEnabled = true
+    }
+
+    /** 3.2.0: Material's 52 x 32 dp whatever its place says (screens made before give it 46 dp). */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension(atLeast(SwitchShape.WIDTH, widthMeasureSpec), atLeast(SwitchShape.HEIGHT, heightMeasureSpec))
+    }
+
+    private fun atLeast(dp: Float, spec: Int): Int {
+        val wanted = (dp * density + 0.5f).toInt()
+        return if (MeasureSpec.getMode(spec) == MeasureSpec.EXACTLY) maxOf(wanted, MeasureSpec.getSize(spec)) else wanted
+    }
+
+    override fun drawableStateChanged() {
+        super.drawableStateChanged()
+        val now = drawableState.contains(android.R.attr.state_pressed)
+        if (now == rowPressed) return
+        rowPressed = now
+        pressAnimator?.cancel()
+        pressAnimator = ValueAnimator.ofFloat(press, if (now) 1f else 0f).apply {
+            duration = if (now) Motion.PRESS_DOWN else Motion.PRESS_UP
+            interpolator = Motion.standard
+            addUpdateListener {
+                press = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        // Left the screen on its way: it is simply where it was going.
+        animator?.takeIf { it.isRunning }?.end()
+        animator = null
+        pressAnimator?.takeIf { it.isRunning }?.end()
+        pressAnimator = null
+        super.onDetachedFromWindow()
     }
 
     fun setChecked(on: Boolean, animate: Boolean) {
@@ -72,8 +155,10 @@ class SlimSwitch(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val w = 34 * density
-        val h = 20 * density
+        // One dp of Material's switch, as drawn here (see SwitchShape.SCALE).
+        val unit = density * SwitchShape.SCALE
+        val w = SwitchShape.WIDTH * unit
+        val h = SwitchShape.HEIGHT * unit
         val left = (width - w) / 2f
         val top = (height - h) / 2f
         rect.set(left, top, left + w, top + h)
@@ -81,18 +166,20 @@ class SlimSwitch(context: Context) : View(context) {
         paint.color = ColorUtils.blendARGB(trackOff, trackOn, position)
         canvas.drawRoundRect(rect, h / 2, h / 2, paint)
         if (position < 1f) {
+            // The border, inside the track's edge; it goes as the track fills with the accent.
+            val stroke = SwitchShape.OUTLINE * unit
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 1.5f * density
-            paint.color = ColorUtils.setAlphaComponent(outline, ((1f - position) * 255).toInt())
-            rect.inset(0.75f * density, 0.75f * density)
-            canvas.drawRoundRect(rect, h / 2, h / 2, paint)
+            paint.strokeWidth = stroke
+            paint.color = ColorUtils.setAlphaComponent(inkOff, ((1f - position) * 255).toInt())
+            rect.inset(stroke / 2, stroke / 2)
+            canvas.drawRoundRect(rect, rect.height() / 2, rect.height() / 2, paint)
         }
         paint.style = Paint.Style.FILL
-        paint.color = ColorUtils.blendARGB(thumbOff, thumbOn, position)
-        // The thumb: 10 dp off, 14 dp on.
-        val r = (5f + 2f * position) * density
-        val cx = left + h / 2 + (w - h) * position
-        canvas.drawCircle(cx, top + h / 2, r, paint)
+        paint.color = ColorUtils.blendARGB(inkOff, thumbOn, position)
+        // On is at the end of the row: on the left where text runs right to left.
+        val along = SwitchShape.thumbCentre(position) * unit
+        val cx = if (layoutDirection == LAYOUT_DIRECTION_RTL) left + w - along else left + along
+        canvas.drawCircle(cx, top + h / 2, SwitchShape.thumb(position, press) * unit / 2, paint)
     }
 }
 

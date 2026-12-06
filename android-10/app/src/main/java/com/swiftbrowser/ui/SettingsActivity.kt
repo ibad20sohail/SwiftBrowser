@@ -56,9 +56,11 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * Settings, in the look of the rest of the app: a short main page (search, the switches changed
- * most as tiles, and the topics with what is set in each), and a page per topic. Every setting is
- * described once below and appears both on its topic's page and in search results.
+ * Settings: a short main page (search, the profile in use, and the topics with what is set in each)
+ * and a page per topic. Every setting is described once below and appears both on its topic's page
+ * and in search results. 3.2.0: laid out as Chrome 158's Settings (SettingsRows has the pieces and
+ * their sizes): the page's name always in the bar, groups of rows under grey headings, rows with no
+ * icon in front, each a title with what is set under it.
  */
 class SettingsActivity : AppCompatActivity() {
 
@@ -94,6 +96,9 @@ class SettingsActivity : AppCompatActivity() {
     /** 3.0.12: how far the main page was scrolled when a topic opened (see [show]). */
     private var mainScrollY = 0
 
+    /** 3.2.0: the scrolling part of the page on show (the main page's search box can sit above it, see [mainPage]). */
+    private var pageScroll: ScrollView? = null
+
     /** Bring the rows on screen up to date after something changed (one change can affect others). */
     private val refreshers = ArrayList<() -> Unit>()
     private val resultRefreshers = ArrayList<() -> Unit>()
@@ -102,6 +107,9 @@ class SettingsActivity : AppCompatActivity() {
     private var usage: com.swiftbrowser.core.Storage.Usage? = null
     private val networkChanged: () -> Unit = { refreshAll() }
     private val vpnChanged: () -> Unit = { refreshAll() }
+
+    /** 3.2.0: the main page shows the profile's Google account: its name or picture can arrive while Settings is open. */
+    private val accountChanged: () -> Unit = { refreshAll() }
 
     /** Android's one-time "allow VPN" question. */
     private val vpnPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
@@ -144,19 +152,23 @@ class SettingsActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        // 3.0.5: the one title bar of every screen (see topBar: the same title as the lists' and Files' bars).
-        root.addView(topBar(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BAR_HEIGHT)))
+        // 3.2.0: Chrome's title bar (SettingsRows.bar): the back arrow and the page's name.
+        val bar = SettingsRows.bar(this) { onBackPressedDispatcher.onBackPressed() }
+        titleView = bar.title
+        root.addView(bar.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BAR_HEIGHT)))
         container = FrameLayout(this)
         root.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         EdgeToEdge.install(this)
+        // 3.2.0: the page's colour all the way down, as Chrome's Settings: behind Android's bottom bar too.
+        Looks.paintNavigationBar(this, bg)
         SystemBars.keepHidden(this)
         // A topic to open straight away (the news' settings button), or the one open before.
         val saved = savedInstanceState?.getString(STATE_TOPIC) ?: intent.getStringExtra(EXTRA_TOPIC)
         show(Topic.entries.firstOrNull { it.name == saved }, animate = false)
         // Back where it was after the screen was redrawn (a new accent colour, light or dark).
         savedInstanceState?.getInt(STATE_SCROLL, 0)?.takeIf { it > 0 }?.let { y ->
-            (container.getChildAt(0) as? ScrollView)?.let { page -> page.post { page.scrollTo(0, y) } }
+            pageScroll?.let { page -> page.post { page.scrollTo(0, y) } }
         }
         val back = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -181,7 +193,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         topic?.let { outState.putString(STATE_TOPIC, it.name) }
-        (container.getChildAt(container.childCount - 1) as? ScrollView)?.let { outState.putInt(STATE_SCROLL, it.scrollY) }
+        pageScroll?.let { outState.putInt(STATE_SCROLL, it.scrollY) }
     }
 
     override fun onResume() {
@@ -193,11 +205,13 @@ class SettingsActivity : AppCompatActivity() {
         // Data saver says whether the phone is on mobile data right now.
         DataSaver.networkListeners += networkChanged
         com.swiftbrowser.vpn.Vpn.addListener(vpnChanged)
+        com.swiftbrowser.core.GoogleAccounts.addListener(accountChanged)
     }
 
     override fun onPause() {
         DataSaver.networkListeners -= networkChanged
         com.swiftbrowser.vpn.Vpn.removeListener(vpnChanged)
+        com.swiftbrowser.core.GoogleAccounts.removeListener(accountChanged)
         super.onPause()
     }
 
@@ -211,6 +225,15 @@ class SettingsActivity : AppCompatActivity() {
         finish()
     }
 
+    /**
+     * 3.2.0: what the address bar's profile button opens. The profiles list belongs to the browser's
+     * screen (choosing a profile changes the tabs on it), so Settings closes and asks it to show it.
+     */
+    private fun openProfiles() {
+        setResult(RESULT_OK, Intent().putExtra(MainActivity.EXTRA_PROFILES, true))
+        finish()
+    }
+
     private fun refreshAll() {
         refreshers.forEach { it() }
         resultRefreshers.forEach { it() }
@@ -218,60 +241,43 @@ class SettingsActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------------ pages
 
-    private fun topBar(): View = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(4), 0, dp(16), 0)
-        addView(ImageButton(this@SettingsActivity).apply {
-            setImageResource(R.drawable.ic_back)
-            imageTintList = ColorStateList.valueOf(color(R.color.text_primary))
-            setBackgroundResource(borderless())
-            contentDescription = "Back"
-            setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-            Ui.pressable(this, Motion.PRESS_ICON, morph = false)
-        }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        titleView = TextView(this@SettingsActivity).apply {
-            // The same size as the other screens' titles (2.6). 3.0.4: in bold. 3.0.5: the same as
-            // the lists' and Files' bars (Swift.ListTitle, the scale's TITLE).
-            Ui.size(this, Ui.Type.TITLE, keepFont = true)
-            setTypeface(Ui.BOLD)
-            setTextColor(color(R.color.text_primary))
-            setPadding(dp(8), 0, 0, 0)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    }
-
     private fun show(t: Topic?, animate: Boolean = true) {
         val forward = t != null
         // 3.0.12: the main page keeps its place: scrolled where it was when a topic opened, back from it.
-        if (topic == null && t != null) (container.getChildAt(container.childCount - 1) as? ScrollView)?.let { mainScrollY = it.scrollY }
+        if (topic == null && t != null) pageScroll?.let { mainScrollY = it.scrollY }
         val backToMain = topic != null && t == null
         topic = t
         refreshers.clear()
         resultRefreshers.clear()
         hideKeyboard()
-        setPageName(t?.title ?: "Settings", animate)
-        val page = ScrollView(this).apply {
+        // 3.2.0: the bar simply names the page, as Chrome's does (the large title that slid under it is gone).
+        if (animate) Motion.swapText(titleView, t?.title ?: "Settings") else Motion.setText(titleView, t?.title ?: "Settings")
+        pinnedSearch = null
+        val content = if (t == null) mainPage() else topicPage(t)
+        val scroll = ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             // 3.0.5: the glow at its ends in the accent chosen.
             Palette.glow(this)
             // On a turned phone the page doesn't stretch across the whole screen.
-            addView(MaxWidthLayout(this@SettingsActivity).apply { addView(Palette.paint(if (t == null) mainPage() else topicPage(t))) })
+            addView(MaxWidthLayout(this@SettingsActivity).apply { addView(Palette.paint(content)) })
         }
-        // 3.0.4: the page opens with its large title; scrolled, it goes up under the bar, whose own
-        // title fades in as it goes (and out again back at the top). A page too short to scroll keeps it.
-        val big = pageTitle
-        page.setOnScrollChangeListener { _, _, y, _, _ -> followTitle(big, y) }
+        pageScroll = scroll
+        // 3.2.0: the main page's search box stays under the bar, the list scrolling beneath it (see mainPage).
+        val page: View = pinnedSearch?.let { box ->
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(MaxWidthLayout(this@SettingsActivity).apply { addView(Palette.paint(box)) })
+                addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            }
+        } ?: scroll
         // 3.0.5: a page still on its way out (two quick taps) goes now, so none can stay behind the new one.
         while (container.childCount > 1) container.removeViewAt(0)
         val old = container.getChildAt(0)
         container.addView(page)
         if (backToMain && mainScrollY > 0) {
             val y = mainScrollY
-            page.post { page.scrollTo(0, y) }
+            scroll.post { scroll.scrollTo(0, y) }
         }
         // The search box waits for a tap rather than taking the focus (and a blinking cursor).
         container.isFocusableInTouchMode = true
@@ -286,70 +292,19 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    /** A page's rows: 16 dp from the screen's sides, as Chrome's (what is above the first of them is theirs to say). */
     private fun column() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         // 3.0.5: the one side margin of every screen.
-        setPadding(dp(Ui.MARGIN), dp(4), dp(Ui.MARGIN), dp(28))
+        setPadding(dp(Ui.MARGIN), 0, dp(Ui.MARGIN), dp(SettingsLook.PAGE_BELOW))
     }
 
-    /** 3.0.4: the large title of the page being made (see [largeTitle]), for [show] to follow as it scrolls. */
-    private var pageTitle: TextView? = null
-
-    /** 3.0.4: the page's large title, at its top. 3.0.5: lined up with the headings and row icons under it (and the lists' titles). */
-    private fun largeTitle(col: LinearLayout, text: String) {
-        val big = Ui.text(this, Ui.Type.HEADLINE, text, lines = 2).apply { setPadding(dp(Ui.ROW_INSET), dp(8), dp(Ui.ROW_INSET), dp(12)) }
-        col.addView(big)
-        pageTitle = big
-    }
-
-    /**
-     * 3.0.4: the page scrolled to [y]: the large title fades as it goes up under the bar, and the bar's
-     * own title fades in over the second half of the way.
-     */
-    private fun followTitle(big: View?, y: Int) {
-        if (big == null || big.height <= 0) return
-        val gone = ((y - big.top).toFloat() / big.height).coerceIn(0f, 1f)
-        big.alpha = 1f - gone
-        setBarTitle(((gone - 0.5f) * 2f).coerceIn(0f, 1f))
-    }
-
-    /** The name the bar's title takes once the page being left has faded it out. */
-    private var comingTitle: String? = null
-
-    /** A new page's name for the bar. If the old page's name showed there, it fades out with its page first. */
-    private fun setPageName(name: String, animate: Boolean) {
-        if (animate && titleView.alpha > 0f && Motion.enabled(this)) {
-            comingTitle = name
-            titleView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            Motion.anim(titleView, Motion.PAGE_OUT_MS, Motion.exit).alpha(0f).withEndAction {
-                comingTitle?.let { titleView.text = it }
-                comingTitle = null
-            }.start()
-        } else {
-            comingTitle = null
-            titleView.animate().cancel()
-            titleView.text = name
-            setBarTitle(0f)
-        }
-    }
-
-    /** The bar's own title at [alpha]; TalkBack reads it only while it shows (the large title says it otherwise). */
-    private fun setBarTitle(alpha: Float) {
-        // Scrolled while the old name was still fading out: the new one, now.
-        comingTitle?.let {
-            titleView.animate().cancel()
-            titleView.text = it
-            comingTitle = null
-        }
-        if (titleView.alpha == alpha) return
-        titleView.alpha = alpha
-        titleView.importantForAccessibility = if (alpha > 0f) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
+    /** 3.2.0: the search box of the main page being made, when it stays under the bar: [show] puts it above the list. */
+    private var pinnedSearch: View? = null
 
     private fun mainPage(): View {
         val col = column()
         shownResults = null
-        largeTitle(col, "Settings")
         val results = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -360,8 +315,8 @@ class SettingsActivity : AppCompatActivity() {
             hint = "Search settings"
             setSingleLine()
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            // 3.0.5: the one search box of every screen (3.0.4: in the card colour, like the rows under it).
-            Ui.searchBox(this)
+            // 3.2.0: Chrome's search box (in the card colour, like the rows under it).
+            SettingsRows.searchBox(this)
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -385,34 +340,72 @@ class SettingsActivity : AppCompatActivity() {
             true
         }
         settingsSearch = search
-        col.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.SEARCH_HEIGHT)).apply {
-            topMargin = dp(10)
-            bottomMargin = dp(12)
-        })
-
-        // The topics in the same order, in four groups rather than one long wall (About alone).
-        var card = card()
-        var topics = Section(card)
-        normal.addView(card)
-        for (t in Topic.entries) {
-            topics.action(t.icon, t.title, { keepParts(topicSummary(t)) }, badge = true) { show(t) }
-            if (t == Topic.BROWSING || t == Topic.DOWNLOADS || t == Topic.STORAGE) {
-                normal.addView(spacer())
-                card = card()
-                topics = Section(card)
-                normal.addView(card)
+        // 3.2.0: 4 dp under the bar and 12 dp above the list, as Chrome's. It stays there while the list
+        // scrolls, on a screen tall enough; on a short one (a turned phone) it is the list's first row.
+        if (SettingsLook.searchPinned(resources.configuration.screenHeightDp)) {
+            pinnedSearch = FrameLayout(this).apply {
+                addView(search, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.SEARCH_HEIGHT)).apply {
+                    setMargins(dp(Ui.MARGIN), dp(SettingsLook.SEARCH_ABOVE), dp(Ui.MARGIN), dp(SettingsLook.SEARCH_BELOW))
+                })
             }
+        } else {
+            col.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.SEARCH_HEIGHT)).apply {
+                topMargin = dp(SettingsLook.SEARCH_ABOVE)
+                bottomMargin = dp(SettingsLook.SEARCH_BELOW)
+            })
         }
-        normal.addView(TextView(this).apply {
-            text = "Swift ${BuildConfig.VERSION_NAME}"
-            Ui.size(this, Ui.Type.CAPTION)
-            gravity = Gravity.CENTER
-            setTextColor(color(R.color.text_secondary))
-            setPadding(0, dp(18), 0, 0)
-        })
+
+        // 3.2.0: as Chrome's main page: first who is using it (there the Google account, here the profile
+        // in use), then the topics in two groups, each row a topic with what is set in it.
+        normal.addView(heading("You and Swift", first = true))
+        normal.addView(card().also { Section(it).custom(profileRow()) })
+        for ((name, topics) in SettingsLook.mainGroups(Topic.entries.map { it.name })) {
+            normal.addView(heading(name, first = false))
+            val card = card()
+            val section = Section(card)
+            for (t in topics.map { Topic.valueOf(it) }) section.action(t.icon, t.title, { keepParts(topicSummary(t)) }) { show(t) }
+            normal.addView(card)
+        }
         col.addView(normal)
         col.addView(results)
         return col
+    }
+
+    /**
+     * 3.2.0: the profile in use, where Chrome's main page has the Google account: its round picture
+     * (the Google account's own when Swift has it, otherwise the profile's letter on its colour),
+     * its name, and under it the Google account signed in to it. It opens the profiles list.
+     */
+    private fun profileRow(): View {
+        val row = SettingsRows.row(this, "", gap = SettingsLook.PROFILE_TEXT_GAP)
+        val picture = SettingsRows.profilePicture(this)
+        val side = dp(SettingsLook.PROFILE_PICTURE)
+        row.view.addView(picture, 0, LinearLayout.LayoutParams(side, side).apply { marginEnd = dp(Ui.ROW_INSET) })
+        row.view.minimumHeight = dp(SettingsLook.PROFILE_ROW)
+        row.texts.setPaddingRelative(0, dp(SettingsLook.TEXT_ABOVE), 0, dp(SettingsLook.PROFILE_TEXT_BELOW))
+        row.summary.visibility = View.VISIBLE
+        // What the picture shows now: it is made again only when that changes (the page refreshes often).
+        var shown: List<Any?>? = null
+        val update = {
+            val p = Profiles.current()
+            val account = com.swiftbrowser.core.GoogleAccounts.get(p.id)
+            Motion.swapText(row.title, p.name)
+            Motion.swapText(row.summary, SettingsLook.profileLine(account?.email))
+            // TalkBack: said as the address bar's profile button says it.
+            row.view.contentDescription = "Profile: ${p.name}" + (account?.let { ", signed in as ${it.email}" } ?: "")
+            val photo = com.swiftbrowser.core.GoogleAccounts.picture(this, p.id)
+            val now = listOf(p.id, p.color, Profiles.initial(p), account?.photo, photo != null)
+            if (now != shown) {
+                shown = now
+                SettingsRows.showProfile(picture, Profiles.initial(p), p.color, photo)
+            }
+        }
+        update()
+        refreshers += update
+        row.view.isClickable = true
+        Piece.attach(row.view, tappable = true)
+        row.view.setOnClickListener { openProfiles() }
+        return row.view
     }
 
     /** The settings the results show now; null with no results up. */
@@ -464,8 +457,9 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
         for ((t, items) in found.groupBy { it.topic }) {
-            // The first heading sits as close under the box as the topics do.
-            results.addView(label(t.title).apply { if (results.childCount == 0) setPadding(paddingLeft, dp(4), paddingRight, paddingBottom) })
+            // The settings found, as the rows they are, under their topic's name; the first heading
+            // sits as close under the box as the main page's first does.
+            results.addView(heading(t.title, first = results.childCount == 0))
             val card = card()
             val section = Section(card, resultRefreshers)
             buildingResults = true
@@ -476,31 +470,48 @@ class SettingsActivity : AppCompatActivity() {
             }
             // In the chosen colours, as the topics' pages are.
             results.addView(Palette.paint(card))
+            section.footers.forEach { results.addView(Palette.paint(it)) }
         }
     }
 
     private fun topicPage(t: Topic): View {
         val col = column()
-        largeTitle(col, t.title)
-        if (t == Topic.ABOUT) col.addView(aboutHeader())
+        if (t == Topic.ABOUT) addGroup(col, card().also { Section(it).custom(aboutHeader()) }, null)
         addDefs(col, defs.filter { it.topic == t })
         return col
     }
 
-    /** Settings as cards, one per section (with its name above). */
+    /**
+     * 3.2.0: a group of rows ([card]) goes under what [col] has: under its [name] as a heading when it
+     * has one; without one, 16 dp under the group before it, and a page's first rows nearly straight
+     * under the bar, as in Chrome.
+     */
+    private fun addGroup(col: LinearLayout, card: View, name: String?) {
+        val first = col.childCount == 0
+        when {
+            name != null -> col.addView(heading(name, first))
+            !first -> col.addView(spacer())
+        }
+        col.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            if (first && name == null) topMargin = dp(SettingsLook.FIRST_ROWS_ABOVE)
+        })
+    }
+
+    /** Settings as cards, one per section (with its name above, and its notes under it). */
     private fun addDefs(col: LinearLayout, list: List<Def>) {
         var section: Section? = null
         var lastLabel: String? = null
         for (def in list) {
             if (section == null || def.section != lastLabel) {
+                section?.footers?.forEach { col.addView(it) }
                 lastLabel = def.section
-                if (def.section != null) col.addView(label(def.section)) else if (section != null) col.addView(spacer())
                 val card = card()
-                col.addView(card)
+                addGroup(col, card, def.section)
                 section = Section(card)
             }
             def.build(section)
         }
+        section?.footers?.forEach { col.addView(it) }
     }
 
     /**
@@ -1064,6 +1075,7 @@ class SettingsActivity : AppCompatActivity() {
         // Storage
         def(Topic.STORAGE, null, "Storage used", "space size phone memory") {
             custom { storageBreakdown(refresh) }
+            footer { storageNote() }
         }
         def(Topic.STORAGE, "Clear data", "Clear browsing data", "history cookies cache delete last hour day week time") {
             action(R.drawable.ic_delete, "Clear browsing data", { "The last hour, day, week, days you choose or all of it: history, cookies, the cache and more" }) { clearData() }
@@ -1153,41 +1165,28 @@ class SettingsActivity : AppCompatActivity() {
      */
     private fun card(): LinearLayout = GroupLayout(this)
 
-    // 3.0.4: group headings bolder (Colours, Address bar...). 3.0.5: the same as every list's headings
-    // (the scale's SECTION), lined up with the icons of the rows under them, with the one section rhythm.
-    private fun label(text: String) = Ui.text(this, Ui.Type.SECTION, text).apply {
-        setPadding(dp(Ui.ROW_INSET), dp(Ui.SECTION_ABOVE), dp(Ui.ROW_INSET), dp(Ui.SECTION_BELOW))
-    }
+    // 3.2.0: a group's heading as Chrome's (SettingsRows.heading): the grey section text, starting
+    // where the rows' text does; a page's first one sits closer under the bar.
+    private fun heading(text: String, first: Boolean) = SettingsRows.heading(this, text, first)
 
     private fun spacer() = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(Ui.GROUP_GAP)) }
 
-    /** The logo, the version and what Swift is made of. */
+    /** The logo, the version and what Swift is made of. 3.2.0: a row alone in a group of its own, in the rows' text sizes. */
     private fun aboutHeader(): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(Ui.ROW_INSET), dp(16), dp(Ui.ROW_INSET), dp(16))
-        // 3.0.4: rounded like a row alone in its group.
-        background = Ui.shape(this@SettingsActivity, color(R.color.card_bg), Ui.R_LARGE)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(8)
-            bottomMargin = dp(Ui.GROUP_GAP)
-        }
         addView(ImageView(this@SettingsActivity).apply { setImageDrawable(Ui.logo(this@SettingsActivity)) }, LinearLayout.LayoutParams(dp(52), dp(52)))
         addView(LinearLayout(this@SettingsActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), 0, 0, 0)
-            addView(TextView(this@SettingsActivity).apply {
-                text = "Swift ${BuildConfig.VERSION_NAME}"
-                Ui.size(this, Ui.Type.TITLE, keepFont = true)
-                setTypeface(Ui.medium(Ui.Type.TITLE))
-                setTextColor(color(R.color.text_primary))
-            })
-            addView(TextView(this@SettingsActivity).apply {
-                text = "Built on Firefox ${org.mozilla.geckoview.BuildConfig.MOZILLA_VERSION}, with uBlock Origin ${AdBlock.uboVersion}\nProfile: ${Profiles.current().name}"
-                Ui.size(this, Ui.Type.CAPTION)
-                setTextColor(color(R.color.text_secondary))
-                setPadding(0, dp(2), 0, 0)
-            })
+            addView(Ui.text(this@SettingsActivity, Ui.Type.TITLE, "Swift ${BuildConfig.VERSION_NAME}"))
+            addView(
+                Ui.text(
+                    this@SettingsActivity, Ui.Type.BODY_SECONDARY,
+                    "Built on Firefox ${org.mozilla.geckoview.BuildConfig.MOZILLA_VERSION}, with uBlock Origin ${AdBlock.uboVersion}\nProfile: ${Profiles.current().name}",
+                ).apply { setPadding(0, dp(2), 0, 0) },
+            )
         })
     }
 
@@ -1196,6 +1195,9 @@ class SettingsActivity : AppCompatActivity() {
      * there instead, so search finds settings by what their rows say.
      */
     private inner class Section(val card: LinearLayout, val refresh: MutableList<() -> Unit> = refreshers, val probe: StringBuilder? = null) {
+        /** 3.2.0: the notes that go under this group's rows (see [footer]); whoever shows the group puts them there. */
+        val footers = ArrayList<View>()
+
         /** For search: what a row would show. */
         private fun noted(title: String, summary: () -> String?): Boolean {
             val p = probe ?: return false
@@ -1211,33 +1213,35 @@ class SettingsActivity : AppCompatActivity() {
             card.addView(view)
         }
 
-        /** A row that opens something; its summary shows the current value. */
-        /** [icon]: a row whose icon follows a setting (the search engine's logo). */
+        /**
+         * A row that opens something; its summary shows the current value. 3.2.0: as Chrome's rows,
+         * with no icon in front and no arrow at the end: [iconRes], [badge] and [icon] (an icon that
+         * follows a setting: the search engine's logo) stay with each setting's description, undrawn.
+         */
+        @Suppress("UNUSED_PARAMETER")
         fun action(iconRes: Int, title: String, summary: () -> String?, badge: Boolean = false, icon: (() -> Int)? = null, onClick: () -> Unit) {
             if (noted(title, summary)) return
-            val (row, sub) = row(iconRes, title, summary(), badge)
-            if (icon != null) {
-                val image = row.getChildAt(0) as ImageView
-                refresh += { setRowIcon(image, icon(), badge) }
-            }
-            row.isClickable = true
-            Piece.attach(row, tappable = true)
-            row.setOnClickListener { onClick() }
-            row.addView(ImageView(this@SettingsActivity).apply {
-                setImageResource(R.drawable.ic_chevron_right)
-                imageTintList = ColorStateList.valueOf(color(R.color.text_secondary))
-            }, LinearLayout.LayoutParams(dp(20), dp(20)))
-            refresh += { setSummary(sub, summary()) }
-            add(row)
+            val row = row(title, summary())
+            row.view.isClickable = true
+            Piece.attach(row.view, tappable = true)
+            row.view.setOnClickListener { onClick() }
+            refresh += { setSummary(row.summary, summary()) }
+            add(row.view)
         }
 
+        @Suppress("UNUSED_PARAMETER")
         fun info(icon: Int, title: String, summary: () -> String?) {
             if (noted(title, summary)) return
-            val (row, sub) = row(icon, title, summary())
-            refresh += { setSummary(sub, summary()) }
-            add(row)
+            val row = row(title, summary())
+            refresh += { setSummary(row.summary, summary()) }
+            add(row.view)
         }
 
+        /**
+         * 3.2.0: the switch at the row's end, 16 dp from its edge and in the middle of its height, as
+         * Chrome's; [details], the longer explanation some switches have, behind an (i) before it.
+         */
+        @Suppress("UNUSED_PARAMETER")
         fun switch(
             icon: Int,
             title: String,
@@ -1248,34 +1252,26 @@ class SettingsActivity : AppCompatActivity() {
             onChange: (Boolean) -> Unit,
         ) {
             if (noted(title, summary)) return
-            val (row, sub) = row(icon, title, summary())
+            // The text keeps 16 dp from the switch; the (i), when there is one, brings room of its own.
+            val row = row(title, summary(), endRoom = if (details != null) Ui.XS else Ui.ROW_INSET)
+            val view = row.view
             if (details != null) {
-                val info = ImageButton(this@SettingsActivity).apply {
-                    setImageResource(R.drawable.ic_info)
-                    imageTintList = ColorStateList.valueOf(color(R.color.text_secondary))
-                    setBackgroundResource(borderless())
-                    contentDescription = "About $title"
-                    setPadding(dp(8), dp(8), dp(8), dp(8))
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    setOnClickListener {
-                        MaterialAlertDialogBuilder(this@SettingsActivity)
-                            .setTitle(title)
-                            .setMessage(details)
-                            .setPositiveButton(android.R.string.ok, null)
-                            .showImmersive()
-                    }
-                }
-                row.addView(info, LinearLayout.LayoutParams(dp(36), dp(36)))
-                // A near miss opens the explanation rather than flipping the switch beside it.
-                Ui.touchArea(info, row)
+                // A view of its own: a touch on it opens the explanation rather than flipping the switch beside it.
+                view.addView(SettingsRows.infoButton(this@SettingsActivity, title) {
+                    MaterialAlertDialogBuilder(this@SettingsActivity)
+                        .setTitle(title)
+                        .setMessage(details)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .showImmersive()
+                }, LinearLayout.LayoutParams(dp(SettingsRows.INFO_CELL), dp(SettingsRows.INFO_CELL)))
             }
             val sw = SlimSwitch(this@SettingsActivity)
             sw.setChecked(checked(), animate = false)
-            row.addView(sw, LinearLayout.LayoutParams(dp(46), dp(32)))
-            row.isClickable = true
-            Piece.attach(row, tappable = true)
-            row.accessibilityDelegate = SwitchRowAccessibility(sw)
-            row.setOnClickListener {
+            view.addView(sw, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            view.isClickable = true
+            Piece.attach(view, tappable = true)
+            view.accessibilityDelegate = SwitchRowAccessibility(sw)
+            view.setOnClickListener {
                 if (!enabled()) return@setOnClickListener
                 val on = !sw.isChecked
                 sw.setChecked(on, animate = true)
@@ -1285,21 +1281,21 @@ class SettingsActivity : AppCompatActivity() {
             }
             val update = {
                 sw.setChecked(checked(), animate = false)
-                setSummary(sub, summary())
+                setSummary(row.summary, summary())
                 val e = enabled()
                 // Not pressable while unavailable; its (i) button, a view of its own, still is.
-                row.isEnabled = e
+                view.isEnabled = e
                 // 3.0.3: a row that becomes available (or not) fades rather than jumps. 3.0.4: what is
                 // in it, not its piece, which stays as solid as its neighbours.
                 val a = if (e) 1f else Ui.DISABLED_ALPHA
-                for (i in 0 until row.childCount) {
-                    val c = row.getChildAt(i)
-                    if (row.isAttachedToWindow && c.alpha != a) Motion.anim(c, Motion.SHORT).alpha(a).start() else c.alpha = a
+                for (i in 0 until view.childCount) {
+                    val c = view.getChildAt(i)
+                    if (view.isAttachedToWindow && c.alpha != a) Motion.anim(c, Motion.SHORT).alpha(a).start() else c.alpha = a
                 }
             }
             update()
             refresh += update
-            add(row)
+            add(view)
         }
 
         fun custom(view: View) {
@@ -1309,6 +1305,25 @@ class SettingsActivity : AppCompatActivity() {
         /** 3.0: a row of its own made only when shown (not while search reads what rows say). */
         fun custom(make: () -> View) {
             if (probe == null) add(make())
+        }
+
+        /**
+         * 3.2.0: a note under this group's rows, as Chrome has them: grey text starting where the
+         * rows' text does, its links (SettingsRows.link) in the accent and underlined. [text] is asked
+         * again whenever the page refreshes; while it has nothing to say the note takes no room.
+         */
+        fun footer(text: () -> CharSequence?) {
+            // Not while search reads what rows say: settings are found by their rows' words, as before.
+            if (probe != null) return
+            val note = SettingsRows.footer(this@SettingsActivity, text() ?: "")
+            val update = {
+                val now = text() ?: ""
+                if (note.text.toString() != now.toString()) SettingsRows.showFooter(note, now)
+                note.visibility = if (now.isEmpty()) View.GONE else View.VISIBLE
+            }
+            update()
+            refresh += update
+            footers += note
         }
     }
 
@@ -1327,70 +1342,25 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * An icon in a soft holder (3.0.5: the one rounded square of every list; in the accent's soft
-     * colour for the main page's topics), a title and a summary of up to three lines.
+     * 3.2.0: a row as Chrome's (SettingsRows.row): its title and, under it, what is set, growing with
+     * longer text; no icon in front. [endRoom]: kept between the text and what is at the row's end.
      */
-    private fun row(icon: Int, title: String, summary: String?, badge: Boolean = false): Pair<LinearLayout, TextView> {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            // 3.0.5: 8 dp above and below (10 before), so a one-line row can be Ui.ROW_ONE_LINE tall with its 40 dp holder.
-            setPadding(dp(Ui.ROW_INSET), dp(8), dp(12), dp(8))
-        }
-        row.addView(ImageView(this).apply {
-            background = Ui.circle(if (badge) Ui.accentContainer(this@SettingsActivity) else color(R.color.surface_alt))
-            setPadding(dp(9), dp(9), dp(9), dp(9))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            setRowIcon(this, icon, badge)
-        }, LinearLayout.LayoutParams(dp(Ui.ICON_BOX), dp(Ui.ICON_BOX)))
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), 0, dp(8), 0)
-        }
-        texts.addView(TextView(this).apply {
-            // 3.0.10: in the search results, with the words searched for marked.
-            if (buildingResults) resultTexts[this] = title
-            text = marked(this, title)
-            // The regular weight, as the lists' row titles, in Swift's own font on every Android.
-            Ui.size(this, Ui.Type.SUBTITLE, keepFont = true)
-            typeface = Ui.typeface(Ui.Type.BODY)
-            setTextColor(color(R.color.text_primary))
-        })
-        val sub = TextView(this).apply {
-            Ui.size(this, Ui.Type.CAPTION)
-            maxLines = 3
-            ellipsize = TextUtils.TruncateAt.END
-            setTextColor(color(R.color.text_secondary))
-            setPadding(0, dp(2), 0, 0)
-        }
-        texts.addView(sub)
-        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        setSummary(sub, summary)
-        return row to sub
-    }
-
-    /** A row's icon in the text colour, or a search engine's logo in its own colours. */
-    private fun setRowIcon(image: ImageView, icon: Int, badge: Boolean) {
-        image.setImageResource(icon)
-        image.imageTintList = if (SearchEngine.isLogo(icon)) {
-            null
-        } else {
-            ColorStateList.valueOf(if (badge) Ui.onAccentContainer(this) else color(R.color.text_primary))
-        }
+    private fun row(title: String, summary: String?, endRoom: Int = 0): SettingsRows.Row {
+        val row = SettingsRows.row(this, "", endRoom = endRoom)
+        // 3.0.10: in the search results, with the words searched for marked.
+        if (buildingResults) resultTexts[row.title] = title
+        row.title.text = marked(row.title, title)
+        setSummary(row.summary, summary)
+        return row
     }
 
     /** The blocking levels side by side; the chosen one is explained below. */
     private fun levelChooser(target: MutableList<() -> Unit>): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.ROW_INSET), dp(14), dp(Ui.ROW_INSET), dp(12))
+            setPadding(dp(Ui.ROW_INSET), dp(16), dp(Ui.ROW_INSET), dp(16))
         }
-        val summary = TextView(this).apply {
-            Ui.size(this, Ui.Type.LABEL, keepFont = true)
-            typeface = Ui.typeface(Ui.Type.BODY)
-            setTextColor(color(R.color.text_secondary))
-            setPadding(dp(4), dp(10), dp(4), 0)
-        }
+        val summary = Ui.text(this, Ui.Type.BODY_SECONDARY, "").apply { setPadding(dp(4), dp(12), dp(4), 0) }
         val levels = AdLevel.entries
         val segments = Segmented(this, levels.map { it.label }, levels.indexOf(AdBlock.global)) { i ->
             AdBlock.setGlobal(levels[i])
@@ -1924,9 +1894,10 @@ class SettingsActivity : AppCompatActivity() {
     private inner class VpnRow(loc: com.swiftbrowser.vpn.Vpn.Location, chosen: String?) {
         var loc = loc
             private set
+        // 3.2.0: the lines under the country in the size of every row's second line.
         private val country = Ui.text(this@SettingsActivity, Ui.Type.BODY, loc.countryName)
-        private val server = Ui.text(this@SettingsActivity, Ui.Type.CAPTION, "")
-        private val state = Ui.text(this@SettingsActivity, Ui.Type.CAPTION, "")
+        private val server = Ui.text(this@SettingsActivity, Ui.Type.BODY_SECONDARY, "")
+        private val state = Ui.text(this@SettingsActivity, Ui.Type.BODY_SECONDARY, "")
         private val plainState = state.currentTextColor
 
         // 3.0: a visible "I extended it" when it needs extending.
@@ -3022,12 +2993,6 @@ class SettingsActivity : AppCompatActivity() {
         })
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(rows)
-        val note = TextView(this).apply {
-            Ui.size(this, Ui.Type.CAPTION)
-            setTextColor(color(R.color.text_secondary))
-            setPadding(0, dp(10), 0, 0)
-        }
-        box.addView(note)
         // What is yours to clear in the colours made from your accent; what can't get smaller in greys.
         val card = color(R.color.card_bg)
         val night = Palette.isNight(this)
@@ -3046,9 +3011,6 @@ class SettingsActivity : AppCompatActivity() {
             shown = numbers
             rows.minimumHeight = if (u == null) reserved else 0
             total.text = if (u == null) "Calculating…" else "Swift uses ${UrlUtils.formatBytes(u.total)}"
-            // Android's App info lists the cache on its own, outside its Total.
-            note.text = (if (u == null) "" else "Android's App info shows ${UrlUtils.formatBytes(u.androidTotal)} for Swift, plus the cache on its own line. ") +
-                "Most of the app is the browser itself and can't get smaller; the ad blocking files stay so blocking is fast. Old update files are deleted by themselves."
             rows.removeAllViews()
             if (u != null) {
                 val parts = listOf(
@@ -3090,6 +3052,14 @@ class SettingsActivity : AppCompatActivity() {
         refresh += update
         return box
     }
+
+    /**
+     * What goes with those numbers: Android's App info lists the cache on its own, outside its Total.
+     * 3.2.0: a note under the group, as Chrome has them (it was the last lines inside the card).
+     */
+    private fun storageNote(): String =
+        (usage?.let { "Android's App info shows ${UrlUtils.formatBytes(it.androidTotal)} for Swift, plus the cache on its own line. " } ?: "") +
+            "Most of the app is the browser itself and can't get smaller; the ad blocking files stay so blocking is fast. Old update files are deleted by themselves."
 
     /** Sites that stored data, biggest first; tapping one clears it. */
     private fun showSiteStorage() {

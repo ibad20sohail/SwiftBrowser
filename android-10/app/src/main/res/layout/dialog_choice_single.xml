@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.2.0: one choice of a radio list in a dialog (setSingleChoiceItems), as in Chrome's Material 3
+     dialogs: at least 56 dp tall, the radio button at the left (a 20 dp ring in its 32 dp picture, so
+     the ring starts where the dialog's title does, 24 dp in), then the choice in body text. Its text
+     style is the theme's (Swift.DialogChoice); Palette paints the ring in the accent chosen. -->
+<CheckedTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@android:id/text1"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="56dp"
+    android:gravity="start|center_vertical"
+    android:textAlignment="viewStart"
+    android:paddingStart="18dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
+    android:drawablePadding="16dp"
+    app:drawableStartCompat="?android:attr/listChoiceIndicatorSingle" />

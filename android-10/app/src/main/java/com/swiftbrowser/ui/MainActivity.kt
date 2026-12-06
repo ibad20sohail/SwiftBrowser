@@ -703,8 +703,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         updateToolbarExtras()
     }
 
-    /** 3.2.0: what [showBarButtons] last showed the buttons for: the same again touches no views. */
-    private var barButtonsShown: Any? = null
+    /** 3.2.0: what [showBarButtons] last showed the buttons for (null: newly arranged): the same again touches no views. */
+    private var barButtonsShown: ToolbarButtons.State? = null
 
     /**
      * 3.2.0: which of the bar's buttons show now, as in Chrome (ToolbarButtons.shows): New tab on pages
@@ -716,9 +716,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val l = toolbarLayout ?: return
         val tab = current ?: return
         val state = ToolbarButtons.State(home = tab.showsHome, incognito = tab.incognito, video = tab.media.isNotEmpty() && fullscreenTab == null)
-        val shown = l.encode() to state
-        if (shown == barButtonsShown) return
-        barButtonsShown = shown
+        if (state == barButtonsShown) return
+        barButtonsShown = state
         for (key in ToolbarButtons.places(l).all) {
             val show = ToolbarButtons.shows(key, l, state)
             val v = toolbarView(key)
@@ -1264,8 +1263,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         urlIcon = findViewById(R.id.url_icon)
         urlIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         urlIcon.contentDescription = "Site settings"
-        // 18 dp to look at (in a 24 dp box), 48 dp to tap (2.6).
-        Ui.touchArea(urlIcon, urlIcon.parent as android.view.ViewGroup)
+        // 18 dp to look at (in a 24 dp box), 48 dp to tap (2.6). 3.2.0: 40 dp, the pill's whole height
+        // and no further into the address than before (it now starts 32 dp into the pill).
+        Ui.touchArea(urlIcon, urlIcon.parent as android.view.ViewGroup, URL_ICON_TOUCH_DP)
         // The site's icon (or the warning that it isn't secure) opens that site's settings.
         // 3.2.0: Chrome's two sliders in its place on a secure page; a tap does the same.
         urlIcon.setOnClickListener {
@@ -1274,7 +1274,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             if (site == null) startEditing() else Sheets.siteSettings(this, site, tab)
         }
         Ui.pressable(urlIcon, Motion.PRESS_ICON, morph = false)
-        // 3.2.0: a tap anywhere on the pill (its round ends too) starts typing, not only one on its text.
+        // 3.2.0: a tap anywhere on the pill (its round ends too) starts typing, not only one on its text;
+        // without a click sound, as a tap on the text has none.
+        urlBox.isSoundEffectsEnabled = false
         urlBox.setOnClickListener { if (!editing) startEditing() }
         urlMic = findViewById(R.id.url_mic)
         urlScan = findViewById(R.id.url_scan)
@@ -5098,6 +5100,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
         /** 3.2.0: the room after the last of the suggestions (dp). */
         private const val SUGGESTIONS_END_DP = 8
+
+        /** 3.2.0: how big the place to tap the address's icon is (dp): the pill's height. */
+        private const val URL_ICON_TOUCH_DP = 40
 
         /** 3.0: how long (from Swift's start) a page waits for the ad blocker before Load now is offered. */
         private const val LOAD_NOW_AFTER_MS = 8000L

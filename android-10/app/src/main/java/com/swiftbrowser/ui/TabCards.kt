@@ -3,7 +3,7 @@ package com.swiftbrowser.ui
 import kotlin.math.roundToInt
 
 /**
- * 3.2.0: the shape of a tab's card in the tab grid, as measured in Chrome (dp): on a phone 360 dp
+ * 3.2.1: the shape of a tab's card in the tab grid, as measured in Chrome (dp): on a phone 360 dp
  * wide the grid is two cells of 172 by 234 dp, 8 dp from the screen's sides; a card is 8 dp inside
  * its cell (156 by 218 dp) with corners of 24 dp; under its 40 dp head the page's picture, 4 dp
  * inside the card's sides and bottom (148 by 174 dp), with corners of 12 dp at its top and, to

@@ -35,7 +35,7 @@ class ToolbarButtonsTest {
         assertEquals(listOf("share", "tabs"), l.right)
     }
 
-    /** 3.2.0: until the bar is arranged it has Chrome's buttons; a home button turned off before 2.2 stays off. */
+    /** 3.2.1: until the bar is arranged it has Chrome's buttons; a home button turned off before 2.2 stays off. */
     @Test
     fun beforeArrangingTheBarHasChromesButtons() {
         val l = ToolbarButtons.fromSaved(null) { true }
@@ -47,7 +47,7 @@ class ToolbarButtonsTest {
         assertEquals(listOf("new_tab", "tabs", "menu"), without.right)
     }
 
-    /** 3.2.0: a bar arranged before stays as arranged, the profile's button in it included. */
+    /** 3.2.1: a bar arranged before stays as arranged, the profile's button in it included. */
     @Test
     fun anArrangedBarStaysAsItWas() {
         val l = ToolbarButtons.fromSaved("profile,home|tabs,menu") { true }
@@ -65,7 +65,7 @@ class ToolbarButtonsTest {
         assertEquals(ToolbarButtons.MAX, ToolbarButtons.defaultLayout().size)
     }
 
-    // ------------------------------------------------------------------ 3.2.0: what the bar shows where
+    // ------------------------------------------------------------------ 3.2.1: what the bar shows where
 
     private fun shown(l: ToolbarButtons.Layout, home: Boolean = false, incognito: Boolean = false, video: Boolean = false): Pair<List<String>, List<String>> {
         val s = ToolbarButtons.State(home, incognito, video)

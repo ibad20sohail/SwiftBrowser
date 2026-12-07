@@ -40,7 +40,7 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
- * 3.2.0: Swift behind the phone's own lock (Settings → Privacy & security → Lock). Android's own
+ * 3.2.1: Swift behind the phone's own lock (Settings → Privacy & security → Lock). Android's own
  * question asks: a fingerprint or a face, or the phone's PIN, pattern or password. Swift only hears
  * "yes" or "no". Three settings, all off at first; LockRules says when each one locks:
  *  - "Lock Swift": every screen of Swift's is covered when Swift starts, or comes back after more
@@ -645,7 +645,7 @@ object AppLock {
     /**
      * "Lock saved passwords": asks, then [then] once unlocked (closed, the passwords don't open).
      * False when the setting is off or the phone has no screen lock: Settings' own check from before
-     * 3.2.0 goes on as it was.
+     * 3.2.1 goes on as it was.
      */
     fun forPasswords(a: Activity, then: () -> Unit): Boolean {
         if (!SwiftApp.prefs.lockPasswords || !hasScreenLock()) return false

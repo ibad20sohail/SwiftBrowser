@@ -138,7 +138,7 @@ object Engine {
             activityDelegate?.onStartActivityForResult(pending)
                 ?: GeckoResult.fromException(IllegalStateException("No activity"))
         }
-        // 3.2.0: notifications of the sites the user allowed.
+        // 3.2.1: notifications of the sites the user allowed.
         SiteNotifications.attach(app, runtime)
         applyPerformancePrefs(prefs)
         // 3.0: the extensions' process started again if the engine gives up on it (see Helper).
@@ -300,7 +300,7 @@ object Engine {
                 append("  $REDUCED_MOTION_PREF: 1\n")
             }
             // All tabs share one engine process for web pages on a 2 GB phone: each extra process
-            // costs 60-100 MB, which it doesn't have (Android then closes Swift). 3.2.0: two on a
+            // costs 60-100 MB, which it doesn't have (Android then closes Swift). 3.2.1: two on a
             // phone with more memory, as Firefox has (PhoneSize.pageProcesses).
             append("  dom.ipc.processCount: ${com.swiftbrowser.core.PhoneSize.pageProcesses(com.swiftbrowser.core.PhoneSize.totalMemory(app))}\n")
             // Background tabs share that process with the page on screen, so their scripts are held

@@ -69,7 +69,7 @@ object ColoursPanel {
     private class Preset(val label: String, val accent: Accent, val light: String, val dark: String)
 
     private val PRESETS = listOf(
-        // 3.2.0: what Swift starts with: the phone's own colours, as Chrome has them.
+        // 3.2.1: what Swift starts with: the phone's own colours, as Chrome has them.
         Preset("Your phone", Accent.PHONE, "white", "grey"),
         Preset("Classic", Accent.BLUE, "white", "grey"),
         Preset("Paper & teal", Accent.TEAL, "warm", "warm"),

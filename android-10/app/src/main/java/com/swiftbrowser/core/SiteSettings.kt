@@ -6,7 +6,7 @@ import com.swiftbrowser.adblock.AdBlock
 
 /**
  * What the user chose for one site (by its registrable domain, see UrlUtils.site): desktop
- * version, sound that starts by itself, location, notifications (3.2.0), its own Lite mode level. The ad-blocking level per site is kept by
+ * version, sound that starts by itself, location, notifications (3.2.1), its own Lite mode level. The ad-blocking level per site is kept by
  * AdBlock; together they make the site settings page.
  *
  * 3.0.1: what is chosen from an incognito tab (the `incognito` arguments) is kept in memory only and
@@ -20,7 +20,7 @@ object SiteSettings {
     enum class Location(val label: String) { ASK("Ask"), ALLOW("Allow"), BLOCK("Block") }
 
     /**
-     * 3.2.0: whether the site may send notifications (SiteNotifications). Always a saved choice:
+     * 3.2.1: whether the site may send notifications (SiteNotifications). Always a saved choice:
      * incognito tabs are refused without asking and choose nothing.
      */
     enum class Notifications(val label: String) { ASK("Ask"), ALLOW("Allow"), BLOCK("Block") }
@@ -42,7 +42,7 @@ object SiteSettings {
     /** 3.0.7: "site=level" entries: the site's own Lite mode level (NO_LITE's sites count as Off). */
     private const val LITE_LEVELS = "site_lite_level"
 
-    /** 3.2.0: the sites that may send notifications, and those that may not (and can't ask again). */
+    /** 3.2.1: the sites that may send notifications, and those that may not (and can't ask again). */
     private const val NOTIFY_ALLOW = "site_notifications_allow"
     private const val NOTIFY_BLOCK = "site_notifications_block"
     private val KEYS = listOf(DESKTOP, AUTOPLAY, LOCATION_ALLOW, LOCATION_BLOCK, NO_LITE, READER, DARK, NO_DARK, NOTIFY_ALLOW, NOTIFY_BLOCK)
@@ -204,7 +204,7 @@ object SiteSettings {
     /** How many sites may use the location without asking (saved), for the security status (3.0.1). */
     fun locationAllowedCount(): Int = set(LOCATION_ALLOW).size
 
-    /** 3.2.0: whether [site] may send notifications: Ask until the user answers the site's question, or chooses in its Site settings. */
+    /** 3.2.1: whether [site] may send notifications: Ask until the user answers the site's question, or chooses in its Site settings. */
     fun notifications(site: String?): Notifications {
         site ?: return Notifications.ASK
         return when (site) {
@@ -215,7 +215,7 @@ object SiteSettings {
     }
 
     /**
-     * 3.2.0: the engine keeps what a site was told, and pages read their permission from that, so it
+     * 3.2.1: the engine keeps what a site was told, and pages read their permission from that, so it
      * hears of every change here (SiteNotifications.syncEngine).
      */
     fun setNotifications(site: String, value: Notifications) {
@@ -251,7 +251,7 @@ object SiteSettings {
             AdBlock.setOverride(site, null, incognito = true)
             if (liteLevel(site) != null) setLiteLevel(site, null, incognito = true)
         } else {
-            // 3.2.0: the engine hears when a notifications choice goes (see setNotifications).
+            // 3.2.1: the engine hears when a notifications choice goes (see setNotifications).
             val notified = notifications(site) != Notifications.ASK
             for (key in KEYS) put(key, site, false)
             if (notified) com.swiftbrowser.engine.SiteNotifications.syncEngine()
@@ -282,7 +282,7 @@ object SiteSettings {
             when (key) {
                 LOCATION_ALLOW -> setLocation(s.site, Location.ALLOW, incognito)
                 LOCATION_BLOCK -> setLocation(s.site, Location.BLOCK, incognito)
-                // 3.2.0: never an incognito choice.
+                // 3.2.1: never an incognito choice.
                 NOTIFY_ALLOW -> if (!incognito) setNotifications(s.site, Notifications.ALLOW)
                 NOTIFY_BLOCK -> if (!incognito) setNotifications(s.site, Notifications.BLOCK)
                 else -> put(key, s.site, true, incognito)

@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: the rest of an address after its site, as the address pill shows it (AddressText). */
+/** 3.2.1: the rest of an address after its site, as the address pill shows it (AddressText). */
 class AddressTextTest {
     @Test
     fun theRestIsWhatFollowsTheSite() {

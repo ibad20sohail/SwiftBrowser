@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: where the address pill is in the bar, on a page, while typing and between the two (BarMaths). */
+/** 3.2.1: where the address pill is in the bar, on a page, while typing and between the two (BarMaths). */
 class BarMathsTest {
     /** The phone the bar was measured on: 360 by 56 dp at two pixels a dp. */
     private val density = 2f

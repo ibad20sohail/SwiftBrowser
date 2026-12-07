@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: the tab grid's panes, and what it shows in each (SwitcherPanes). */
+/** 3.2.1: the tab grid's panes, and what it shows in each (SwitcherPanes). */
 class SwitcherPanesTest {
     @Test
     fun theGridOpensOnThePaneOfTheOpenTab() {

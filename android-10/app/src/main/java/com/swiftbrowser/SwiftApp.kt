@@ -48,7 +48,7 @@ class SwiftApp : Application() {
         com.swiftbrowser.ui.Looks.start()
         // Phones with plenty of memory and a graphics chip that draws fast show sites as designed.
         prefs.autoSitesAsDesigned = !GpuInfo.isSlowChip(GpuInfo.renderer(this)) && totalMemory() >= 3_500_000_000L
-        // 3.2.0: and keep more tabs loaded (2 on a 2 GB phone, 4 on a 4 GB one).
+        // 3.2.1: and keep more tabs loaded (2 on a 2 GB phone, 4 on a 4 GB one).
         prefs.autoLiveTabs = com.swiftbrowser.core.PhoneSize.defaultLiveTabs(totalMemory())
         // 3.0.8: sign-ins to sites a restored backup brought, into the engine's file before it reads it.
         com.swiftbrowser.core.BackupSecrets.importAtStart(this)
@@ -75,7 +75,7 @@ class SwiftApp : Application() {
         com.swiftbrowser.core.Storage.trimOwnCache(this)
         // Swift for Android 10: a passwords file exported more than an hour ago goes.
         com.swiftbrowser.ui.ExportUi.clean(this)
-        // 3.2.0: Swift, its incognito tabs and its saved passwords behind the phone's fingerprint or screen lock, when set to.
+        // 3.2.1: Swift, its incognito tabs and its saved passwords behind the phone's fingerprint or screen lock, when set to.
         com.swiftbrowser.ui.AppLock.start(this)
         // 3.0.2: whether any of Swift's screens shows (the browser, Settings, Files, the player...).
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
@@ -156,7 +156,7 @@ class SwiftApp : Application() {
         }
     }
 
-    /** 3.2.0: the phone turned light or dark: Swift follows when it is set to (Looks.SYSTEM). */
+    /** 3.2.1: the phone turned light or dark: Swift follows when it is set to (Looks.SYSTEM). */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         // Only the main process has the browser (see onCreate).
@@ -233,7 +233,7 @@ class SwiftApp : Application() {
         var messageAfterThemeChange: String? = null
 
         /**
-         * 3.2.0: with "System default" Swift's screens follow the phone by themselves; with the
+         * 3.2.1: with "System default" Swift's screens follow the phone by themselves; with the
          * other choices Swift says light or dark, whatever the phone is.
          */
         fun applyNightMode(dark: Boolean) {

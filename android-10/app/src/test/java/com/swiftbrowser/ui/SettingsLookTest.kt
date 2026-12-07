@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: Settings in Chrome's sizes and order (SettingsLook), against what was measured on Chrome 158. */
+/** 3.2.1: Settings in Chrome's sizes and order (SettingsLook), against what was measured on Chrome 158. */
 class SettingsLookTest {
     /** Every topic Settings has, by its name in the code, in the order they are written there. */
     private val topics = listOf("LOOK", "NEWS", "BROWSING", "ADBLOCK", "SPEED", "VIDEO", "DOWNLOADS", "PRIVACY", "VPN", "STORAGE", "ABOUT")

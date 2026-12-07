@@ -83,7 +83,7 @@ class RowCornersTest {
 
     @Test
     fun aGroupsCornersAreChromes() {
-        // 3.2.0: 16 dp on a group's outside, 4 dp between its rows, as Chrome's Settings (Piece draws rows with these).
+        // 3.2.1: 16 dp on a group's outside, 4 dp between its rows, as Chrome's Settings (Piece draws rows with these).
         assertEquals(16, Ui.R_MEDIUM)
         assertEquals(4, Ui.R_XSMALL)
         // Rows of one line and of two: 56 and 72 dp.
@@ -93,7 +93,7 @@ class RowCornersTest {
 
     @Test
     fun theRadiiOfEachKind() {
-        // 3.2.0: with the sizes rows are drawn in now (they were 24 and 8).
+        // 3.2.1: with the sizes rows are drawn in now (they were 24 and 8).
         val l = Ui.R_MEDIUM.toFloat()
         val s = Ui.R_XSMALL.toFloat()
         assertArrayEquals(floatArrayOf(l, l, l, l, l, l, l, l), RowCorners.radii(RowCorners.SINGLE, l, s), 0f)

@@ -18,7 +18,7 @@ object HelperRules {
      * checked again in Kotlin: only from Google's own https pages, never from incognito. 3.0.4:
      * "theme-color", the colour a page asks for its bar (only ever a colour for the address bar).
      * 3.0.11: "address-form", an address a page's form sent (only ever offered to the user to save).
-     * 3.2.0: "video-size", that a video plays in the frame and its size (only ever whether leaving Swift
+     * 3.2.1: "video-size", that a video plays in the frame and its size (only ever whether leaving Swift
      * takes it into picture-in-picture's small window, and the window's shape within what Android allows).
      */
     private val FROM_PAGES = setOf(
@@ -28,7 +28,7 @@ object HelperRules {
 
     /**
      * 3.0.4: reader view's own: where it was read to, and its Aa button (Swift's panel for its look).
-     * 3.2.0: "reader-shown", its article is on show (the menu's "Listen to this page" then has it read aloud).
+     * 3.2.1: "reader-shown", its article is on show (the menu's "Listen to this page" then has it read aloud).
      */
     private val FROM_READER = setOf("reader-place", "reader-style", "reader-shown")
 

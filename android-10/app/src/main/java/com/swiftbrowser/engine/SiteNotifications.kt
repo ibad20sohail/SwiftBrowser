@@ -33,7 +33,7 @@ import org.mozilla.geckoview.WebNotification
 import org.mozilla.geckoview.WebNotificationDelegate
 
 /**
- * 3.2.0: notifications of websites. A site the user allowed (it asks once, see TabDelegates; the
+ * 3.2.1: notifications of websites. A site the user allowed (it asks once, see TabDelegates; the
  * choice is in its Site settings) shows its notifications as Android's, in "Site notifications".
  *
  * They come from the site's page while it is loaded in a tab and Swift is running: on screen, or in
@@ -322,7 +322,7 @@ object SiteNotifications : WebNotificationDelegate {
      * just opened, which it hands over with every page (TabDelegates). The ones about notifications
      * are made to say what Site settings says for their site: its Allow, its Block, or nothing, so
      * that the site can ask. That also puts right what older versions and a restored backup leave
-     * behind: before 3.2.0 every site that asked was refused, and the engine still remembers each
+     * behind: before 3.2.1 every site that asked was refused, and the engine still remembers each
      * of them as blocked.
      */
     fun keepInStep(perms: List<ContentPermission>?) {

@@ -19,7 +19,7 @@ import com.swiftbrowser.tabs.TabManager
 
 /**
  * "Continue" on the home page (2.3): videos and articles left half-way, as a row of cards that
- * scrolls sideways. Hidden while there is nothing to continue. 3.2.0: in a card of its own, as
+ * scrolls sideways. Hidden while there is nothing to continue. 3.2.1: in a card of its own, as
  * Chrome's new tab page has its parts (the same card as the shortcuts'), its small heading inside.
  */
 class ContinueRow(
@@ -42,7 +42,7 @@ class ContinueRow(
         background = Ui.shape(context, Ui.color(context, R.color.home_card_bg), Ui.R_LARGE)
         clipToOutline = true
         setPadding(0, dp(Ui.L), 0, dp(Ui.L))
-        // 3.2.0: the heading of a group of things, inside the card (it stood on the page, bold).
+        // 3.2.1: the heading of a group of things, inside the card (it stood on the page, bold).
         addView(Ui.text(context, Ui.Type.SECTION, "Continue", lines = 1), LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(Ui.ROW_INSET)
             marginEnd = dp(Ui.ROW_INSET)
@@ -57,7 +57,7 @@ class ContinueRow(
         }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    /** 3.2.0: not on this page (an incognito tab's): hidden, and cards being read for it are dropped rather than shown there. */
+    /** 3.2.1: not on this page (an incognito tab's): hidden, and cards being read for it are dropped rather than shown there. */
     fun hide() {
         generation++
         visibility = GONE
@@ -78,7 +78,7 @@ class ContinueRow(
         val cardsNow = items.filter { !Unfinished.isHidden(it) }
         val keys = cardsNow.map { it.url + it.progress }
         if (keys == shown && cards.childCount == cardsNow.size) {
-            // 3.2.0: the same cards as before an incognito tab's page hid them: they are back (the card stayed hidden).
+            // 3.2.1: the same cards as before an incognito tab's page hid them: they are back (the card stayed hidden).
             if (cardsNow.isNotEmpty()) visibility = VISIBLE
             return
         }
@@ -136,7 +136,7 @@ class ContinueRow(
     private fun card(item: Unfinished.Item): View = LinearLayout(context).apply {
         tag = item
         orientation = VERTICAL
-        // 3.0.5: tile_bg. 3.2.0: a step off the card it stands in now, as the shortcuts' round holders are,
+        // 3.0.5: tile_bg. 3.2.1: a step off the card it stands in now, as the shortcuts' round holders are,
         // with corners a step smaller than that card's.
         background = Ui.shape(context, Ui.color(context, R.color.tile_bg), Ui.R_MEDIUM)
         foreground = Ui.ripple(context, null, Ui.R_MEDIUM)

@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 3.2.0: the new tab page's numbers (HomeMeasures) add up to the places measured on Chrome 158, on
+ * 3.2.1: the new tab page's numbers (HomeMeasures) add up to the places measured on Chrome 158, on
  * a phone 360 dp wide with Chrome's 56 dp address bar: all in dp, from the screen's left and from
  * the page's top (the address bar's lower edge).
  */

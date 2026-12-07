@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: the small window over another app (Custom Tabs): where a link opens, its bar, links to apps. */
+/** 3.2.1: the small window over another app (Custom Tabs): where a link opens, its bar, links to apps. */
 class CustomTabRulesTest {
     private val white = 0xFFFFFFFF.toInt()
     private val black = 0xFF000000.toInt()

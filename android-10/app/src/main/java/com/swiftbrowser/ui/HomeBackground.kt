@@ -32,7 +32,7 @@ import java.io.FileOutputStream
  *   veil of the page colour, so the shortcuts and texts on it stay readable.
  *
  * Never in incognito. Only the choice goes into backups (a picture is too big for them).
- * 3.2.0: on Chrome's new tab page the shortcuts, Continue and the stories are in cards, which keep
+ * 3.2.1: on Chrome's new tab page the shortcuts, Continue and the stories are in cards, which keep
  * their fills over it; only Swift's name by the logo and the news' heading still stand straight on it.
  */
 object HomeBackground {

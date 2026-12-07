@@ -10,7 +10,7 @@ import com.swiftbrowser.news.Story
 import com.swiftbrowser.tabs.TabManager
 
 /**
- * 3.2.0: what the new tab page's own buttons do in the browser's screen: the two round buttons under
+ * 3.2.1: what the new tab page's own buttons do in the browser's screen: the two round buttons under
  * the search box, the search box's QR button, and a story's share button and ⋮ menu. They go
  * straight to what the browser's screen has already (as the menu's buttons do), so nothing had to be
  * added there.

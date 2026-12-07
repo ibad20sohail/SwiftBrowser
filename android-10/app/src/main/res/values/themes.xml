@@ -34,7 +34,7 @@
         <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="bottomSheetDialogTheme">@style/Theme.Swift.BottomSheet</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Swift.Dialog</item>
-        <!-- 3.2.0: screens open and close with Android's own motion, as Chrome's do (Swift.WindowAnimations is no longer set here). -->
+        <!-- 3.2.1: screens open and close with Android's own motion, as Chrome's do (Swift.WindowAnimations is no longer set here). -->
         <!-- Every Material button is pressed the same way (res/animator/swift_press). -->
         <item name="materialButtonStyle">@style/Swift.Button</item>
         <item name="materialButtonOutlinedStyle">@style/Swift.Button.Outlined</item>
@@ -204,7 +204,7 @@
         <item name="cornerSizeBottomRight">0dp</item>
     </style>
 
-    <!-- Dialogs: Swift's surface colour. 3.2.0: Material 3's dialog as Chrome has it: 28 dp corners,
+    <!-- Dialogs: Swift's surface colour. 3.2.1: Material 3's dialog as Chrome has it: 28 dp corners,
          the title 24 sp in the regular weight, text buttons in the accent, lists of choices with rows
          56 dp tall and the radio button at the left (every dialog in Swift takes its look from here
          and from Palette.dialogBackground). -->
@@ -226,7 +226,7 @@
         <item name="buttonBarNeutralButtonStyle">@style/Swift.DialogButton</item>
     </style>
 
-    <!-- 2.1: plain lists (setItems) in normal text too. 3.2.0: lists of choices as Chrome's Material 3
+    <!-- 2.1: plain lists (setItems) in normal text too. 3.2.1: lists of choices as Chrome's Material 3
          dialogs have them: rows 56 dp tall, the radio button (or the tick box) at the left. -->
     <style name="Swift.AlertDialog" parent="MaterialAlertDialog.Material3">
         <item name="listItemLayout">@layout/dialog_list_item</item>
@@ -240,13 +240,13 @@
         <item name="android:letterSpacing">0</item>
     </style>
 
-    <!-- 3.2.0: Material 3's 28 dp corners, as Chrome's dialogs (Ui.R_XLARGE; they were 24). -->
+    <!-- 3.2.1: Material 3's 28 dp corners, as Chrome's dialogs (Ui.R_XLARGE; they were 24). -->
     <style name="Swift.DialogShape" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">28dp</item>
     </style>
 
-    <!-- 3.2.0: a dialog's title as Chrome's: the type scale's HEADLINE, 24 sp in the regular weight
+    <!-- 3.2.1: a dialog's title as Chrome's: the type scale's HEADLINE, 24 sp in the regular weight
          (it was the TITLE size in bold). -->
     <style name="Swift.DialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
         <item name="android:textSize">@dimen/text_headline</item>
@@ -261,7 +261,7 @@
         <item name="android:textColor">@color/text_secondary</item>
     </style>
 
-    <!-- 3.2.0: text buttons in the accent, in the type scale's LABEL (14 sp medium), as Material 3's
+    <!-- 3.2.1: text buttons in the accent, in the type scale's LABEL (14 sp medium), as Material 3's
          and Chrome's dialogs have them (they were 16 sp). -->
     <style name="Swift.DialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
         <item name="android:textSize">@dimen/text_label</item>

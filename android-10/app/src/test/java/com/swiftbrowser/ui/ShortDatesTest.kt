@@ -58,7 +58,7 @@ class ShortDatesTest {
         assertEquals("09:05", dates.text(at(2026, Calendar.NOVEMBER, 5, 9, 5), now))
     }
 
-    // ------------------------------------------------------------------ 3.2.0: Chrome's day headings
+    // ------------------------------------------------------------------ 3.2.1: Chrome's day headings
 
     @Test
     fun theTimeAloneForARowUnderItsDaysHeading() {

@@ -7,7 +7,7 @@ import com.swiftbrowser.R
  * 3.0.4: Swift's icons are Google's Material Symbols (rounded), outlined, and filled while what
  * they stand for is on or chosen, as in Google's own apps. This pairs an icon with its filled
  * one, for the places that show both states with the same icon: the address bar's VPN, a pinned
- * or kept tab (3.2.0: the menu's rows have Chrome's tick boxes instead).
+ * or kept tab (3.2.1: the menu's rows have Chrome's tick boxes instead).
  */
 object OnIcons {
     /** [icon] while on: its filled version, or [icon] itself if it has none (a cross, an arrow). */

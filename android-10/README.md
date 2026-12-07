@@ -4,13 +4,17 @@ A lightweight Android browser with uBlock Origin and a VPN built in, for Android
 It is Swift for Android 7 (`../android-7`) without its file manager, media player and document
 viewer: downloaded files, videos, music and documents open in the apps on your phone.
 
+From 3.2.1 it looks and moves like Chrome: the same address bar, menu, tab grid, new tab page,
+Settings, History, Bookmarks and Downloads, in your phone's own colours and light or dark as your
+phone is.
+
 ## Download
 
-Swift 3.1.0 for Android 10 and newer comes in two files:
+Swift 3.2.1 for Android 10 and newer comes in two files:
 
-- **[Swift-Android10-64bit-3.1.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.1.0-android10/Swift-Android10-64bit-3.1.0.apk)**
+- **[Swift-Android10-64bit-3.2.1.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.1-android10/Swift-Android10-64bit-3.2.1.apk)**
   (64-bit ARM, about 209 MB): for almost every Android 10 phone.
-- **[Swift-Android10-3.1.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.1.0-android10/Swift-Android10-3.1.0.apk)**
+- **[Swift-Android10-3.2.1.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.1-android10/Swift-Android10-3.2.1.apk)**
   (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
 
 Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift
@@ -22,20 +26,25 @@ updates itself (Settings → About Swift → Check for updates) with the release
 ### Browsing
 
 - **Firefox engine** (GeckoView 160), kept up to date with Firefox's releases.
-- **Address bar** at the top or the bottom of the screen. While reading it shows the site's name
-  and icon (tap it for the site's settings), in the website's own colour when it has one; an open
-  red lock warns about sites that aren't secure. While you type it completes addresses and suggests,
-  in groups, search suggestions, your open tabs, bookmarks and history, and offers a link you just
-  copied. Hold the address for Paste and go, Copy, Share and Edit.
+- **Address bar** as Chrome's, at the top or the bottom of the screen: Home, the address in a round
+  box, New tab, the tabs and the three-dot menu. While reading, the box shows the site's name and
+  the rest of the address softer, with the site controls icon in front (tap it for the site's
+  settings), in the website's own colour when it has one; an open red lock warns about sites that
+  aren't secure. While you type, the box grows across the bar and suggests, in cards: the page you
+  are on (share, copy, edit), your most visited sites, search suggestions, your open tabs,
+  bookmarks and history, and a link you just copied. Hold the address for Paste and go, Copy,
+  Share and Edit.
 - **More room for the page**: the bar slides away and back with your finger as you scroll, a swipe
   on it can hide it, and full screen hides the phone's own bars too. When they come back for the
   keyboard, Swift glides out of their way and back, instead of jumping.
-- **Address bar buttons**: up to 4 on either side of the address, arranged by dragging: profile,
-  home, tabs, menu, new tab, reload, share, bookmark, VPN and Scan QR.
+- **Address bar buttons**: Chrome's to start with, and up to 4 on either side of the address,
+  arranged by dragging: profile, home, tabs, menu, new tab, reload, share, bookmark, VPN and Scan
+  QR. The new tab page always shows the profile's button.
 - **Search**: Google, DuckDuckGo, Bing, Startpage or a search engine of your own, with suggestions
   and its logo in the address bar.
-- **Home page**: a search box (with voice search and QR codes) that slides into the address bar,
-  up to 15 shortcuts you can arrange, what you left half-way, and the news, in the order you choose
+- **New tab page** as Chrome's: the logo, a big search box (with voice search and QR codes) that
+  slides into the address bar, Bookmarks and Incognito buttons, a card with one row of up to 15
+  shortcuts you can arrange, what you left half-way, and the news, in the order you choose
   and over a soft gradient or a picture of your own, with a slider for how clear the picture is. The picture or gradient runs behind a see-through address bar, and the text and buttons on it take whichever colour reads.
   Colours can be taken from that picture. Once you scroll past the search box it moves up into the
   address bar, and an ↑ button brings you back to the top.
@@ -45,10 +54,15 @@ updates itself (Settings → About Swift → Check for updates) with the release
   pictures load only as they come on screen, and it can be turned off.
 - **Continue**: long videos and articles you left half-way, newest first, with how far
   you got. Hold a card to remove it.
-- **Menu (≡)** that slides up from the bottom: the page and its site settings, the main actions,
-  then pages of buttons you arrange yourself: hold one to move it or hide it. Among them: Tap to
-  hide, Sleep timer, Scan QR, Text size, Translate, Find, Desktop site, Save offline, the page's QR
-  code and Quit.
+- **Menu (⋮)** as Chrome's: it grows out of the three dots, with Back, Forward, Bookmark,
+  Download and Refresh across the top, then Chrome's rows (New tab, New Incognito tab, History,
+  Delete browsing data, Site controls, Downloads, Bookmarks, Recent tabs, Zoom, Share, Find in
+  page, Translate, Listen to this page, Reading mode, Add to Home screen, Desktop site) and Swift's
+  own: Ad blocking, Lite mode, VPN, Dark mode, Full screen, Save offline, Hide an ad, the page's QR
+  code, Scan a QR code, Playback speed, Sleep timer, Close all tabs and Quit.
+- **Default browser** (Settings → Browsing & tabs): make Swift the browser that opens your links.
+  Apps that ask for it get **a small Swift window over them** for a link, with Open in Swift, and
+  text you select in other apps has **Search with Swift**.
 - **Long press** on a link, picture or video: what it is, the main actions as big buttons (new,
   background or incognito tab, share; for pictures open, save, share, copy) and the rest as rows.
   **Preview** shows a link's page in a sheet without opening a tab, and **Search this picture**
@@ -59,9 +73,10 @@ updates itself (Settings → About Swift → Check for updates) with the release
   aloud, marking the paragraph, also with the screen off.
 - **Translate**: pages are translated on the phone itself, and nothing is sent anywhere. Each
   language downloads once (about 20 MB).
-- **Site settings** for each site: desktop mode, sound that starts by itself, location, ad-blocking
-  level, Lite mode, dark page, text size, always open in reader view, and clearing its cookies and
-  data. **Dark pages on every site** (Settings → Look & screen) turns all sites dark at once; a site's
+- **Site settings** for each site: desktop mode, sound that starts by itself, location,
+  notifications, ad-blocking level, Lite mode, dark page, text size, always open in reader view, and
+  clearing its cookies and data. **Site notifications**: a site asks first, and those you allow
+  notify you while Swift is running (it has no push service, so a closed Swift gets nothing). **Dark pages on every site** (Settings → Look & screen) turns all sites dark at once; a site's
   own switch can keep it light.
 - **History** by day, with search and Delete day. **Bookmarks** with folders, search, and import from
   and export to Chrome or Firefox. Removing things can be undone while its message shows.
@@ -74,8 +89,9 @@ updates itself (Settings → About Swift → Check for updates) with the release
 
 ### Tabs
 
-- A **grid with page previews**, or a compact list. The open tab shrinks into its card and grows
-  back when you pick one.
+- A **grid with page previews** as Chrome's (a New tab button, a switch between tabs, tab groups
+  and incognito tabs, a search box, the open tab's card in the accent colour), or a compact list.
+  The open tab shrinks into its card and grows back when you pick one.
 - **Groups**: drag a tab onto another to group them. Name them, give them a colour, and switch
   between a group's tabs from a strip by the address bar.
 - **Pin** a tab (it comes first and stays when you close all), **mute** a tab playing sound, and
@@ -85,8 +101,9 @@ updates itself (Settings → About Swift → Check for updates) with the release
   with their back history.
 - Swipe sideways on the address bar to change tab. Double-tap the tab button for the tab you were
   on before; hold it for New tab, New incognito tab, Close this tab and Recent tabs.
-- **How many tabs stay ready to open instantly** is your choice (1 to 10). The others show their last
-  picture straight away and load again when opened.
+- **How many tabs stay ready to open instantly** is your choice (1 to 10; to start with 2 on a
+  2 GB phone, 4 on a 4 GB one, then 6 and 8). The others show their last picture straight away and
+  load again when opened.
 - **Profiles**: each has its own Google login, cookies, history, bookmarks and tabs, and shows
   the Google account signed in to it.
 - **Incognito tabs**: no history, and cookies, site data and site settings changed in them go away
@@ -115,6 +132,8 @@ updates itself (Settings → About Swift → Check for updates) with the release
 - **Continue watching** where you left off, even after a reload.
 - **Sleep timer**: stops after 15 to 90 minutes or at the end of the video, fading the sound out.
 - Playback speed from 0.5x to 3x. Sites get H.264 video, which the phone's hardware can play.
+- **Picture-in-picture**: leave Swift while a video with sound plays and it carries on in a small
+  window, filling it, with Pause and Play; closing the window pauses it.
 
 ### Downloads and torrents
 
@@ -131,6 +150,8 @@ updates itself (Settings → About Swift → Check for updates) with the release
   connections. They pause on low battery and while Swift's VPN is on.
 ### Privacy and security
 
+- **Lock** (Settings → Privacy & security): incognito tabs when you leave Swift, saved passwords,
+  or all of Swift, opened with your fingerprint, face or screen lock.
 - **Secure connections**: each site's protected version when it has one.
 - **Private site lookups**: your internet provider can't see which sites you visit (Cloudflare,
   Quad9 or Google).
@@ -178,10 +199,12 @@ VPN. Only Swift's traffic goes through it; other apps keep their own connection.
 - **The logo** is a globe with a fast orbit: in Swift in your accent colour, white on dark as the app icon.
 - **Google Sans Flex** (one variable font) for all of Swift's own text, Android's and Material's parts too, and one icon style, Google's Material Symbols
   Rounded: outlined, filled when something is on.
-- **Light, dark, or dark at night** (7 pm to 7 am), changing with a smooth fade. Sites that support
+- **As your phone is** (light or dark with Android's dark theme, the choice Swift starts with),
+  light, dark, or dark at night (7 pm to 7 am), changing with a smooth fade. Sites that support
   dark mode follow it, and a dark page can be turned on for those that don't.
-- **Colours**: 12 accent colours or your own, the main colour of each mode, ready-made mixes, and
-  colours taken from your home page's picture or your wallpaper (Material You's on Android 12 and later).
+- **Colours**: your phone's own to start with, as in Chrome (its wallpaper colours on Android 12
+  and later, Chrome's blue before); or 12 accent colours or your own, the main colour of each mode,
+  ready-made mixes, and colours taken from your home page's picture.
 - **Night light**: a warm layer over Swift, pages and videos too.
 - **Start-up screen** in your colours, with the logo, when Swift opens on the home page; on a site
   the browser shows at once.
@@ -190,7 +213,7 @@ VPN. Only Swift's traffic goes through it; other apps keep their own connection.
 
 ### Speed on older phones
 
-- **Lite mode** in five levels, for all sites and for each site (≡ menu → Lite), each adding to
+- **Lite mode** in five levels, for all sites and for each site (⋮ → Lite mode), each adding to
   the one before: **Off** (sites exactly as designed; where phones with 4 GB of memory or more
   start), **Low** (no frosted glass, less motion, lighter YouTube and TheFlixer; where other phones
   start), **Medium** (no animations, shadows, blur or filters), **High** (GIFs and sites' silent
@@ -201,7 +224,10 @@ VPN. Only Swift's traffic goes through it; other apps keep their own connection.
 - **Battery saver**: below a level you choose, or with your phone's battery saver, Swift uses Lite
   mode Medium or higher, keeps only the open tab loaded and loads no pictures on mobile data.
 - **Data saver**: on mobile data, pages load without pictures. **Data used** shows each day.
-- **Memory**: one engine process for all tabs, decoded pictures capped at 48 MB, and when memory
+- **Keep Swift running** (Settings → Speed, data & battery → Battery): asks Android to leave Swift
+  running in the background so downloads and music carry on, and on Xiaomi, Redmi and POCO phones
+  opens Autostart and the app's battery saver too.
+- **Memory**: one engine process for all tabs (two on phones with more than 2 GB), decoded pictures capped at 48 MB, and when memory
   runs low, or a minute after Swift goes to the background, only the open or playing tab and those
   you keep loaded stay. Swift checks the phone's memory every 2 seconds and frees some (other pages,
   its own pictures, the engine's caches) before it runs out; on 2 GB phones a playing video keeps
@@ -213,7 +239,7 @@ VPN. Only Swift's traffic goes through it; other apps keep their own connection.
 
 ### Settings and backup
 
-- **Settings** in plain words, in eleven topics that show what is set in each, with a search box
+- **Settings** in plain words, laid out as Chrome's, in eleven topics that show what is set in each, with a search box
   that understands everyday words ("battery", "ads", "music") and marks the words you typed.
 - **Back up and restore** settings, profiles, bookmarks, history, open tabs and groups, and site
   settings in one file. Saved passwords and sign-ins to sites can be

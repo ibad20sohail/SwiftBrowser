@@ -13,7 +13,7 @@ import java.util.Locale
  * today, "5 Nov" for this year, "5 Nov 2025" for older years. Long dates (a file's details) stay as
  * they are.
  *
- * 3.2.0: and the day headings of History and Downloads as Chrome words them ("Today - 7 Dec 2026",
+ * 3.2.1: and the day headings of History and Downloads as Chrome words them ("Today - 7 Dec 2026",
  * "Yesterday", "5 Dec 2026"), with the time alone for a row under its day's heading.
  *
  * One per screen: its formatters and calendars are reused, so a long list doesn't make new ones for
@@ -41,10 +41,10 @@ class ShortDates internal constructor(private val timeOfDay: DateFormat, locale:
         return format.format(Date(time))
     }
 
-    /** 3.2.0: the time of day alone ("14:05"), for a row whose day its heading says; null when it isn't known. */
+    /** 3.2.1: the time of day alone ("14:05"), for a row whose day its heading says; null when it isn't known. */
     fun time(time: Long): String? = if (time <= 0) null else timeOfDay.format(Date(time))
 
-    /** 3.2.0: when the day [time] is in began, by the phone's clock. */
+    /** 3.2.1: when the day [time] is in began, by the phone's clock. */
     fun dayStart(time: Long): Long {
         thenCalendar.timeInMillis = time
         thenCalendar.set(Calendar.HOUR_OF_DAY, 0)
@@ -54,7 +54,7 @@ class ShortDates internal constructor(private val timeOfDay: DateFormat, locale:
         return thenCalendar.timeInMillis
     }
 
-    /** 3.2.0: when the day after [time]'s begins (a day is 23 or 25 hours long when the clocks change). */
+    /** 3.2.1: when the day after [time]'s begins (a day is 23 or 25 hours long when the clocks change). */
     fun dayEnd(time: Long): Long {
         thenCalendar.timeInMillis = dayStart(time)
         thenCalendar.add(Calendar.DAY_OF_YEAR, 1)
@@ -62,7 +62,7 @@ class ShortDates internal constructor(private val timeOfDay: DateFormat, locale:
     }
 
     /**
-     * 3.2.0: which day [time] is in, seen from [now]: [TODAY], [YESTERDAY] or [ANOTHER] (any earlier
+     * 3.2.1: which day [time] is in, seen from [now]: [TODAY], [YESTERDAY] or [ANOTHER] (any earlier
      * day, and a day still to come: a visit made while the phone's clock was set ahead).
      */
     fun dayKind(time: Long, now: Long = System.currentTimeMillis()): Int {
@@ -75,7 +75,7 @@ class ShortDates internal constructor(private val timeOfDay: DateFormat, locale:
         }
     }
 
-    /** 3.2.0: History's heading for the day [time] is in: "Today - 7 Dec 2026", "Yesterday - 6 Dec 2026", then the date alone. */
+    /** 3.2.1: History's heading for the day [time] is in: "Today - 7 Dec 2026", "Yesterday - 6 Dec 2026", then the date alone. */
     fun historyHeading(time: Long, now: Long = System.currentTimeMillis()): String {
         val date = dayMonthAndYear.format(Date(time))
         return when (dayKind(time, now)) {
@@ -85,7 +85,7 @@ class ShortDates internal constructor(private val timeOfDay: DateFormat, locale:
         }
     }
 
-    /** 3.2.0: Downloads' heading for the day [time] is in: "Today", "Yesterday", then the date. */
+    /** 3.2.1: Downloads' heading for the day [time] is in: "Today", "Yesterday", then the date. */
     fun downloadsHeading(time: Long, now: Long = System.currentTimeMillis()): String = when (dayKind(time, now)) {
         TODAY -> "Today"
         YESTERDAY -> "Yesterday"

@@ -39,7 +39,7 @@ object ClearData {
         val c = quitChoices()
         val names = listOfNotNull(if (TABS in c) "Open tabs" else null) +
             Clearing.What.entries.filter { it.name in c }.map { it.label }
-        // 3.2.0: "Menu" in words, not the old menu button's ≡ sign: the menu is Chrome's now, whatever its button shows.
+        // 3.2.1: "Menu" in words, not the old menu button's ≡ sign: the menu is Chrome's now, whatever its button shows.
         return if (names.isEmpty()) "Menu → Quit closes Swift and clears nothing" else "Menu → Quit also clears: " + names.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }
     }
 

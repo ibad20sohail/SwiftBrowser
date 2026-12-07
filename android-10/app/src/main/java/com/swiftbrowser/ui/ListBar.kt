@@ -18,7 +18,7 @@ import android.widget.TextView
 import com.swiftbrowser.R
 
 /**
- * 3.2.0: the title bar of History, Bookmarks and Downloads, as Chrome has it: 56 dp tall, the
+ * 3.2.1: the title bar of History, Bookmarks and Downloads, as Chrome has it: 56 dp tall, the
  * screen's name 16 dp from the left with no back arrow (one shows before it inside a bookmarks
  * folder), then 48 dp icon buttons, the last one a cross that leaves the screen. Searching turns the
  * bar itself into the search field: a back arrow, what is typed, and a cross that clears it.
@@ -186,7 +186,7 @@ class ListBar(private val a: Activity, private val endDp: Int = 4) : FrameLayout
 }
 
 /**
- * 3.2.0: the search box under a title bar, as Chrome's "Search your bookmarks": 40 dp tall, fully
+ * 3.2.1: the search box under a title bar, as Chrome's "Search your bookmarks": 40 dp tall, fully
  * round, in the address pill's colour, the text 16 dp in; a cross at its end clears what is typed.
  */
 class SearchPill(ctx: Context, hint: CharSequence) : FrameLayout(ctx) {

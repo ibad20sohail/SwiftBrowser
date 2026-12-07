@@ -4,7 +4,7 @@
     android:tint="?attr/colorControlNormal"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <!-- 3.2.0: picture-in-picture with thinner lines, softer on dark screens (drawable/ic_picture_in_picture.xml is the normal one). -->
+    <!-- 3.2.1: picture-in-picture with thinner lines, softer on dark screens (drawable/ic_picture_in_picture.xml is the normal one). -->
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"

@@ -16,7 +16,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit { putBoolean(DARK_MODE, v) }
 
     /**
-     * Light, dark, dark at night, or as the phone is (Looks.LIGHT / DARK / NIGHT / SYSTEM). 3.2.0:
+     * Light, dark, dark at night, or as the phone is (Looks.LIGHT / DARK / NIGHT / SYSTEM). 3.2.1:
      * until one is chosen Swift follows the phone's own light or dark look, as Chrome does (it was
      * light).
      */
@@ -98,7 +98,7 @@ class Prefs(ctx: Context) {
         get() = sp.getStringSet(NEWS_HIDDEN, null)?.toSet() ?: emptySet()
         set(v) = sp.edit { putStringSet(NEWS_HIDDEN, v) }
 
-    // 3.2.0: the menu is Chrome's list now, in one order (ui.AppMenu): the three settings below, of the
+    // 3.2.1: the menu is Chrome's list now, in one order (ui.AppMenu): the three settings below, of the
     // old menu of tiles, are read by nothing any more. They stay as they are, so what an older Swift
     // saved (and what its backups hold) still reads without trouble.
 
@@ -127,7 +127,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit { putString(SECURE_DNS, v) }
 
     /**
-     * The accent colour's key (Accent.key): one of the presets, or "custom" ([accentCustom]). 3.2.0:
+     * The accent colour's key (Accent.key): one of the presets, or "custom" ([accentCustom]). 3.2.1:
      * until one is chosen, "phone": the phone's own colours, as Chrome has them (it was blue).
      */
     var accent: String
@@ -221,7 +221,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit { putBoolean(PULL_TO_REFRESH, v) }
 
     /**
-     * How many tabs keep their page loaded in memory; the others reload when opened. 3.2.0: until a
+     * How many tabs keep their page loaded in memory; the others reload when opened. 3.2.1: until a
      * number is chosen, as many as the phone's memory suits ([autoLiveTabs]; it was 2 on every phone).
      */
     var maxLiveTabs: Int
@@ -269,12 +269,12 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("hint_bar_swipe", false)
         set(v) = sp.edit { putBoolean("hint_bar_swipe", v) }
 
-    /** 3.2.0: the one-time offer to make Swift the default browser was shown (DefaultBrowser). */
+    /** 3.2.1: the one-time offer to make Swift the default browser was shown (DefaultBrowser). */
     var defaultBrowserAsked: Boolean
         get() = sp.getBoolean("default_browser_asked", false)
         set(v) = sp.edit { putBoolean("default_browser_asked", v) }
 
-    /** 3.2.0: the one-time hint at a download that Android may stop Swift in the background was shown (KeepRunning). */
+    /** 3.2.1: the one-time hint at a download that Android may stop Swift in the background was shown (KeepRunning). */
     var keepRunningAsked: Boolean
         get() = sp.getBoolean("keep_running_asked", false)
         set(v) = sp.edit { putBoolean("keep_running_asked", v) }
@@ -300,7 +300,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit { putBoolean(HTTPS_ONLY, v) }
 
     /**
-     * 3.2.0: open incognito tabs ask for the phone's fingerprint or screen lock once Swift has been
+     * 3.2.1: open incognito tabs ask for the phone's fingerprint or screen lock once Swift has been
      * left (ui.AppLock, LockRules). Off at first, like the two below; none of them goes into a backup,
      * so restoring one can't turn a lock off.
      */
@@ -308,12 +308,12 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("lock_incognito", false)
         set(v) = sp.edit { putBoolean("lock_incognito", v) }
 
-    /** 3.2.0: all of Swift asks for it when it starts, or comes back after more than a minute away. */
+    /** 3.2.1: all of Swift asks for it when it starts, or comes back after more than a minute away. */
     var lockApp: Boolean
         get() = sp.getBoolean("lock_app", false)
         set(v) = sp.edit { putBoolean("lock_app", v) }
 
-    /** 3.2.0: the saved passwords ask for it with Swift's own question before they show (Settings → Saved passwords). */
+    /** 3.2.1: the saved passwords ask for it with Swift's own question before they show (Settings → Saved passwords). */
     var lockPasswords: Boolean
         get() = sp.getBoolean("lock_passwords", false)
         set(v) = sp.edit { putBoolean("lock_passwords", v) }
@@ -352,7 +352,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit { putBoolean(EDGE_SWIPE, v) }
 
     /**
-     * 3.2.0: a link another app opens "in a custom tab" shows in a small window of Swift's over that
+     * 3.2.1: a link another app opens "in a custom tab" shows in a small window of Swift's over that
      * app (LinkActivity, CustomTabActivity). Off: every link from another app opens in the browser.
      */
     var customTabs: Boolean
@@ -405,7 +405,7 @@ class Prefs(ctx: Context) {
      */
     var autoSitesAsDesigned = false
 
-    /** 3.2.0: set at start-up: how many tabs stay loaded on this phone until a number is chosen (PhoneSize.defaultLiveTabs). */
+    /** 3.2.1: set at start-up: how many tabs stay loaded on this phone until a number is chosen (PhoneSize.defaultLiveTabs). */
     var autoLiveTabs = 2
 
     /** uBlock Origin's cookie-notice lists hide "Accept cookies" pop-ups (always on in Extreme). */
@@ -414,7 +414,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit { putBoolean(HIDE_COOKIE_NOTICES, v) }
 
     /**
-     * 3.2.0: sites may ask to send notifications (SiteNotifications). Off: a site that isn't allowed
+     * 3.2.1: sites may ask to send notifications (SiteNotifications). Off: a site that isn't allowed
      * already is refused without a question; the sites allowed keep theirs.
      */
     var siteNotifications: Boolean
@@ -472,7 +472,7 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean(VIDEO_TAPS, true)
         set(v) = sp.edit { putBoolean(VIDEO_TAPS, v) }
 
-    /** 3.2.0: a video playing on the page carries on in Android's small window when Swift is left (PictureInPicture). */
+    /** 3.2.1: a video playing on the page carries on in Android's small window when Swift is left (PictureInPicture). */
     var pictureInPicture: Boolean
         get() = sp.getBoolean("picture_in_picture", true)
         set(v) = sp.edit { putBoolean("picture_in_picture", v) }

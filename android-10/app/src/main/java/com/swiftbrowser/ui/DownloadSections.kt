@@ -1,7 +1,7 @@
 package com.swiftbrowser.ui
 
 /**
- * 3.2.0: what Downloads' list says besides the files themselves, as Chrome's does: which downloads
+ * 3.2.1: what Downloads' list says besides the files themselves, as Chrome's does: which downloads
  * go under "Just now", the "Using … of …" line, and whether the filters have anything to tell
  * apart. Plain Kotlin, tested on the PC.
  */

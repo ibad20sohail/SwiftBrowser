@@ -23,7 +23,7 @@ import com.swiftbrowser.news.News
 import com.swiftbrowser.news.Story
 
 /**
- * The home page of new tabs. 3.2.0: laid out as Chrome's new tab page ([HomeMeasures]): the logo,
+ * The home page of new tabs. 3.2.1: laid out as Chrome's new tab page ([HomeMeasures]): the logo,
  * a big round search box, two round buttons (Bookmarks, Incognito), then the page's parts in the
  * order chosen (HomeOrder): the shortcuts in one card (ShortcutsCard), "Continue" (ContinueRow) and
  * the news as Chrome's feed (NewsSection). An incognito tab's page is Chrome's too: its mark, a
@@ -79,10 +79,10 @@ class HomeView @JvmOverloads constructor(
     private val searchIcon = ImageView(context)
     private val hint: TextView
 
-    /** 3.2.0: the two round buttons under the search box, where Chrome has two of its own: Bookmarks and Incognito. */
+    /** 3.2.1: the two round buttons under the search box, where Chrome has two of its own: Bookmarks and Incognito. */
     private val quick = LinearLayout(context)
 
-    /** 3.2.0: the shortcuts, in Chrome's tiles card. */
+    /** 3.2.1: the shortcuts, in Chrome's tiles card. */
     private val tiles: ShortcutsCard
     private var incognito = false
 
@@ -120,7 +120,7 @@ class HomeView @JvmOverloads constructor(
         private set
 
     /**
-     * 3.0.8: the search box has scrolled up out of sight; the address bar shows instead. 3.2.0: an
+     * 3.0.8: the search box has scrolled up out of sight; the address bar shows instead. 3.2.1: an
      * incognito tab's page has no search box of its own (as Chrome's): the address bar is always there.
      */
     var searchAway = false
@@ -328,7 +328,7 @@ class HomeView @JvmOverloads constructor(
     }
 
     /**
-     * 3.2.0: an incognito tab's page as Chrome lays it out: the incognito mark at the left, the
+     * 3.2.1: an incognito tab's page as Chrome lays it out: the incognito mark at the left, the
      * headline, then Swift's own words on what incognito does, all in incognito's colours (the same
      * dark grey in the light look).
      */
@@ -397,7 +397,7 @@ class HomeView @JvmOverloads constructor(
         profilePill.setCompoundDrawablesRelative(dot, null, arrow, null)
         profilePill.contentDescription = "Profile: ${p.name}. Change profile"
         // 3.0: only when the address bar has no profile button: one way to change profile, not two.
-        // 3.2.0: the address bar shows the profile's button on this page now, where Chrome has the account's
+        // 3.2.1: the address bar shows the profile's button on this page now, where Chrome has the account's
         // picture (ToolbarButtons), so the page's own one would be a second.
         profilePill.visibility = View.GONE
     }
@@ -566,7 +566,7 @@ class HomeView @JvmOverloads constructor(
         usePicture(behind)
         if (behind != null) background = behind else setBackgroundColor(color(if (incognito) R.color.incognito_bg else R.color.home_bg))
         applyInk(behind)
-        // 3.2.0: an incognito tab's page is Chrome's: its mark and its words, nothing else (the address bar is its search box).
+        // 3.2.1: an incognito tab's page is Chrome's: its mark and its words, nothing else (the address bar is its search box).
         val browsing = if (incognito) View.GONE else View.VISIBLE
         logo.visibility = browsing
         updateProfile()
@@ -620,7 +620,7 @@ class HomeView @JvmOverloads constructor(
     /**
      * 3.0.2: the parts under the search box in the order chosen (HomeOrder: the shortcuts, Continue
      * and the news by default). Nothing is left out, only placed; moved only when the order changed.
-     * 3.2.0: they follow the two round buttons, which always come first with the logo and the search box.
+     * 3.2.1: they follow the two round buttons, which always come first with the logo and the search box.
      */
     private fun applyOrder() {
         val parts = HomeOrder.parse(SwiftApp.prefs.homeOrder).mapNotNull<String, View> { part ->
@@ -649,7 +649,7 @@ class HomeView @JvmOverloads constructor(
      */
     private fun onScrolled(y: Int) {
         val away = when {
-            // 3.2.0: no search box on an incognito tab's page (as Chrome's): the address bar is its search box.
+            // 3.2.1: no search box on an incognito tab's page (as Chrome's): the address bar is its search box.
             incognito -> true
             search.isLaidOut && search.visibility == View.VISIBLE -> {
                 searchRect.set(0, 0, search.width, search.height)
@@ -688,7 +688,7 @@ class HomeView @JvmOverloads constructor(
     private var ink: HomeBackground.Ink? = null
 
     /**
-     * 3.2.0: only the logo's name and the news' heading stand straight on the page now, and so on its
+     * 3.2.1: only the logo's name and the news' heading stand straight on the page now, and so on its
      * picture; the shortcuts, Continue and the stories are in cards, which keep their fills over it.
      */
     private fun applyInk(behind: android.graphics.drawable.Drawable?) {
@@ -712,7 +712,7 @@ class HomeView @JvmOverloads constructor(
 }
 
 /**
- * 3.2.0: Chrome's new tab page in numbers (dp), measured on Chrome 158 on a 360 dp wide phone: what
+ * 3.2.1: Chrome's new tab page in numbers (dp), measured on Chrome 158 on a 360 dp wide phone: what
  * stands where from the page's top (the address bar's lower edge) down to the first card. Plain
  * numbers, so the places they add up to are checked on the PC (HomeMeasuresTest).
  */

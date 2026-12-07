@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 
-/** 3.2.0: sites' notifications: who is asked, what shows, and what the engine is to remember. */
+/** 3.2.1: sites' notifications: who is asked, what shows, and what the engine is to remember. */
 class NotificationRulesTest {
     @Test
     fun aSiteWithoutAChoiceIsAskedWhileSitesMayAsk() {

@@ -4,7 +4,7 @@ import androidx.core.content.edit
 import com.swiftbrowser.SwiftApp
 
 /**
- * 3.2.0: Bookmarks' "New folder" (Chrome's button in the title bar). A folder is only a name its
+ * 3.2.1: Bookmarks' "New folder" (Chrome's button in the title bar). A folder is only a name its
  * bookmarks carry, so a new one has nowhere to live until a bookmark is moved into it: until then
  * its name waits here (per profile, in Swift's preferences) and the list shows it with nothing in
  * it. With its first bookmark it is a folder like any other and its name stops waiting, so a folder

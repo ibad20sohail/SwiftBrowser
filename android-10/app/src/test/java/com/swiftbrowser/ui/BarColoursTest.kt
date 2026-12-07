@@ -197,7 +197,7 @@ class BarColoursTest {
         assertEquals(0xFF808080.toInt(), BarColours.between(BarColours(black, black, black, black, black, black, black), b, 0.5f).bar)
     }
 
-    /** 3.2.0: Chrome's bar while an address is typed, and over the new tab page: no line to the page. */
+    /** 3.2.1: Chrome's bar while an address is typed, and over the new tab page: no line to the page. */
     @Test
     fun aBarThatIsPartOfWhatIsAroundItHasNoLine() {
         val behind = 0xFF2B292F.toInt()
@@ -218,7 +218,7 @@ class BarColoursTest {
         assertEquals(false, BarColours.plain(0xFFF1ECF4.toInt(), 0xFFFDF7FF.toInt(), 0xFF1D1B20.toInt(), 0xFF49454E.toInt(), 0, 0).dark)
     }
 
-    /** 3.2.0: a line going (into typing an address) or coming back only fades: its colour doesn't pass through another. */
+    /** 3.2.1: a line going (into typing an address) or coming back only fades: its colour doesn't pass through another. */
     @Test
     fun aLineFadesAwayInItsOwnColour() {
         assertEquals(0x00123456, BarTones.noLine(0xFF123456.toInt()))

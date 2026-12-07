@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: the main menu's buttons and rows (MenuRows): Chrome's order and hairlines, and what each page allows. */
+/** 3.2.1: the main menu's buttons and rows (MenuRows): Chrome's order and hairlines, and what each page allows. */
 class MenuRowsTest {
     /** A website's page, loaded, with nothing special about it. */
     private val page = State(address = Address.WEB, live = true, site = true)

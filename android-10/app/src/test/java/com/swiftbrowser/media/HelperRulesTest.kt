@@ -40,7 +40,7 @@ class HelperRulesTest {
         // 3.0.4: reader view's Aa button opens Swift's panel for its look; a website's page can't.
         assertTrue(HelperRules.allowed("reader-style", Sender.READER))
         assertFalse(HelperRules.allowed("reader-style", Sender.CONTENT_SCRIPT))
-        // 3.2.0: only reader view says its article is on show (Swift may then read it aloud); a website's page can't.
+        // 3.2.1: only reader view says its article is on show (Swift may then read it aloud); a website's page can't.
         assertTrue(HelperRules.allowed("reader-shown", Sender.READER))
         assertFalse(HelperRules.allowed("reader-shown", Sender.CONTENT_SCRIPT))
         assertFalse(HelperRules.allowed("reader-shown", Sender.OTHER))

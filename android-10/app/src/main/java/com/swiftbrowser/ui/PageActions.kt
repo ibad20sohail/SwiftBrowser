@@ -59,7 +59,7 @@ object PageActions {
     private val readerOffered = HashSet<String>()
 
     /**
-     * 3.2.0: the menu's "Listen to this page", as Chrome has it: the page's article opens in reader
+     * 3.2.1: the menu's "Listen to this page", as Chrome has it: the page's article opens in reader
      * view and is read aloud at once (reader view's own Listen, without the tap); in reader view
      * already, reading starts there.
      */

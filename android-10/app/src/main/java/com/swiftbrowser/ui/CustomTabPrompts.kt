@@ -40,7 +40,7 @@ import org.mozilla.geckoview.GeckoSession.PromptDelegate.SharePrompt
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.TextPrompt
 
 /**
- * 3.2.0: what a page in the small window over another app (CustomTabActivity) asks. Swift's own
+ * 3.2.1: what a page in the small window over another app (CustomTabActivity) asks. Swift's own
  * dialogs (Prompts) belong to the browser: they show on its screen, wait for their tab to be the
  * open one and go by that tab's site. This window answers the plain ones itself, in the same look
  * and words: a message, a question, a line of text, a list to choose from, a file to send, leaving

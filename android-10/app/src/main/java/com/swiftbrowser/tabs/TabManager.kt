@@ -51,7 +51,7 @@ object TabManager {
     private var restoreCount = 0
 
     /** A tab not opened for this long lets go of its page (2.7). */
-    /** 3.2.0: by the phone's memory (PhoneSize.idleUnloadMs): half an hour on a 2 GB phone, as it was. */
+    /** 3.2.1: by the phone's memory (PhoneSize.idleUnloadMs): half an hour on a 2 GB phone, as it was. */
     private val IDLE_UNLOAD_MS: Long by lazy {
         SwiftApp.instance?.let { com.swiftbrowser.core.PhoneSize.idleUnloadMs(com.swiftbrowser.core.PhoneSize.totalMemory(it)) } ?: (30 * 60_000L)
     }

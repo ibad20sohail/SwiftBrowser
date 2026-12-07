@@ -17,7 +17,7 @@ class TextCutsTest {
 
     @Test
     fun bigTitlesGetTheTightCut() {
-        // 3.2.0: the scale's own big titles are in the regular weight now (as Chrome's), which has no
+        // 3.2.1: the scale's own big titles are in the regular weight now (as Chrome's), which has no
         // tight cut; a big bold text still gets it.
         assertEquals(EVERYDAY, cutOf(Ui.Type.DISPLAY))
         assertEquals(EVERYDAY, cutOf(Ui.Type.HEADLINE))

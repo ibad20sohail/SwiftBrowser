@@ -12,7 +12,7 @@ package com.swiftbrowser.ui
  * the page, the accent's bits): Swift's own, incognito's, or worked out from a website's colour
  * ([forSite]).
  * [site]: from a website's colour (its group colours are then checked for contrast too).
- * 3.2.0: as in Chrome, the bar's buttons and the site's name are drawn in [text]; [icon] is the
+ * 3.2.1: as in Chrome, the bar's buttons and the site's name are drawn in [text]; [icon] is the
  * softer colour beside it: hints, the rest of an address after its site, the group strip's marks.
  */
 class BarColours(
@@ -57,7 +57,7 @@ class BarColours(
         }
 
         /**
-         * 3.2.0: a bar that is part of what is around it, with no line between it and the page, as
+         * 3.2.1: a bar that is part of what is around it, with no line between it and the page, as
          * Chrome's is while an address is typed ([bar]: the colour behind the suggestions, [pill]: the
          * box) and over the new tab page ([bar]: the page's own colour). [soft]: hints and the rest of
          * an address after its site.
@@ -141,7 +141,7 @@ internal object BarTones {
     fun line(bar: Int, icon: Int): Int = Contrast.mix(bar, icon, 0.18)
 
     /**
-     * 3.2.0: no hairline: [bar]'s own colour, see-through, so a line that fades away or comes back
+     * 3.2.1: no hairline: [bar]'s own colour, see-through, so a line that fades away or comes back
      * (the bar's colours changing) does it without passing through another colour.
      */
     fun noLine(bar: Int): Int = bar and 0x00FFFFFF

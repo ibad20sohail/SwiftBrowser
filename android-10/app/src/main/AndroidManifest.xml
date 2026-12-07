@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- 3.2.0: to ask Android to leave Swift running in the background, so downloads and music go on
+    <!-- 3.2.1: to ask Android to leave Swift running in the background, so downloads and music go on
          (Settings → Speed, data & battery → Keep Swift running in the background). -->
     <uses-permission
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
@@ -26,7 +26,7 @@
     <!-- 2.2: scanning QR codes (asked the first time). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <!-- 3.2.0: asking for the phone's fingerprint, face or screen lock (Settings → Privacy & security →
+    <!-- 3.2.1: asking for the phone's fingerprint, face or screen lock (Settings → Privacy & security →
          Lock). Android gives it without asking; Swift never sees the fingerprint, only "yes" or "no". -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- 3.0.6: from Android 11 an app sees only some of the other apps on the phone, so Swift said "No app
@@ -61,7 +61,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Swift">
 
-        <!-- 3.2.0: supportsPictureInPicture: a playing video carries on in Android's small window when
+        <!-- 3.2.1: supportsPictureInPicture: a playing video carries on in Android's small window when
              Swift is left (PictureInPicture); the changes of size that brings are among configChanges. -->
         <activity
             android:name=".ui.MainActivity"
@@ -88,7 +88,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 3.2.0: "Search with Swift" in the menu of text selected in other apps: a search, or the
+        <!-- 3.2.1: "Search with Swift" in the menu of text selected in other apps: a search, or the
              address, in a new tab. A screen of its own that shows nothing and hands the text to the
              browser, not another name for the browser: Android starts it inside the other app, to
              get an answer back, and a second browser would be made there. -->
@@ -195,7 +195,7 @@
             android:foregroundServiceType="dataSync"
             android:process=":crashreport" />
 
-        <!-- 3.2.0: web links from other apps come in here (the browser's own screen took them before).
+        <!-- 3.2.1: web links from other apps come in here (the browser's own screen took them before).
              It shows nothing: a link an app wants in a small window over itself goes to
              CustomTabActivity, in that app's task; every other link to the browser, as before. Without
              an affinity of its own, so a link sent "as a new task" never lands on top of Swift's own:
@@ -218,7 +218,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 3.2.0: the small browser window over an app that opens a link "in a custom tab". Only
+        <!-- 3.2.1: the small browser window over an app that opens a link "in a custom tab". Only
              LinkActivity opens it; turning the phone doesn't load its page again. In a task of its
              own (a link sent "as a new task") it leaves the recent apps when it is closed. -->
         <activity
@@ -229,7 +229,7 @@
             android:taskAffinity=""
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
-        <!-- 3.2.0: tells other apps that Swift opens links in a small window over them (Custom Tabs):
+        <!-- 3.2.1: tells other apps that Swift opens links in a small window over them (Custom Tabs):
              they look for this service before they ask for one. Any app may connect, as to Chrome's. -->
         <service
             android:name=".customtabs.SwiftCustomTabsService"

@@ -31,7 +31,7 @@ data class MediaItem(
 /**
  * Talks to the bundled helper extension (assets/extensions/helper):
  *  - its background script reports media requests per extension tab id,
- *  - content scripts in every frame report taps on links and apply the playback speed; 3.2.0: they
+ *  - content scripts in every frame report taps on links and apply the playback speed; 3.2.1: they
  *    also have the playing video fill the page for picture-in-picture's small window ([setPip]).
  */
 object Helper {
@@ -93,14 +93,14 @@ object Helper {
         }, NATIVE_APP)
     }
 
-    /** A frame of [tab]'s page is gone (or no longer answers): 3.2.0: no video plays in it any more either. */
+    /** A frame of [tab]'s page is gone (or no longer answers): 3.2.1: no video plays in it any more either. */
     private fun dropPort(tab: Tab, port: WebExtension.Port) {
         tab.helperPorts.remove(port)
         if (tab.videoFrames.remove(port) != null) com.swiftbrowser.ui.PictureInPicture.onVideoChanged(tab)
     }
 
     /**
-     * 3.2.0: a frame says that a video with sound and a picture plays in it right now, of this size,
+     * 3.2.1: a frame says that a video with sound and a picture plays in it right now, of this size,
      * or (0 x 0) that none does any more: see [Tab.videoFrames]. A size no video has isn't taken.
      */
     private fun setFrameVideo(tab: Tab, port: WebExtension.Port, width: Int, height: Int) {
@@ -175,7 +175,7 @@ object Helper {
 
     fun detachTab(tab: Tab) {
         tab.helperPorts.clear()
-        // 3.2.0: nor does any video play in a page that is gone.
+        // 3.2.1: nor does any video play in a page that is gone.
         tab.videoFrames.clear()
         tabsByExtId.entries.removeAll { it.value === tab }
         mediaErrors.remove(tab.id)
@@ -209,7 +209,7 @@ object Helper {
                     port?.postMessage(JSONObject().put("type", "mute").put("on", true))
                     if (msg.optBoolean("top")) muteEngine(tab, true)
                 }
-                // 3.2.0: and a frame Swift first hears from while the tab shows in picture-in-picture's
+                // 3.2.1: and a frame Swift first hears from while the tab shows in picture-in-picture's
                 // small window is told so (see setPip).
                 if (pipTab === tab) port?.postMessage(JSONObject().put("type", "pip").put("on", true))
             }
@@ -223,7 +223,7 @@ object Helper {
                 // 3.0.13: see TabManager.trimLiveSessions.
                 if (tab.playing) TabManager.onVideoPlaying()
             }
-            // 3.2.0: a video with sound and a picture plays in this frame now (0 x 0: none any more):
+            // 3.2.1: a video with sound and a picture plays in this frame now (0 x 0: none any more):
             // whether leaving Swift takes it into picture-in-picture's small window, and the window's shape.
             "video-size" -> if (port != null) setFrameVideo(tab, port, msg.optInt("w", -1), msg.optInt("h", -1))
             "video-pos" -> WatchPositions.onPosition(tab, msg)
@@ -241,7 +241,7 @@ object Helper {
             "reader-style" -> TabManager.ui?.let { ui ->
                 if (tab === TabManager.current && ui.onScreen) com.swiftbrowser.ui.Sheets.readerStyle(ui.activity)
             }
-            // 3.2.0: reader view has its article on show. Opened by the menu's "Listen to this page",
+            // 3.2.1: reader view has its article on show. Opened by the menu's "Listen to this page",
             // it is told to read aloud at once (it starts as from its own Listen button).
             "reader-shown" -> if (listenAsked(tab)) {
                 try {
@@ -312,7 +312,7 @@ object Helper {
             }
             "reader-failed" -> {
                 val tab = tabsByExtId[msg.optInt("tabId", -1)] ?: return
-                // 3.2.0: asked for by "Listen to this page": said in its words.
+                // 3.2.1: asked for by "Listen to this page": said in its words.
                 val toListen = listenAsked(tab)
                 if (tab.quietReader) {
                     tab.quietReader = false
@@ -347,7 +347,7 @@ object Helper {
         url != null && url.startsWith("moz-extension://") && url.contains("/reader/view.html")
 
     /**
-     * 3.2.0: the menu's "Listen to this page". In reader view, it is told to read aloud; on a website's
+     * 3.2.1: the menu's "Listen to this page". In reader view, it is told to read aloud; on a website's
      * page, reader view is asked for as by [startReader], and reads aloud as soon as it has the article
      * on show ("reader-shown"). False when nothing in the tab could be told.
      */
@@ -359,14 +359,14 @@ object Helper {
         return true
     }
 
-    /** 3.2.0: the tab whose reader view is to read aloud once it shows, and until when that holds (uptime ms). */
+    /** 3.2.1: the tab whose reader view is to read aloud once it shows, and until when that holds (uptime ms). */
     private var listenTab = Long.MIN_VALUE
     private var listenUntil = 0L
 
-    /** 3.2.0: how long reader view may take to come up and still read aloud by itself (a page left meanwhile reads nothing later). */
+    /** 3.2.1: how long reader view may take to come up and still read aloud by itself (a page left meanwhile reads nothing later). */
     private const val LISTEN_WAIT_MS = 20_000L
 
-    /** 3.2.0: whether [tab]'s reader view was just asked for to be read aloud; the answer forgets the request. */
+    /** 3.2.1: whether [tab]'s reader view was just asked for to be read aloud; the answer forgets the request. */
     private fun listenAsked(tab: Tab): Boolean {
         if (listenTab != tab.id) return false
         listenTab = Long.MIN_VALUE
@@ -535,11 +535,11 @@ object Helper {
 
     private class EngineMute(session: GeckoSession) : org.mozilla.geckoview.MediaSession(session)
 
-    /** 3.2.0: the tab whose playing video fills its page for picture-in-picture's small window, while it does. */
+    /** 3.2.1: the tab whose playing video fills its page for picture-in-picture's small window, while it does. */
     private var pipTab: Tab? = null
 
     /**
-     * 3.2.0: picture-in-picture (PictureInPicture). [on]: Swift shows [tab] in Android's small window,
+     * 3.2.1: picture-in-picture (PictureInPicture). [on]: Swift shows [tab] in Android's small window,
      * so the frame with its playing video pins the video over its page, and each frame around that
      * one pins the frame inside it, up to the page itself (content.js). Off: every frame takes that
      * away again. A frame Swift only hears from later (one between the page and the video's frame

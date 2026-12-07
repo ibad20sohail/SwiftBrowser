@@ -63,7 +63,7 @@ enum class Accent(
     val onContainerRes: Int = 0,
 ) {
     /**
-     * 3.2.0: the accent of the phone itself, the one Swift starts with, as Chrome does: Android's
+     * 3.2.1: the accent of the phone itself, the one Swift starts with, as Chrome does: Android's
      * own wallpaper colours from Android 12, Chrome's blue before. Its colours are simply the
      * resources' (R.color.accent and the rest, see res/values/m3.xml), so nothing is worked out.
      */
@@ -88,7 +88,7 @@ enum class Accent(
     val container: Int get() = R.color.accent_container
     val onContainer: Int get() = R.color.on_accent_container
 
-    /** Its colour: the seed, or the one the user picked. 3.2.0: or the phone's own accent (its light look's). */
+    /** Its colour: the seed, or the one the user picked. 3.2.1: or the phone's own accent (its light look's). */
     val seedColor: Int
         get() = when (this) {
             CUSTOM -> SwiftApp.prefs.accentCustom
@@ -122,7 +122,7 @@ object Looks {
     const val DARK = 1
     /** Dark from 7 in the evening until 7 in the morning. */
     const val NIGHT = 2
-    /** 3.2.0: light or dark as the phone is (Android's dark theme), the choice Swift starts with. */
+    /** 3.2.1: light or dark as the phone is (Android's dark theme), the choice Swift starts with. */
     const val SYSTEM = 3
 
     private const val NIGHT_FROM = 19
@@ -132,7 +132,7 @@ object Looks {
 
     /** Every screen calls this in onCreate, before its views are made. */
     fun apply(activity: Activity) {
-        // 3.2.0: the phone's own accent is the theme's as it is: nothing to lay over it.
+        // 3.2.1: the phone's own accent is the theme's as it is: nothing to lay over it.
         accent.overlay.takeIf { it != 0 }?.let { activity.theme.applyStyle(it, true) }
         val bg = Palette.color(activity, R.color.page_bg)
         // The window behind the screen in the chosen background (2.3), so nothing flashes the default.
@@ -186,7 +186,7 @@ object Looks {
     }
 
     /**
-     * 3.2.0: whether the phone itself is dark now. Read from Android's own resources: Swift's are
+     * 3.2.1: whether the phone itself is dark now. Read from Android's own resources: Swift's are
      * set light or dark by Swift (applyNightMode), so they only say what Swift last chose.
      */
     fun systemDark(): Boolean =
@@ -208,7 +208,7 @@ object Looks {
     }
 
     /**
-     * 3.2.0: the phone turned light or dark while Swift follows it. Android makes the screens again
+     * 3.2.1: the phone turned light or dark while Swift follows it. Android makes the screens again
      * by itself (Swift's night mode is "as the phone is" then, see SwiftApp.applyNightMode); the
      * rest of a change of look is done here: pages, the widget, and the page reload sites need.
      */
@@ -265,7 +265,7 @@ object Looks {
         SwiftApp.prefs.themeMode = mode
         val dark = wantsDark()
         if (dark == SwiftApp.prefs.darkMode) {
-            // 3.2.0: only who decides changed (the phone, or Swift): nothing to see, but Android is
+            // 3.2.1: only who decides changed (the phone, or Swift): nothing to see, but Android is
             // told whether Swift follows it from now on.
             SwiftApp.applyNightMode(dark)
             return
@@ -436,7 +436,7 @@ object Ui {
     // rows; SMALL for pictures, tiles and icon boxes; MEDIUM for cards; LARGE for sheets, dialogs and
     // the outer corners of grouped rows. Thin bars and pills stay fully round (half their height),
     // and a shape inside another is a step smaller than the one around it.
-    // 3.2.0: Chrome's: 4 for the inner corners of grouped rows (it was 8), 16 for their outer corners
+    // 3.2.1: Chrome's: 4 for the inner corners of grouped rows (it was 8), 16 for their outer corners
     // and for cards, 24 for big cards (a tab's card, the new tab page's), and one more, [R_XLARGE],
     // for the menu, sheets and dialogs.
     const val R_XSMALL = 4
@@ -463,7 +463,7 @@ object Ui {
     /** Touch ripple on a dark surface (the player, a dark bar, a picture), also in the light look. */
     const val RIPPLE_ON_DARK = 0x40FFFFFF
 
-    /** How far in from a card's or grouped row's edge its first icon or text starts (dp). 3.2.0: 16, as in Chrome (it was 12). */
+    /** How far in from a card's or grouped row's edge its first icon or text starts (dp). 3.2.1: 16, as in Chrome (it was 12). */
     const val ROW_INSET = 16
 
     /**
@@ -475,14 +475,14 @@ object Ui {
     /** The holder of a row's or tile's icon (dp) (see [iconBadge]). */
     const val ICON_BOX = 40
 
-    /** How big an icon is drawn in that holder (dp): one size, whatever the screen. 3.2.0: 24, as in Chrome. */
+    /** How big an icon is drawn in that holder (dp): one size, whatever the screen. 3.2.1: 24, as in Chrome. */
     const val ICON_IN_BOX = 24
 
-    /** Title bars (Settings, the lists, Files) and search boxes (dp). 3.2.0: Chrome's 56 and 48 (they were 52 and 44). */
+    /** Title bars (Settings, the lists, Files) and search boxes (dp). 3.2.1: Chrome's 56 and 48 (they were 52 and 44). */
     const val BAR_HEIGHT = 56
     const val SEARCH_HEIGHT = 48
 
-    /** Rows at least this tall (dp): one line of text, or two (a row whose text needs more grows). 3.2.0: two lines 72, as in Chrome (64). */
+    /** Rows at least this tall (dp): one line of text, or two (a row whose text needs more grows). 3.2.1: two lines 72, as in Chrome (64). */
     const val ROW_ONE_LINE = 56
     const val ROW_TWO_LINES = 72
 
@@ -529,7 +529,7 @@ object Ui {
          * 3.0.4: a screen's large title (Settings, History, Bookmarks, Downloads), as Android's own
          * apps open with (it moves up under the title bar as the page scrolls), and big numbers.
          */
-        // 3.2.0: Chrome's sizes and weights (Material 3's scale): titles in the regular weight (they
+        // 3.2.1: Chrome's sizes and weights (Material 3's scale): titles in the regular weight (they
         // were bold), 22 sp in a title bar, rows 16 sp with 14 sp under them, headings of a group of
         // rows 14 sp medium in the grey of secondary text (they were bold, in the accent).
         DISPLAY(28f, Weight.REGULAR, false),
@@ -620,7 +620,7 @@ object Ui {
     fun logo(ctx: Context): Drawable {
         val accent = Looks.accent
         val colors = if (accent == Accent.PHONE) {
-            // 3.2.0: the phone's own accent: the two colours Android's start screen draws the logo in too (splash_logo).
+            // 3.2.1: the phone's own accent: the two colours Android's start screen draws the logo in too (splash_logo).
             intArrayOf(ContextCompat.getColor(ctx, R.color.logo_start), ContextCompat.getColor(ctx, R.color.logo_end))
         } else if (accent == Accent.BLUE) {
             intArrayOf(0xFF5A97FF.toInt(), 0xFF1542C2.toInt())

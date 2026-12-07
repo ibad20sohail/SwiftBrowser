@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 3.0.4: a tab (or a group) in the tab grid's list: a small picture, the title over the site, then
-     the sound and the close (or pin) buttons. 3.2.0: in the cards' colours and corners (the accent for
+     the sound and the close (or pin) buttons. 3.2.1: in the cards' colours and corners (the accent for
      the open tab), and the row of a group in the Tab groups pane. TabSwitcherView paints it. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3.2.0: one choice of a radio list in a dialog (setSingleChoiceItems), as in Chrome's Material 3
+<!-- 3.2.1: one choice of a radio list in a dialog (setSingleChoiceItems), as in Chrome's Material 3
      dialogs: at least 56 dp tall, the radio button at the left (a 20 dp ring in its 32 dp picture, so
      the ring starts where the dialog's title does, 24 dp in), then the choice in body text. Its text
      style is the theme's (Swift.DialogChoice); Palette paints the ring in the accent chosen. -->

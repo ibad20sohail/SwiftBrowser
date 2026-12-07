@@ -145,7 +145,7 @@ class Tab(
     var videoPlaying = false
 
     /**
-     * 3.2.0: the frames of the page in which a video with sound and a picture is playing right now,
+     * 3.2.1: the frames of the page in which a video with sound and a picture is playing right now,
      * each with that picture's size in its own pixels, as the frame says it (Helper, content.js). A
      * song, a silent clip and a video that has stopped aren't in it ([videoPlaying] stays set for
      * those). While it holds something, leaving Swift takes the video into picture-in-picture's small
@@ -153,7 +153,7 @@ class Tab(
      */
     val videoFrames = HashMap<WebExtension.Port, Pair<Int, Int>>()
 
-    /** 3.2.0: the size of the video playing right now (the biggest picture, when several frames play one), or null. */
+    /** 3.2.1: the size of the video playing right now (the biggest picture, when several frames play one), or null. */
     val videoSize: Pair<Int, Int>? get() = videoFrames.values.maxByOrNull { it.first.toLong() * it.second }
 
     /** Where the page is scrolled to, in CSS pixels (3.0.8: the fast scroll handle that used it is gone). */

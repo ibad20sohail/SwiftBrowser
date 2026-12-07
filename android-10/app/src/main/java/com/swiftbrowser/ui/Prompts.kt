@@ -783,7 +783,7 @@ class Prompts : PromptDelegate {
      * can't ask over another site; if that tab has moved on to another site meanwhile, the answer is
      * no. [rememberable]: with a "Remember for this site" box. [onAnswer] hears a button's answer
      * (true: allowed) and whether the box was ticked; going away without one is a no, not told.
-     * 3.2.0: [noAnswer] is what the engine hears then: a no, or for notifications "not now" (the
+     * 3.2.1: [noAnswer] is what the engine hears then: a no, or for notifications "not now" (the
      * engine keeps a no, and the page would read that it is blocked for good).
      */
     fun askPermission(

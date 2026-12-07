@@ -27,7 +27,7 @@ object BackupSettings {
         "light_bg" to STRING, "light_bg_custom" to INT, "dark_bg" to STRING, "dark_bg_custom" to INT,
         "night_light" to INT, "night_light_strength" to INT, "text_scale" to FLOAT, "force_zoom" to BOOLEAN,
         "full_screen" to BOOLEAN, "haptics" to BOOLEAN,
-        // The address bar and the menu (3.2.0: the menu's arrangement is no longer used here, its list has
+        // The address bar and the menu (3.2.1: the menu's arrangement is no longer used here, its list has
         // Chrome's one order; it still travels, for a backup put back into a Swift that has the menu of tiles)
         "toolbar_at_bottom" to BOOLEAN, "hide_toolbar_on_scroll" to BOOLEAN,
         "bar_swipes" to INT, "toolbar_layout" to STRING, "menu_layout" to STRING, "menu_hidden" to STRING,
@@ -40,7 +40,7 @@ object BackupSettings {
         // Browsing & tabs
         "search_engine" to STRING, "search_custom_url" to STRING, "search_custom_name" to STRING,
         "search_suggestions" to BOOLEAN, "pull_to_refresh" to BOOLEAN, "edge_swipe" to BOOLEAN,
-        // 3.2.0: links from other apps in a small window over them (Custom Tabs).
+        // 3.2.1: links from other apps in a small window over them (Custom Tabs).
         "custom_tabs" to BOOLEAN,
         "inactive_days" to INT, "reader_font" to STRING, "reader_spacing" to INT,
         // 3.0.4: reader view's page colour (sepia).
@@ -58,7 +58,7 @@ object BackupSettings {
         // Video & downloads
         "keep_playing" to BOOLEAN, "continue_watching" to BOOLEAN, "video_taps" to BOOLEAN, "video_gestures" to BOOLEAN,
         "autoplay_muted" to BOOLEAN, "hls_to_mp4" to BOOLEAN,
-        // 3.2.0: picture-in-picture.
+        // 3.2.1: picture-in-picture.
         "picture_in_picture" to BOOLEAN,
         "confirm_downloads" to BOOLEAN, "wifi_only_downloads" to BOOLEAN, "downloads_by_type" to BOOLEAN,
         "download_folder" to STRING,
@@ -77,7 +77,7 @@ object BackupSettings {
         "dark_pages_all" to BOOLEAN, "site_no_dark" to SET,
         // 3.0.7: sites' own Lite mode levels ("site=level").
         "site_lite_level" to SET,
-        // 3.2.0: the sites that may and may not send notifications, and whether sites may ask at all.
+        // 3.2.1: the sites that may and may not send notifications, and whether sites may ask at all.
         "site_notifications_allow" to SET, "site_notifications_block" to SET, "site_notifications" to BOOLEAN,
         // Storage & data
         "quit_clear" to SET,

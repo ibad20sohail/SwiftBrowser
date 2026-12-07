@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3.2.0: one choice of a tick list in a dialog (setMultiChoiceItems): laid out as a radio list's
+<!-- 3.2.1: one choice of a tick list in a dialog (setMultiChoiceItems): laid out as a radio list's
      (dialog_choice_single), with a tick box in the radio button's place. -->
 <CheckedTextView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"

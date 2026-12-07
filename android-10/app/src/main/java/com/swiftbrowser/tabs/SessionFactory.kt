@@ -153,7 +153,7 @@ class TabDelegates(private val tab: Tab) :
         session: GeckoSession, url: String?, perms: MutableList<ContentPermission>, hasUserGesture: Boolean,
     ) {
         if (url == null) return
-        // 3.2.0: what the engine remembers about notifications for this page follows Site settings.
+        // 3.2.1: what the engine remembers about notifications for this page follows Site settings.
         SiteNotifications.keepInStep(perms)
         // The engine's own blank page while a tab starts up; the tab keeps the address it is loading.
         if (url == "about:blank" && !tab.isBlank && tab.loading) return
@@ -575,7 +575,7 @@ class TabDelegates(private val tab: Tab) :
             GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE -> GeckoResult.fromValue(
                 if (SiteSettings.autoplay(UrlUtils.site(perm.uri), tab.incognito)) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY,
             )
-            // 3.2.0: a site may ask to send notifications (it was always refused).
+            // 3.2.1: a site may ask to send notifications (it was always refused).
             GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> notifications(session, perm)
             GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> {
                 val site = UrlUtils.site(perm.uri)
@@ -599,7 +599,7 @@ class TabDelegates(private val tab: Tab) :
     }
 
     /**
-     * 3.2.0: a site asks to send notifications (SiteNotifications shows them, while Swift runs). Its
+     * 3.2.1: a site asks to send notifications (SiteNotifications shows them, while Swift runs). Its
      * choice in Site settings answers; without one it is asked, if sites may ask (Settings), and the
      * answer is kept for the site, so a blocked site can't ask again. Incognito tabs are refused
      * without a question and keep nothing.

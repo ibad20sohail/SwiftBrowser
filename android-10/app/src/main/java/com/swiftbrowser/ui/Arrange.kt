@@ -8,7 +8,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 
 /**
- * Hold-and-drag arranging (2.2: the address bar's buttons; until 3.2.0 the menu's tiles too): a picture of the held
+ * Hold-and-drag arranging (2.2: the address bar's buttons; until 3.2.1 the menu's tiles too): a picture of the held
  * button follows the finger above everything in [host], while the buttons under it make room. The
  * button itself stays in its place (invisible) until it is let go.
  */

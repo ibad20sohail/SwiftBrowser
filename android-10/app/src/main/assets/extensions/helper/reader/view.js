@@ -122,7 +122,7 @@ function render(article) {
   restorePlace(article.url, article.title).then(tellShown, tellShown);
 }
 
-// 3.2.0: tells the app the article is on show, once it is back where it was left (the frame after
+// 3.2.1: tells the app the article is on show, once it is back where it was left (the frame after
 // restorePlace's scroll): the app's menu may have opened it to listen to it, and then answers "listen"
 // (onState). This also opens the page's line to the app, so the menu can ask the same later.
 function tellShown() {
@@ -173,7 +173,7 @@ function send(msg) {
 }
 
 function onState(st) {
-  // 3.2.0: the app's menu asked to listen to this page ("Listen to this page").
+  // 3.2.1: the app's menu asked to listen to this page ("Listen to this page").
   if (st && st.type === 'listen') {
     startListening();
     return;
@@ -261,7 +261,7 @@ function firstVisible() {
   return 0;
 }
 
-// The Listen button, and (3.2.0) the app's menu: asked while reading, nothing changes; while paused,
+// The Listen button, and (3.2.1) the app's menu: asked while reading, nothing changes; while paused,
 // reading goes on.
 function startListening() {
   if (state === 'speaking') { return; }

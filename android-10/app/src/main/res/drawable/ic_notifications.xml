@@ -4,7 +4,7 @@
     android:tint="?attr/colorControlNormal"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <!-- 3.2.0: Material Symbols Rounded "notifications". -->
+    <!-- 3.2.1: Material Symbols Rounded "notifications". -->
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"

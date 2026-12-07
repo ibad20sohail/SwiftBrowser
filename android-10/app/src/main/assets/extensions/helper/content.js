@@ -6,7 +6,7 @@
 // double speed), reports where long videos are so the app can offer to continue
 // them, and, in the top frame, tells the app the page's icon, (3.0.4) the colour
 // it asks for its bar and, on Google's pages, which account is signed in. 3.0.11: it also tells the
-// app when a form with an address is sent, so Swift can offer to keep it. 3.2.0: while Swift shows
+// app when a form with an address is sent, so Swift can offer to keep it. 3.2.1: while Swift shows
 // in Android's small window (picture-in-picture), it has the playing video fill the page.
 (function () {
   if (window.__swiftHelper) { return; }
@@ -42,7 +42,7 @@
     port.onMessage.addListener(onNative);
     port.onDisconnect.addListener(() => {
       port = null;
-      // 3.2.0: out of touch with Swift, this frame would never hear that the small window went;
+      // 3.2.1: out of touch with Swift, this frame would never hear that the small window went;
       // and Swift has forgotten what plays here (it is said anew at the next look, see sayVideo).
       setPip(false);
       videoSaid = '';
@@ -93,7 +93,7 @@
       muted = msg.on === true;
       applyMute();
     } else if (msg.type === 'pip') {
-      // 3.2.0: Swift went into Android's small window, or left it.
+      // 3.2.1: Swift went into Android's small window, or left it.
       setPip(msg.on === true);
     } else if (msg.type === 'reader') {
       // Only the page itself, not its frames; the background script does the work.
@@ -489,7 +489,7 @@
     waits = 0;
   }, true);
 
-  // ---------------------------------------------------------------- picture-in-picture (3.2.0)
+  // ---------------------------------------------------------------- picture-in-picture (3.2.1)
 
   // While Swift shows in Android's small window, the video that plays fills it. Swift says so to the
   // tab's frames ("pip" on), and the frame with the playing video pins it over its page: a class

@@ -111,7 +111,7 @@
                     android:textSize="@dimen/text_title" />
             </FrameLayout>
 
-            <!-- 3.2.0: Chrome's suggestions: cards on the colour behind them (SuggestionAdapter); the room
+            <!-- 3.2.1: Chrome's suggestions: cards on the colour behind them (SuggestionAdapter); the room
                  after the last one is set with the bar's place (MainActivity.applyToolbarPosition). -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/suggestions"
@@ -159,7 +159,7 @@
                 android:layout_height="@dimen/toolbar_height"
                 android:layout_gravity="top">
 
-                <!-- 3.2.0: Chrome's bar (BarLayout): the buttons before the address, the address in its pill,
+                <!-- 3.2.1: Chrome's bar (BarLayout): the buttons before the address, the address in its pill,
                      the buttons after it. Which buttons are in each group and which of them show is
                      MainActivity's (applyToolbarButtons, showBarButtons): what is here is only where
                      they start. Every button's place is as tall as the bar and 48 dp wide; the one
@@ -192,7 +192,7 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <!-- 18 dp drawn, in a 24 dp box: the circle behind "not secure" fits it. 3.2.0: 4 dp
+                        <!-- 18 dp drawn, in a 24 dp box: the circle behind "not secure" fits it. 3.2.1: 4 dp
                              into the pill, the address 4 dp after it (BarLayout moves both for the box). -->
                         <ImageView
                             android:id="@+id/url_icon"
@@ -348,7 +348,7 @@
                 </com.swiftbrowser.ui.BarLayout>
             </FrameLayout>
 
-            <!-- 3.2.0: as in Chrome, the hairline is just outside the bar, on the page's side of it, and
+            <!-- 3.2.1: as in Chrome, the hairline is just outside the bar, on the page's side of it, and
                  the loading line (2 dp) beyond the hairline. They lie over the page's edge and move with
                  the bar (MainActivity.placeBarEdge). -->
             <FrameLayout
@@ -395,7 +395,7 @@
                 android:orientation="horizontal"
                 android:visibility="gone">
 
-                <!-- 3.2.0: the address pill's look: 40 dp tall and fully round, its icon in a 24 dp place
+                <!-- 3.2.1: the address pill's look: 40 dp tall and fully round, its icon in a 24 dp place
                      4 dp in and the text 32 dp in. -->
                 <EditText
                     android:id="@+id/find_edit"

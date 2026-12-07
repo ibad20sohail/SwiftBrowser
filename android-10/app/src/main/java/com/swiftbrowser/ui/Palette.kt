@@ -47,14 +47,14 @@ object Palette {
     class Background(val key: String, val label: String, val seed: Int)
 
     val lightBackgrounds = listOf(
-        // 3.2.0: the stock one is the resources' own: Chrome's surfaces, from the phone's colours on Android 14.
+        // 3.2.1: the stock one is the resources' own: Chrome's surfaces, from the phone's colours on Android 14.
         Background("white", "Default", 0xFFFFFFFF.toInt()),
         Background("warm", "Warm paper", 0xFFFCF8F0.toInt()),
         Background("cool", "Cool grey", 0xFFF4F6F9.toInt()),
     )
 
     val darkBackgrounds = listOf(
-        // The first is the stock one: its colours are values-night/colors.xml's. 3.2.0: those are Chrome's
+        // The first is the stock one: its colours are values-night/colors.xml's. 3.2.1: those are Chrome's
         // surfaces (Material 3's roles, res/values-night/m3.xml), no longer worked out from this grey.
         Background("grey", "Default", 0xFF131314.toInt()),
         Background("black", "Pure black", 0xFF000000.toInt()),
@@ -78,7 +78,7 @@ object Palette {
         R.color.page_bg, R.color.home_bg, R.color.toolbar_bg, R.color.sheet_bg, R.color.card_bg, R.color.tab_card_bg,
         R.color.ptr_bg, R.color.settings_bg, R.color.switcher_bg, R.color.surface_alt, R.color.home_search_bg,
         R.color.tile_bg, R.color.tab_thumb_bg, R.color.divider, R.color.outline, R.color.skeleton,
-        // 3.2.0: Chrome's extra places (see res/values/colors.xml).
+        // 3.2.1: Chrome's extra places (see res/values/colors.xml).
         R.color.home_card_bg, R.color.pill_bg, R.color.menu_button_bg, R.color.suggest_bg, R.color.suggest_card_bg,
     )
 
@@ -289,7 +289,7 @@ object Palette {
             R.color.surface_alt to shade(0.062), R.color.home_search_bg to shade(0.062), R.color.tile_bg to shade(0.062),
             R.color.tab_thumb_bg to shade(0.085), R.color.skeleton to shade(0.085),
             R.color.divider to shade(0.095), R.color.outline to shade(0.165),
-            // 3.2.0: Chrome's extra places on your own background: cards as the page, the rest a step darker.
+            // 3.2.1: Chrome's extra places on your own background: cards as the page, the rest a step darker.
             R.color.home_card_bg to s, R.color.suggest_card_bg to s, R.color.suggest_bg to shade(0.045),
             R.color.menu_button_bg to shade(0.062), R.color.pill_bg to shade(0.085),
             R.color.text_secondary to Contrast.readable(secondary, listOf(s, shade(0.062)), Contrast.TEXT, Color.BLACK),
@@ -317,7 +317,7 @@ object Palette {
             R.color.surface_alt to surface, R.color.home_search_bg to surface, R.color.tile_bg to surface, R.color.ptr_bg to surface,
             R.color.tab_thumb_bg to thumb, R.color.skeleton to thumb,
             R.color.divider to Contrast.above(s, DarkSteps.DIVIDER), R.color.outline to Contrast.above(s, DarkSteps.OUTLINE),
-            // 3.2.0: Chrome's extra places on your own background: cards a step above the page, the rest above them.
+            // 3.2.1: Chrome's extra places on your own background: cards a step above the page, the rest above them.
             R.color.home_card_bg to card, R.color.suggest_card_bg to card, R.color.suggest_bg to s,
             R.color.menu_button_bg to thumb, R.color.pill_bg to surface,
             R.color.text_secondary to Contrast.readable(secondary, listOf(s, surface), Contrast.TEXT, Color.WHITE),
@@ -474,7 +474,7 @@ object Palette {
 
     /**
      * A Material dialog's background in the chosen sheet colour (call on the builder, before create).
-     * 3.2.0: with Material 3's 28 dp corners, as Chrome's dialogs have (they were 24).
+     * 3.2.1: with Material 3's 28 dp corners, as Chrome's dialogs have (they were 24).
      */
     fun dialogBackground(ctx: Context): Drawable = GradientDrawable().apply {
         cornerRadius = Ui.R_XLARGE * ctx.resources.displayMetrics.density

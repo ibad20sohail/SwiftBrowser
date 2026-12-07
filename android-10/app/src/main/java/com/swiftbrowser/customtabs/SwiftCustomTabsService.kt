@@ -12,7 +12,7 @@ import com.swiftbrowser.core.L
 import java.util.Collections
 
 /**
- * 3.2.0: tells other apps that Swift can open their links in a small window over them (a "custom
+ * 3.2.1: tells other apps that Swift can open their links in a small window over them (a "custom
  * tab", as Chrome and Firefox have): apps look for this service before they ask for one, and open
  * the whole browser when it is missing. The window itself is CustomTabActivity; LinkActivity sends
  * the links there.

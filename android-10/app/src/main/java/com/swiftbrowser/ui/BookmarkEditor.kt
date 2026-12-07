@@ -144,7 +144,7 @@ object BookmarkEditor {
             .showImmersive()
     }
 
-    // 3.2.0: with the new folders that have no bookmark in them yet (Bookmarks' "New folder").
+    // 3.2.1: with the new folders that have no bookmark in them yet (Bookmarks' "New folder").
     private fun folders(profileId: Long): List<String> =
         BookmarkFolders.all(SwiftApp.db.bookmarks(profileId).map { it.folder }, BookmarkFolders.waiting(profileId))
 }

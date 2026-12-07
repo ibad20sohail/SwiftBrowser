@@ -5,7 +5,7 @@ import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.ui.BarTones
 
 /**
- * 3.2.0: the decisions of the small window Swift shows over another app that opens a link "in a
+ * 3.2.1: the decisions of the small window Swift shows over another app that opens a link "in a
  * custom tab" (LinkActivity, CustomTabActivity). Kept free of Android, so they are tested on the PC
  * (CustomTabRulesTest).
  */

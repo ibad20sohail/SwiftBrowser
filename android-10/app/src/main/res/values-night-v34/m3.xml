@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3.2.0: Android 14 and later, dark look: every colour from the phone's own (see values-v34/m3.xml). -->
+<!-- 3.2.1: Android 14 and later, dark look: every colour from the phone's own (see values-v34/m3.xml). -->
 <resources>
     <color name="m3_primary">@android:color/system_primary_dark</color>
     <color name="m3_on_primary">@android:color/system_on_primary_dark</color>

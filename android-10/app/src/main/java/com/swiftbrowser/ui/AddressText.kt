@@ -3,7 +3,7 @@ package com.swiftbrowser.ui
 import java.net.URLDecoder
 
 /**
- * 3.2.0: what the address pill shows after a page's site, as Chrome writes an address: the site's
+ * 3.2.1: what the address pill shows after a page's site, as Chrome writes an address: the site's
  * name first, in the text's own colour, then the rest of the address (its path and what follows) in
  * the softer one, running out of the pill's end. Plain text work, tested on the PC (AddressTextTest).
  */

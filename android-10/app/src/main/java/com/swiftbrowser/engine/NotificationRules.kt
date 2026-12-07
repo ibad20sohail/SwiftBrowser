@@ -6,7 +6,7 @@ import com.swiftbrowser.tabs.TabRules
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 
 /**
- * 3.2.0: the decisions about sites' notifications (SiteNotifications, and the question a site asks
+ * 3.2.1: the decisions about sites' notifications (SiteNotifications, and the question a site asks
  * in TabDelegates). Plain Kotlin, so the PC's tests check them.
  */
 object NotificationRules {

@@ -1,7 +1,7 @@
 package com.swiftbrowser.ui
 
 /**
- * 3.2.0: the panes of the tab grid, as Chrome has them, and what the grid shows in each: the
+ * 3.2.1: the panes of the tab grid, as Chrome has them, and what the grid shows in each: the
  * incognito tabs (a pane only while there are any), the tabs, and the tab groups. Plain rules, so
  * they are tested on the PC (SwitcherPanesTest); TabSwitcherView does what they say.
  */

@@ -69,7 +69,7 @@ import org.mozilla.geckoview.WebResponse
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 3.2.0: the page of a small window ([CustomTabActivity]) and what the window knows of it. It stays
+ * 3.2.1: the page of a small window ([CustomTabActivity]) and what the window knows of it. It stays
  * while Android makes the window again (the phone turned dark or was given another text size), so
  * the page isn't loaded again for that; it closes with the window.
  */
@@ -114,7 +114,7 @@ class CustomTabPage : ViewModel() {
 }
 
 /**
- * 3.2.0: the small browser window Swift shows over another app that opens a link "in a custom tab"
+ * 3.2.1: the small browser window Swift shows over another app that opens a link "in a custom tab"
  * (Gmail, X and many others ask for one), as Chrome and Firefox do: the page under a slim bar with
  * Close, the page's title and site, Share and a menu with "Open in Swift". Close, or Back on its
  * first page, returns to the app. LinkActivity sends the links here.
@@ -613,7 +613,7 @@ class CustomTabActivity : AppCompatActivity() {
     /** The three dots: where the menu grows from. */
     private var menuButton: View? = null
 
-    /** 3.2.0: Chrome's menu, growing out of the three dots, as everywhere in Swift now (it was a sheet). */
+    /** 3.2.1: Chrome's menu, growing out of the three dots, as everywhere in Swift now (it was a sheet). */
     private fun showMenu() {
         val anchor = menuButton ?: return
         ChromeMenu.show(

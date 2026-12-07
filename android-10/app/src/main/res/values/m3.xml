@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3.2.0: the colours Swift's own (colors.xml) are made of, light look: Material 3's roles, as
+<!-- 3.2.1: the colours Swift's own (colors.xml) are made of, light look: Material 3's roles, as
      Chrome has them. These are Chrome's stock ones (blue on neutral grey), for Android 10 and 11.
      From Android 12 the accent comes from the phone's wallpaper colours (values-v31), and from
      Android 14 every one of them does (values-v34), as in Chrome. -->

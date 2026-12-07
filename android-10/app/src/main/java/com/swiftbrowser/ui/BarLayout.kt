@@ -20,7 +20,7 @@ import com.swiftbrowser.R
 import kotlin.math.roundToInt
 
 /*
- * 3.2.0: the address bar as Chrome has it. On a page: buttons, then the address in a round pill
+ * 3.2.1: the address bar as Chrome has it. On a page: buttons, then the address in a round pill
  * between them, then more buttons. While an address is typed: the pill grown into a box nearly as
  * wide as the screen, and the buttons gone. [BarMaths] says where the pill is at each step of the way
  * (plain numbers, tested on the PC), [BarLayout] lays the bar out with it and moves between the two,
@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
  * button's square with its number and [InkSpan] the softer colour of the rest of an address.
  */
 
-/** 3.2.0: where the address pill is in the bar and what shape it has, on a page, while typing and on the way between. */
+/** 3.2.1: where the address pill is in the bar and what shape it has, on a page, while typing and on the way between. */
 internal object BarMaths {
     /** On a page: the pill, 40 dp tall and fully round, between the buttons. */
     const val PILL_HEIGHT = 40
@@ -77,7 +77,7 @@ internal object BarMaths {
     fun between(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 }
 
-/** 3.2.0: how the address bar moves between a page and typing, as Chrome's does. */
+/** 3.2.1: how the address bar moves between a page and typing, as Chrome's does. */
 object BarMotion {
     /** The pill growing into the box, the buttons fading and the suggestions coming in, and all of it back. */
     const val FOCUS_MS = 225L
@@ -87,7 +87,7 @@ object BarMotion {
 }
 
 /**
- * 3.2.0: the address bar. Its three parts, in this order in the layout file: the buttons before the
+ * 3.2.1: the address bar. Its three parts, in this order in the layout file: the buttons before the
  * address ([leftButtons], R.id.bar_left), the pill (R.id.url_box) and the buttons after it
  * ([rightButtons], R.id.bar_right). The pill takes the room the buttons leave; with [setTyping] it
  * grows into the box over them while they fade and move aside, and goes back. Only the bar itself
@@ -244,7 +244,7 @@ class BarLayout @JvmOverloads constructor(context: Context, attrs: AttributeSet?
 }
 
 /**
- * 3.2.0: the address bar's buttons on one side of the address, in a row. As an address starts being
+ * 3.2.1: the address bar's buttons on one side of the address, in a row. As an address starts being
  * typed they fade and move aside ([fade]); from that moment they take no touches, and once gone they
  * are out of the way of the box that has grown over them.
  */
@@ -270,7 +270,7 @@ class BarButtons @JvmOverloads constructor(context: Context, attrs: AttributeSet
     override fun hasOverlappingRendering() = false
 }
 
-/** 3.2.0: the tabs button's mark as Chrome draws it: a rounded square outline with the number of tabs in it. */
+/** 3.2.1: the tabs button's mark as Chrome draws it: a rounded square outline with the number of tabs in it. */
 object TabCountMark {
     /** The square's side (dp), the width of its line and the radius of the line's corners. */
     const val SIZE_DP = 18
@@ -304,7 +304,7 @@ object TabCountMark {
 }
 
 /**
- * 3.2.0: a colour for part of a text that can change while the text stays (the rest of an address
+ * 3.2.1: a colour for part of a text that can change while the text stays (the rest of an address
  * after the site, as the bar's colours change): set [colour], then put the span on its text again
  * so the text is drawn anew.
  */

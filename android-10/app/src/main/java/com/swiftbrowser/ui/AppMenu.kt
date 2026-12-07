@@ -19,7 +19,7 @@ import com.swiftbrowser.vpn.Vpn
 import java.lang.ref.WeakReference
 
 /**
- * 3.2.0: what the main menu holds, as Chrome's does: five round buttons across its top (back, forward,
+ * 3.2.1: what the main menu holds, as Chrome's does: five round buttons across its top (back, forward,
  * bookmark, download, refresh), Chrome's rows in Chrome's order with its hairlines between the groups,
  * then Swift's own things (ad blocking, Lite mode, the VPN and the rest of what the old menu's tiles
  * did), then Settings and help. A row with nothing to work on is dimmed; what is on has its box ticked.
@@ -181,7 +181,7 @@ object MenuRows {
 }
 
 /**
- * 3.2.0: the main menu, from the menu button in the address bar: Chrome's popup ([ChromeMenu]) with
+ * 3.2.1: the main menu, from the menu button in the address bar: Chrome's popup ([ChromeMenu]) with
  * the buttons and rows [MenuRows] gives for the tab on screen. It took the place of the sheet of
  * tiles that slid up from the bottom (QuickMenu, with its pages and its arranging): the rows have one
  * order, Chrome's. Whatever is chosen closes the menu first, as in Chrome; a switch (dark mode, desktop

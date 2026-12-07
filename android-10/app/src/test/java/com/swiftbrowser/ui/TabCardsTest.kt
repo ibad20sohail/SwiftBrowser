@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** 3.2.0: a tab card's shape in the tab grid, as measured in Chrome (TabCards), in the code and in the layouts. */
+/** 3.2.1: a tab card's shape in the tab grid, as measured in Chrome (TabCards), in the code and in the layouts. */
 class TabCardsTest {
     /** The owner's phone: 720 px wide, 2 px a dp. */
     private val density = 2f

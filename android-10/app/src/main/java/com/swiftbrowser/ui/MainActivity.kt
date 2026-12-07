@@ -101,10 +101,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private lateinit var root: FrameLayout
     private lateinit var appBar: View
 
-    /** 3.2.0: Chrome's bar: its buttons in two groups around the address pill (BarLayout). */
+    /** 3.2.1: Chrome's bar: its buttons in two groups around the address pill (BarLayout). */
     private lateinit var toolbar: BarLayout
 
-    /** 3.2.0: the hairline and the loading line, just outside the bar on the page's side of it ([placeBarEdge]). */
+    /** 3.2.1: the hairline and the loading line, just outside the bar on the page's side of it ([placeBarEdge]). */
     private lateinit var barEdge: View
     private lateinit var profileChip: TextView
     private lateinit var incognitoIcon: ImageView
@@ -248,7 +248,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /** Results from the history, bookmarks and settings screens: a URL to open. */
     private val openUrlLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-            // 3.2.0: Settings' row of the profile in use asks for the profiles list, which is this screen's
+            // 3.2.1: Settings' row of the profile in use asks for the profiles list, which is this screen's
             // (once this screen is back in front).
             if (r.data?.getBooleanExtra(EXTRA_PROFILES, false) == true) {
                 window.decorView.post { if (!isFinishing && !isDestroyed) Sheets.profiles(this) }
@@ -280,7 +280,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override val onScreen: Boolean get() = visibleToUser
 
-    // 3.2.0: nor is a locked incognito tab's page, which waits out of the view for its unlock (AppLock.hides).
+    // 3.2.1: nor is a locked incognito tab's page, which waits out of the view for its unlock (AppLock.hides).
     override val pageOnScreen: Boolean
         get() = built && visibleToUser && !switcherOpen && current?.let { !it.showsHome && !AppLock.hides(it) } == true
 
@@ -390,7 +390,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     @androidx.annotation.RequiresApi(31)
     private fun handOverStartScreen() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
-            // 3.2.0: following the phone, the start screen does too: its own theme, which is the phone's look.
+            // 3.2.1: following the phone, the start screen does too: its own theme, which is the phone's look.
             splashScreen.setSplashScreenTheme(
                 when {
                     prefs.themeMode == Looks.SYSTEM -> android.content.res.Resources.ID_NULL
@@ -443,7 +443,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         applyToolbarShown(barPx.toFloat())
 
         TabManager.ui = this
-        // 3.2.0: a playing video carries on in Android's small window when Swift is left.
+        // 3.2.1: a playing video carries on in Android's small window when Swift is left.
         PictureInPicture.attach(this)
         Engine.activityDelegate = GeckoRuntime.ActivityDelegate { pending ->
             val result = GeckoResult<Intent>()
@@ -499,7 +499,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         showStartupUntilReady(realStart)
         whenStarted { Looper.myQueue().addIdleHandler {
             // The tab grid, a few seconds on (2.6), so the first tap on the tabs button doesn't build it.
-            // 3.2.0: the menu isn't made ahead any more: Chrome's popup is made as it opens.
+            // 3.2.1: the menu isn't made ahead any more: Chrome's popup is made as it opens.
             handler.postDelayed({
                 Looper.myQueue().addIdleHandler {
                     if (!isFinishing && switcherView == null) switcher
@@ -546,7 +546,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 }
                 startWindowsDone = true
                 if (shown) updateOffered = true else (updateFound ?: Updates.remembered(prefs))?.let { offerUpdate(it) }
-                // 3.2.0: once, at a start with none of those windows (so never a new install's first): the
+                // 3.2.1: once, at a start with none of those windows (so never a new install's first): the
                 // offer to make Swift the default browser.
                 if (!shown) com.swiftbrowser.core.DefaultBrowser.offerOnce(this@MainActivity)
             }
@@ -656,7 +656,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             setImageResource(b.icon)
             contentDescription = b.label
             imageTintList = ColorStateList.valueOf(iconColor())
-            // 3.2.0: as tall as the bar, and as wide as Chrome's (ToolbarButtons.widthDp).
+            // 3.2.1: as tall as the bar, and as wide as Chrome's (ToolbarButtons.widthDp).
             layoutParams = LinearLayout.LayoutParams(dp(ToolbarButtons.widthDp(key)), LinearLayout.LayoutParams.MATCH_PARENT)
             Ui.pressable(this, Motion.PRESS_ICON)
             // The ripple of the bar it joins.
@@ -681,7 +681,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /**
      * Puts the chosen buttons on their sides of the address: at start, and after Settings changed them.
-     * 3.2.0: in the bar's two groups, with the places of the two that come and go by themselves (the
+     * 3.2.1: in the bar's two groups, with the places of the two that come and go by themselves (the
      * video button, and the profile's when it isn't arranged into the bar: ToolbarButtons.places).
      */
     private fun applyToolbarButtons() {
@@ -699,11 +699,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         updateToolbarExtras()
     }
 
-    /** 3.2.0: what [showBarButtons] last showed the buttons for (null: newly arranged): the same again touches no views. */
+    /** 3.2.1: what [showBarButtons] last showed the buttons for (null: newly arranged): the same again touches no views. */
     private var barButtonsShown: ToolbarButtons.State? = null
 
     /**
-     * 3.2.0: which of the bar's buttons show now, as in Chrome (ToolbarButtons.shows): New tab on pages
+     * 3.2.1: which of the bar's buttons show now, as in Chrome (ToolbarButtons.shows): New tab on pages
      * only, a page's videos in its place while there are any, and the profile's button on the new tab
      * page (always, when it was arranged into the bar). The one that takes a place comes in with the
      * usual pop; the one leaving it goes at once, so the address keeps its width.
@@ -722,7 +722,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     /**
-     * 3.2.0: [v], one of two buttons that share a place, shows or not. Coming, it pops in as the bar's
+     * 3.2.1: [v], one of two buttons that share a place, shows or not. Coming, it pops in as the bar's
      * small buttons do; going, it is gone at once, as its place is the other's from the same moment.
      */
     private fun showSlot(v: View, show: Boolean) {
@@ -1206,7 +1206,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             return
         }
         com.swiftbrowser.vpn.Vpn.removeListener(vpnListener)
-        // 3.2.0: a menu left open goes with this screen (it would still count as open on the screen made next).
+        // 3.2.1: a menu left open goes with this screen (it would still count as open on the screen made next).
         ChromeMenu.dismiss(animate = false)
         // 3.0.13: the ad blocker's Load now message belongs to this screen.
         loadNowPill?.dismiss()
@@ -1250,7 +1250,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     /**
-     * 3.2.0: every other screen this one opens (Settings, Downloads, a share sheet, a file chooser)
+     * 3.2.1: every other screen this one opens (Settings, Downloads, a share sheet, a file chooser)
      * comes through here. Opening one isn't leaving Swift: no picture-in-picture then (PictureInPicture).
      */
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
@@ -1271,18 +1271,18 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         urlIcon = findViewById(R.id.url_icon)
         urlIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         urlIcon.contentDescription = "Site settings"
-        // 18 dp to look at (in a 24 dp box), 48 dp to tap (2.6). 3.2.0: 40 dp, the pill's whole height
+        // 18 dp to look at (in a 24 dp box), 48 dp to tap (2.6). 3.2.1: 40 dp, the pill's whole height
         // and no further into the address than before (it now starts 32 dp into the pill).
         Ui.touchArea(urlIcon, urlIcon.parent as android.view.ViewGroup, URL_ICON_TOUCH_DP)
         // The site's icon (or the warning that it isn't secure) opens that site's settings.
-        // 3.2.0: Chrome's two sliders in its place on a secure page; a tap does the same.
+        // 3.2.1: Chrome's two sliders in its place on a secure page; a tap does the same.
         urlIcon.setOnClickListener {
             val tab = current
             val site = tab?.takeIf { !editing && !it.showsHome && UrlUtils.isHttp(it.url) }?.let { UrlUtils.site(it.url) }
             if (site == null) startEditing() else Sheets.siteSettings(this, site, tab)
         }
         Ui.pressable(urlIcon, Motion.PRESS_ICON, morph = false)
-        // 3.2.0: a tap anywhere on the pill (its round ends too) starts typing, not only one on its text;
+        // 3.2.1: a tap anywhere on the pill (its round ends too) starts typing, not only one on its text;
         // without a click sound, as a tap on the text has none.
         urlBox.isSoundEffectsEnabled = false
         urlBox.setOnClickListener { if (!editing) startEditing() }
@@ -1319,12 +1319,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         Ui.size(findEdit, Ui.Type.BODY)
         Ui.size(vpnBadge, Ui.Type.SMALL)
         Ui.pressable(vpnBadge, Motion.PRESS_BUTTON)
-        // 3.2.0: the tab count and the profile's letter in the medium weight, as Chrome's are. The letter is
+        // 3.2.1: the tab count and the profile's letter in the medium weight, as Chrome's are. The letter is
         // part of the profile's round picture: like the tab count, it keeps its size whatever the phone's font size.
         tabsCount.typeface = Ui.medium(Ui.Type.CAPTION)
         profileChip.typeface = Ui.medium(Ui.Type.CAPTION)
         profileChip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, ToolbarButtons.AVATAR_LETTER_DP)
-        // 3.2.0: the find box as the address pill: its icon in a 24 dp place (it was 20).
+        // 3.2.1: the find box as the address pill: its icon in a 24 dp place (it was 20).
         ContextCompat.getDrawable(this, R.drawable.ic_find)?.mutate()?.let {
             val size = Ui.dp(this, Ui.ICON_IN_BOX)
             it.setBounds(0, 0, size, size)
@@ -1342,7 +1342,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // Drawn above the pull-to-refresh circle, without a shadow on the page.
         appBar.elevation = dp(8f)
         appBar.outlineProvider = null
-        // 3.2.0: and its hairline and loading line with it.
+        // 3.2.1: and its hairline and loading line with it.
         barEdge.elevation = appBar.elevation
         barEdge.outlineProvider = null
         com.swiftbrowser.vpn.Vpn.addListener(vpnListener)
@@ -1356,7 +1356,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             v.contentDescription?.let { androidx.appcompat.widget.TooltipCompat.setTooltipText(v, it) }
         }
         // 3.0.4: the address box and the find box keep one shape each, tinted in the bar's colours (paintBar).
-        // 3.2.0: the address pill's is the bar's own (BarLayout), which also changes its corners.
+        // 3.2.1: the address pill's is the bar's own (BarLayout), which also changes its corners.
         findEdit.background = findShape
     }
 
@@ -1404,10 +1404,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 Regex("https?://\\S+").find(text)?.value ?: UrlUtils.toUrlOrSearch(text)
             }
             Intent.ACTION_WEB_SEARCH -> intent.getStringExtra("query")?.let { UrlUtils.searchUrl(it) }
-            // 3.2.0: text selected in another app, "Search with Swift" (SearchSelection): a search, or the
+            // 3.2.1: text selected in another app, "Search with Swift" (SearchSelection): a search, or the
             // address when it is one. Not typed here: it only ever opens web pages.
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.let { UrlUtils.toUrlOrSearch(it.toString(), trusted = false) }
-            // 3.2.0: a site's notification was tapped: its page hears of it, and the site's tab shows
+            // 3.2.1: a site's notification was tapped: its page hears of it, and the site's tab shows
             // (the site in a new tab when none has it open).
             com.swiftbrowser.engine.SiteNotifications.ACTION_TAP -> com.swiftbrowser.engine.SiteNotifications.tapped(intent)
             else -> null
@@ -1442,7 +1442,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
         menuBtn.setOnClickListener {
             stopEditing()
-            // 3.2.0: Chrome's menu, growing out of the button (it was a sheet of tiles from the bottom).
+            // 3.2.1: Chrome's menu, growing out of the button (it was a sheet of tiles from the bottom).
             AppMenu.show(this, menuBtn)
         }
         homeBtn.setOnClickListener { goHome() }
@@ -1601,11 +1601,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         showToolbar()
         // 3.0.4: the group strip makes way for the suggestions (its room stays: the page doesn't move).
         showGroupStrip()
-        // 3.2.0: the pill is seen growing into the box unless it was hidden (over the new tab page) or
+        // 3.2.1: the pill is seen growing into the box unless it was hidden (over the new tab page) or
         // comes sliding from that page's own search box.
         if (!wasEditing) setToolbarEditing(true, morph = urlBox.visibility == View.VISIBLE && !fromHomeSearch)
         val tab = current
-        // 3.2.0: as in Chrome, the box opens empty on a page, whose address its card under the box offers
+        // 3.2.1: as in Chrome, the box opens empty on a page, whose address its card under the box offers
         // (share, copy, edit); the words of a search are still there to change, as before.
         val text = if (tab == null || tab.isBlank || tab.homeShown) "" else UrlUtils.searchQuery(tab.url).orEmpty()
         urlBox.visibility = View.VISIBLE
@@ -1664,7 +1664,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /**
      * While typing, the address takes the whole toolbar: the buttons around it fade away and the
      * field widens, and they come back after. A short animation of the toolbar's own views.
-     * 3.2.0: Chrome's: the pill grows into the box while the buttons fade and move aside, and back
+     * 3.2.1: Chrome's: the pill grows into the box while the buttons fade and move aside, and back
      * (BarLayout.setTyping; [morph]: the pill is seen doing it). No loading line while typing.
      */
     private fun setToolbarEditing(on: Boolean, morph: Boolean = true) {
@@ -1673,7 +1673,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     /**
-     * 3.2.0: the suggestions fade in as Chrome's do, in the time the pill takes to grow into the box
+     * 3.2.1: the suggestions fade in as Chrome's do, in the time the pill takes to grow into the box
      * (they only fade: where they are is the keyboard's to move over a bar at the bottom, see
      * [applyBottomShift]).
      */
@@ -1691,12 +1691,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.0.4: back to the website's colour, if it has one.
         updateBarColours(animate = true)
         showGroupStrip()
-        // 3.2.0: over the new tab page the pill goes out of sight at once (updateHome, below): only the buttons come back.
+        // 3.2.1: over the new tab page the pill goes out of sight at once (updateHome, below): only the buttons come back.
         setToolbarEditing(false, morph = current?.let { !it.showsHome || home.searchAway } ?: true)
         urlBox.animate().cancel()
         urlBox.translationY = 0f
         suggestJob?.cancel()
-        // 3.2.0: in the time the box takes to shrink back.
+        // 3.2.1: in the time the box takes to shrink back.
         if (suggestionsList.visibility == View.VISIBLE) Motion.fadeOut(suggestionsList, toDy = 0, duration = BarMotion.FOCUS_MS)
         restoreHomeSearch()
         updateUrlButtons()
@@ -1710,7 +1710,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /**
      * The box's own buttons: voice search and the QR scanner while it is empty, the cross to clear it
-     * while it isn't; none on a page. 3.2.0: the one coming pops in, the ones leaving go at once (they
+     * while it isn't; none on a page. 3.2.1: the one coming pops in, the ones leaving go at once (they
      * share their place, and the pill is on its way back to its size).
      */
     private fun updateUrlButtons() {
@@ -1790,7 +1790,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             val tabs = openTabMatches(text)
             val local = withContext(suggestThread) { Suggestions.local(pid, text) }
                 .filter { s -> tabs.none { it.url == s.url } }
-            // 3.2.0: before anything is typed, as in Chrome: the open page's card, and the most visited
+            // 3.2.1: before anything is typed, as in Chrome: the open page's card, and the most visited
             // sites in a row (the home page's shortcuts: not over the home page, which shows them itself,
             // nor in incognito, where it has none).
             val page = if (text.isBlank()) pageCard() else null
@@ -1822,7 +1822,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
     }
 
-    /** 3.2.0: the page that is open, for its card over the suggestions; null over the home page and on Swift's own pages. */
+    /** 3.2.1: the page that is open, for its card over the suggestions; null over the home page and on Swift's own pages. */
     private fun pageCard(): SuggestionAdapter.Page? {
         val tab = current ?: return null
         val url = tab.url
@@ -1830,7 +1830,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         return SuggestionAdapter.Page(tab.displayTitle, UrlUtils.siteName(url) + AddressText.rest(url), url)
     }
 
-    /** 3.2.0: the buttons of the open page's card: share it, copy its address, or put the address in the box to change it. */
+    /** 3.2.1: the buttons of the open page's card: share it, copy its address, or put the address in the box to change it. */
     private fun onPageCard(action: SuggestionAdapter.PageAction, page: SuggestionAdapter.Page) {
         when (action) {
             SuggestionAdapter.PageAction.SHARE -> {
@@ -1921,7 +1921,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // 3.0: a site name too long for the bar shows its end, where it says whose site it is.
             else -> query ?: UrlUtils.siteName(url).let { if (UrlUtils.isHttp(url)) fitSiteName(it) else it }
         }
-        // 3.2.0: as Chrome writes a page's address: after the site's name the rest of it, in the bar's
+        // 3.2.1: as Chrome writes a page's address: after the site's name the rest of it, in the bar's
         // softer colour, running out of the pill's end. Not after a name that had to be shortened.
         val rest = if (page && UrlUtils.isHttp(url) && site == UrlUtils.siteName(url)) AddressText.rest(url) else ""
         val text = site + rest
@@ -1943,7 +1943,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // Only a site opened over plain http gets the warning (an https page that failed to
             // load isn't "not secure").
             UrlUtils.scheme(url) == "http" -> R.drawable.ic_not_secure
-            // 3.2.0: Chrome's mark of a page's own controls (two sliders), where the site's own icon or a
+            // 3.2.1: Chrome's mark of a page's own controls (two sliders), where the site's own icon or a
             // globe was; what a tap opens is the same (the site's settings).
             UrlUtils.scheme(url) == "https" -> R.drawable.ic_tune
             else -> R.drawable.ic_globe
@@ -1952,10 +1952,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (icon != shownUrlIcon) setUrlIcon(icon)
     }
 
-    /** 3.2.0: the softer colour of the rest of the address after the site's name; it follows the bar's colours ([paintRest]). */
+    /** 3.2.1: the softer colour of the rest of the address after the site's name; it follows the bar's colours ([paintRest]). */
     private val restInk by lazy { InkSpan(color(R.color.text_secondary)) }
 
-    /** 3.2.0: the rest of the address in [colour], the bar's softer one: also each step while the bar's colours change. */
+    /** 3.2.1: the rest of the address in [colour], the bar's softer one: also each step while the bar's colours change. */
     private fun paintRest(colour: Int) {
         if (restInk.colour == colour) return
         restInk.colour = colour
@@ -1982,7 +1982,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 val width = right - left - urlEdit.totalPaddingLeft - urlEdit.totalPaddingRight
                 if (width == urlFitWidth) return@addOnLayoutChangeListener
                 urlFitWidth = width
-                // 3.2.0: only a name that comes out differently is set again (the pill's width changes
+                // 3.2.1: only a name that comes out differently is set again (the pill's width changes
                 // at every step of its way back from the box).
                 if (!editing) v.post { updateUrlBar() }
             }
@@ -2040,7 +2040,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /**
      * The loading bar glides forward instead of jumping, and when the page is done it runs to the
-     * end and fades. Switching tabs or opening the home page hides it at once. 3.2.0: so does typing
+     * end and fades. Switching tabs or opening the home page hides it at once. 3.2.1: so does typing
      * an address (the line would lie over the suggestions).
      */
     private fun updateProgress() {
@@ -2104,7 +2104,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (photo != null) {
             profileChip.text = ""
             profileChip.backgroundTintList = null
-            // 3.2.0: drawn at 24 dp in the middle of the button's place (52 x 56 dp), like its circle (bg_profile_chip).
+            // 3.2.1: drawn at 24 dp in the middle of the button's place (52 x 56 dp), like its circle (bg_profile_chip).
             val side = dp((ToolbarButtons.WIDE_DP - ToolbarButtons.AVATAR_DP) / 2)
             val above = dp((Ui.BAR_HEIGHT - ToolbarButtons.AVATAR_DP) / 2)
             profileChip.background = android.graphics.drawable.InsetDrawable(photo, side, above, side, above)
@@ -2134,7 +2134,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
         // The suggestions in the same colours (2.6). 3.0.4: the bar's, the find bar's and the status
         // bar's go with the bar's colours (updateBarColours): incognito's, Swift's or a website's.
-        // 3.2.0: Chrome's colour behind the suggestions' cards (SuggestLook).
+        // 3.2.1: Chrome's colour behind the suggestions' cards (SuggestLook).
         suggestionsList.setBackgroundColor(SuggestLook.of(this, incognito).behind)
         suggestionAdapter.incognito = incognito
         styledTabCount = null
@@ -2142,7 +2142,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         incognitoIcon.visibility = if (incognito) View.VISIBLE else View.GONE
         shownUrlIcon = 0
         bookmarkShownFor = null
-        // 3.2.0: no New tab button in incognito, as in Chrome.
+        // 3.2.1: no New tab button in incognito, as in Chrome.
         showBarButtons()
         updateBarColours(animate = true)
         styleTabCount()
@@ -2150,7 +2150,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     /**
-     * The bar's icons, in its colours as they are now (3.0.4: a website's too). 3.2.0: in the colour of
+     * The bar's icons, in its colours as they are now (3.0.4: a website's too). 3.2.1: in the colour of
      * its text, as Chrome's are (they were in the softer one, which hints and the rest of an address keep).
      */
     private fun iconColor(): Int =
@@ -2174,10 +2174,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /** Whether the status bar's icons are dark (on a light colour), as last set. */
     private var statusIconsDark: Boolean? = null
 
-    /** The find box's shape, tinted in the bar's colours (3.2.0: the address pill's is the bar's own, BarLayout.setPillColour). */
+    /** The find box's shape, tinted in the bar's colours (3.2.1: the address pill's is the bar's own, BarLayout.setPillColour). */
     private val findShape by lazy { ContextCompat.getDrawable(this, R.drawable.bg_url)!!.mutate() }
 
-    /** 3.2.0: whether the bar's colours were last worked out for typing an address: a change of that moves with the box ([BarMotion]). */
+    /** 3.2.1: whether the bar's colours were last worked out for typing an address: a change of that moves with the box ([BarMotion]). */
     private var barTyping = false
 
     private val findButtons by lazy { listOf<ImageView>(findViewById(R.id.find_prev), findViewById(R.id.find_next), findViewById(R.id.find_close)) }
@@ -2218,19 +2218,19 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val danger = Ui.danger(this)
         if (site != null) return BarColours.forSite(site, accent, danger)
         pictureBarInk(tab)?.let { return BarColours.overPicture(it, color(R.color.surface_alt), danger) }
-        // 3.2.0: while an address is typed, Chrome's: the box on the colour behind the suggestions, and
+        // 3.2.1: while an address is typed, Chrome's: the box on the colour behind the suggestions, and
         // no line under the bar (in incognito, incognito's own two greys: SuggestLook).
         if (editing) {
             val look = SuggestLook.of(this, incognito)
             return BarColours.plain(look.behind, look.card, look.text, look.soft, BarTones.onBar(accent, look.behind, look.text), danger)
         }
         if (incognito) {
-            // 3.2.0: the accent's bits in incognito's light text where the accent itself would hardly show on its dark bar.
+            // 3.2.1: the accent's bits in incognito's light text where the accent itself would hardly show on its dark bar.
             val bar = color(R.color.incognito_toolbar)
             val text = color(R.color.incognito_text)
             return BarColours(bar, color(R.color.incognito_url), text, color(R.color.incognito_hint), color(R.color.incognito_url), BarTones.onBar(accent, bar, text), danger)
         }
-        // 3.2.0: over the new tab page the bar is part of the page, as in Chrome: the page's colour and no
+        // 3.2.1: over the new tab page the bar is part of the page, as in Chrome: the page's colour and no
         // line; the pill (there once the page's own search box has scrolled away) in that box's colour.
         if (tab?.showsHome == true && !tab.crashed) {
             return BarColours.plain(color(R.color.home_bg), color(R.color.home_search_bg), color(R.color.text_primary), color(R.color.text_secondary), accent, danger)
@@ -2282,13 +2282,13 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val dark = Contrast.ratio(BarTones.BLACK, status) > Contrast.ratio(BarTones.WHITE, status)
         if (dark != statusIconsDark) {
             statusIconsDark = dark
-            // 3.2.0: through AppLock: its cover has icons of its own, and these come back when it goes.
+            // 3.2.1: through AppLock: its cover has icons of its own, and these come back when it goes.
             AppLock.statusIcons(this, dark)
         }
         val from = barShown
         barAnim?.cancel()
         barAnim = null
-        // 3.2.0: into typing an address and out of it, the colours change with the box, in its time and at its pace.
+        // 3.2.1: into typing an address and out of it, the colours change with the box, in its time and at its pace.
         val withBox = editing != barTyping
         barTyping = editing
         // 3.0.5: nothing left to see through (the picture was taken away): no fade over what is underneath.
@@ -2313,7 +2313,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         EdgeToEdge.statusColour(this, statusColour(c.bar))
         // 3.0.12: Android's own bottom bar: under the address bar in its colour; under a page, Swift's background.
         Looks.paintNavigationBar(this, if (bottomBar) navColour(c.bar) else color(R.color.page_bg))
-        // 3.2.0: with the tab grid over the screen, both rooms are (partly) in the grid's colour.
+        // 3.2.1: with the tab grid over the screen, both rooms are (partly) in the grid's colour.
         paintGridBars()
         // 3.0.5: the picture's share behind a bar that isn't solid; nothing to draw behind a solid one.
         val behind = if (android.graphics.Color.alpha(c.bar) < 255) home.barPicture else null
@@ -2322,7 +2322,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         urlEdit.setTextColor(c.text)
         urlEdit.setHintTextColor(c.icon)
         paintRest(c.icon)
-        // 3.2.0: the bar's icons in the colour of its text, as Chrome's are; hints keep the softer one.
+        // 3.2.1: the bar's icons in the colour of its text, as Chrome's are; hints keep the softer one.
         val icons = ColorStateList.valueOf(c.text)
         for (b in listOf(menuBtn, homeBtn, urlClear, urlScan, urlMic)) b.imageTintList = icons
         if (shownUrlIcon > 0) urlIcon.imageTintList = urlIconTint(shownUrlIcon)
@@ -2575,13 +2575,13 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             urlBox.alpha = 1f
             urlBox.visibility = urlVisibility
         }
-        // 3.2.0: over the new tab page the bar has the profile's button and no New tab button, as Chrome's has.
+        // 3.2.1: over the new tab page the bar has the profile's button and no New tab button, as Chrome's has.
         showBarButtons()
         // 3.0.4: the group strip goes with the page (not over the home page).
         showGroupStrip()
         // 3.0.4: and so does a website's colour (the home page has Swift's).
         updateBarColours(animate = true)
-        // 3.2.0: the page came on screen or went under the home page, or it is another tab's now:
+        // 3.2.1: the page came on screen or went under the home page, or it is another tab's now:
         // whether leaving Swift takes its video into the small window follows.
         PictureInPicture.update(this)
     }
@@ -2658,7 +2658,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 }
             }
 
-            // 3.2.0: the new tab first, so its page's place is known; then a blank page grows over the
+            // 3.2.1: the new tab first, so its page's place is known; then a blank page grows over the
             // grid from the button, as in Chrome.
             override fun onNewTab(incognito: Boolean) {
                 TabManager.newTab(incognito = incognito)
@@ -2673,11 +2673,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // 3.0: not a page under the home page (pageOnScreen).
             override fun onSwitcherClosed() {
                 activateIfSeen()
-                // 3.2.0: the page is on screen again.
+                // 3.2.1: the page is on screen again.
                 PictureInPicture.update(this@MainActivity)
             }
 
-            // 3.2.0: the rooms of the status bar and of Android's bottom bar go to the grid's colour as
+            // 3.2.1: the rooms of the status bar and of Android's bottom bar go to the grid's colour as
             // it comes over the screen, and back to the address bar's as it leaves (Chrome's do).
             override fun onSwitcherBars(colour: Int, share: Float) {
                 gridBars = if (share > 0f) colour to share else null
@@ -2703,13 +2703,13 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private var homeUnderGrid = false
 
     /**
-     * 3.2.0: the tab grid's colour and how far it has come over the screen (0 to 1), while any of it
+     * 3.2.1: the tab grid's colour and how far it has come over the screen (0 to 1), while any of it
      * shows (see onSwitcherBars); null without the grid.
      */
     private var gridBars: Pair<Int, Float>? = null
 
     /**
-     * 3.2.0: with the tab grid over the screen, the rooms of the status bar and of Android's bottom
+     * 3.2.1: with the tab grid over the screen, the rooms of the status bar and of Android's bottom
      * bar are that far in the grid's colour, whatever the address bar under it has ([paintBar] goes
      * on painting it, a website's colour too).
      */
@@ -2723,7 +2723,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         )
     }
 
-    /** 3.2.0: the status bar's room in [status] and Android's bottom bar's in [nav], their own icons dark or light to show on them. */
+    /** 3.2.1: the status bar's room in [status] and Android's bottom bar's in [nav], their own icons dark or light to show on them. */
     private fun paintSystemBars(status: Int, nav: Int) {
         EdgeToEdge.statusColour(this, status)
         Looks.paintNavigationBar(this, nav)
@@ -2754,12 +2754,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         closeFind()
         val tab = current
         switcher.open(tab?.incognito == true, pageRect())
-        // 3.2.0: with the grid over the page, leaving Swift doesn't take a video into the small window.
+        // 3.2.1: with the grid over the page, leaving Swift doesn't take a video into the small window.
         PictureInPicture.update(this)
         if (tab == null) return
         captureThumbnail(tab) {
             if (switcherOpen) {
-                // 3.2.0: the page's picture is there: the grid comes over the page now, the picture
+                // 3.2.1: the page's picture is there: the grid comes over the page now, the picture
                 // shrinking into its card (it waited for it, as Chrome's does).
                 switcher.pictureTaken(tab)
                 // Nothing on the page needs drawing while the grid covers it.
@@ -2859,7 +2859,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** "Continue from 42:10": stays until used, closed, or the video gets there by itself. */
     override fun showResumeChip(tab: Tab, position: String, onResume: () -> Unit) {
-        // 3.2.0: nor over the video in picture-in-picture's small window.
+        // 3.2.1: nor over the video in picture-in-picture's small window.
         if (tab !== current || PictureInPicture.showsPageOnly(this)) return
         hideResumeChip(null)
         resumeChipFor = tab
@@ -2932,7 +2932,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         tabSwipe.onTabShown(tab)
         // 3.0.11: nor does a new tab's cover (animateNewTab sets it again for another new tab below).
         if (coverWaitsForPaint != null && coverWaitsForPaint !== tab) stopCoverWait()
-        // 3.2.0: the menu is about the tab it opened on: it doesn't stay over another one (a link another app sent).
+        // 3.2.1: the menu is about the tab it opened on: it doesn't stay over another one (a link another app sent).
         AppMenu.onTabShown(tab)
         if (resumeChipFor != null && resumeChipFor !== tab) hideResumeChip(null)
         // What this tab's page asked while it wasn't on screen (an alert, a sign-in) shows now (2.6).
@@ -2977,7 +2977,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private fun syncSession(tab: Tab) {
         // 3.0: not while the tab being left has its picture taken: this follows then (onLeavingTab).
         if (leavingTab != null) return
-        // 3.2.0: a locked incognito tab's page stays out of the view until it is unlocked (AppLock), so
+        // 3.2.1: a locked incognito tab's page stays out of the view until it is unlocked (AppLock), so
         // nothing of it can show around the lock's cover, not even for a frame.
         val session = tab.session.takeUnless { AppLock.hides(tab) }
         // 3.0.4: with room for its group strip (or without) before its page is in the view, so the
@@ -3012,7 +3012,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // While an incognito tab is open, the engine's own messages aren't logged (2.7).
         com.swiftbrowser.core.Health.quiet = TabManager.tabs.any { it.incognito }
         val n = (if (current?.incognito == true) TabManager.incognitoTabs() else TabManager.profileTabs()).size
-        // 3.2.0: Chrome's mark: the number in its rounded square, smaller with two figures.
+        // 3.2.1: Chrome's mark: the number in its rounded square, smaller with two figures.
         TabCountMark.show(tabsCount, n)
         styleTabCount()
         // How many, for screen readers too (2.6).
@@ -3022,7 +3022,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.0.4: the group's tabs came, went, moved, or it was renamed or recoloured.
         updateGroupStrip()
         if (switcherOpen) switcher.refresh()
-        // 3.2.0: locked incognito tabs ask before they show (AppLock): it is told another tab may be on screen.
+        // 3.2.1: locked incognito tabs ask before they show (AppLock): it is told another tab may be on screen.
         AppLock.browserChanged(this)
     }
 
@@ -3034,7 +3034,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /**
      * The tab button takes the colour of the open tab's group, so you can tell you're in one. 3.0.4:
      * otherwise the bar's colours (a website's too), and on a website's colour the group's only where
-     * it stands out. 3.2.0: Chrome's mark (TabCountMark): its square and its number in one colour, the
+     * it stands out. 3.2.1: Chrome's mark (TabCountMark): its square and its number in one colour, the
      * bar's text colour like the other buttons (the square was in the softer one).
      */
     private fun styleTabCount() {
@@ -3128,7 +3128,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         toolbarStale = false
         updateUrlBar()
         updateProgress()
-        // 3.2.0: a page's videos take the New tab button's place while there are any (ToolbarButtons.shows).
+        // 3.2.1: a page's videos take the New tab button's place while there are any (ToolbarButtons.shows).
         showBarButtons()
         updateToolbarExtras()
     }
@@ -3169,7 +3169,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             updateGroupStrip()
             // 3.0.4: the crash view is Swift's: Swift's colours.
             updateBarColours(animate = true)
-            // 3.2.0: nothing plays any more (the page's end doesn't say so): no small window on leaving.
+            // 3.2.1: nothing plays any more (the page's end doesn't say so): no small window on leaving.
             PictureInPicture.update(this)
         }
     }
@@ -3184,7 +3184,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (switcherOpen) switcher.refreshSound(tab)
         if (tab !== current) return
         updateKeepScreenOn()
-        // 3.2.0: whether leaving Swift now takes its video into the small window (and, in it, its button).
+        // 3.2.1: whether leaving Swift now takes its video into the small window (and, in it, its button).
         PictureInPicture.update(this)
         // Swift for Android 10: out of sight, a page kept active for its video or music (onStop) rests
         // a little after that stops, and is active again when it plays on (from the notification).
@@ -3275,7 +3275,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         appBar.layoutParams = appBar.layoutParams
         // 3.0.5: the home page's picture also fills the bar's room, at whichever end that is.
         home.setBarReach(if (bottomBar) 0 else toolbarPx, if (bottomBar) toolbarPx else 0)
-        // 3.2.0: the hairline just outside the bar on the page's side of it, the loading line beyond the
+        // 3.2.1: the hairline just outside the bar on the page's side of it, the loading line beyond the
         // hairline: under a bar at the top, over one at the bottom.
         (barEdge.layoutParams as FrameLayout.LayoutParams).let { lp ->
             lp.gravity = gravity
@@ -3301,7 +3301,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         placeGroupStrip()
         // With the bar below, the best suggestion is the one next to it.
         (suggestionsList.layoutManager as? LinearLayoutManager)?.reverseLayout = bottomBar
-        // 3.2.0: the first card starts at the bar's edge (4 dp from the box, as in Chrome); the room
+        // 3.2.1: the first card starts at the bar's edge (4 dp from the box, as in Chrome); the room
         // after the last one is at the list's far end.
         suggestionsList.setPadding(0, if (bottomBar) dp(SUGGESTIONS_END_DP) else 0, 0, if (bottomBar) 0 else dp(SUGGESTIONS_END_DP))
         // 3.0.12: nothing at the bottom carries the keyboard's glide on to the bar's new end.
@@ -3349,7 +3349,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     /**
-     * 3.2.0: the hairline and the loading line (R.id.bar_edge), which lie just outside the bar over
+     * 3.2.1: the hairline and the loading line (R.id.bar_edge), which lie just outside the bar over
      * the page's edge, move with the bar. Once the bar is out of sight they are too: they would be
      * left at the screen's edge.
      */
@@ -3985,7 +3985,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** Asks for storage access once; downloads go to the app's own folder if refused. */
     fun withStorage(action: () -> Unit) {
-        // 3.2.0: once, a moment into a download: Android may stop it in the background, and how to prevent that.
+        // 3.2.1: once, a moment into a download: Android may stop it in the background, and how to prevent that.
         com.swiftbrowser.core.KeepRunning.hintOnDownload(this)
         if (Downloads.hasStoragePermission(this)) {
             action()
@@ -4063,7 +4063,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     /**
-     * 3.2.0: Settings on one of its pages ([topic]: the page's name there, as "ABOUT"), for the menu's
+     * 3.2.1: Settings on one of its pages ([topic]: the page's name there, as "ABOUT"), for the menu's
      * "Help and feedback". [only]: Back leaves Settings from that page instead of showing the rest.
      */
     fun openSettings(topic: String, only: Boolean = false) {
@@ -4163,13 +4163,13 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override fun onFullScreen(tab: Tab, fullScreen: Boolean) {
         if (tab !== current) return
-        // 3.2.0: in picture-in-picture's small window the bars stay away whatever the page does.
+        // 3.2.1: in picture-in-picture's small window the bars stay away whatever the page does.
         if (PictureInPicture.onPageFullScreen(this, tab, fullScreen)) return
         if (fullScreen) enterFullscreen(tab) else exitFullscreen()
     }
 
     /**
-     * 3.2.0: picture-in-picture's small window shows the page alone ([on]): Swift's bars and what it
+     * 3.2.1: picture-in-picture's small window shows the page alone ([on]): Swift's bars and what it
      * lays over the page go as they do for a full-screen video, without asking the page for full
      * screen (PictureInPicture has its video fill the page instead). [shrinking]: the screen is
      * about to shrink into the window with the video on show, so without full screen's moment of
@@ -4207,7 +4207,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         gecko.setDynamicToolbarMaxHeight(0)
         gecko.setVerticalClipping(0)
         findBar.visibility = View.GONE
-        // 3.2.0: the video button goes through the one place that shows the bar's buttons (it comes back with the bar).
+        // 3.2.1: the video button goes through the one place that shows the bar's buttons (it comes back with the bar).
         showBarButtons()
         hideSystemBars()
         gestureLayer.setVideoMode(true, swipes = prefs.videoGestures, taps = prefs.videoTaps)
@@ -4548,7 +4548,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // the browser instead, so Swift's own Back stays (it sends Swift to the background too).
         if (!launcherStart || !taskRoot) return true
         val tab = current ?: return true
-        // 3.2.0: the menu isn't asked about: open, it has a Back of its own (ChromeMenu), which comes before this screen's.
+        // 3.2.1: the menu isn't asked about: open, it has a Back of its own (ChromeMenu), which comes before this screen's.
         return switcherOpen || fullscreenTab != null ||
             findBar.visibility == View.VISIBLE || editing ||
             tab.homeShown || TabManager.isRestoring(tab) || (tab.canGoBack && tab.session != null) ||
@@ -4583,14 +4583,14 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     /**
-     * 3.2.0: whether the menu's Back button has a step to take: one of the steps [handleBack] takes
+     * 3.2.1: whether the menu's Back button has a step to take: one of the steps [handleBack] takes
      * inside the tab (from the home page shown over its page, through its pages, to the home page it
      * was opened from), by the same tests. Never out of the tab or out of Swift, as in Chrome.
      */
     fun canStepBack(tab: Tab): Boolean = tab.homeShown ||
         (!TabManager.isRestoring(tab) && ((tab.canGoBack && tab.session != null) || (tab.leftHome && !tab.isHome)))
 
-    /** 3.2.0: the menu's Back button: that step (see [canStepBack]). */
+    /** 3.2.1: the menu's Back button: that step (see [canStepBack]). */
     fun stepBack(tab: Tab) {
         when {
             tab !== current -> Unit
@@ -4763,7 +4763,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (!built) return super.dispatchTouchEvent(ev)
-        // 3.2.0: under the lock's cover (AppLock) the bar's own swipes rest: every touch is the cover's.
+        // 3.2.1: under the lock's cover (AppLock) the bar's own swipes rest: every touch is the cover's.
         if (AppLock.covers(this)) return super.dispatchTouchEvent(ev)
         // An address bar swipe takes the rest of its gesture.
         if (barSwipeTaken) {
@@ -5229,10 +5229,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         /** 3.0.4: how long the bar's colours take to change (a website's colour coming or going). */
         private const val BAR_COLOUR_MS = 200L
 
-        /** 3.2.0: the room after the last of the suggestions (dp). */
+        /** 3.2.1: the room after the last of the suggestions (dp). */
         private const val SUGGESTIONS_END_DP = 8
 
-        /** 3.2.0: how big the place to tap the address's icon is (dp): the pill's height. */
+        /** 3.2.1: how big the place to tap the address's icon is (dp): the pill's height. */
         private const val URL_ICON_TOUCH_DP = 40
 
         /** 3.0: how long (from Swift's start) a page waits for the ad blocker before Load now is offered. */
@@ -5275,7 +5275,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         const val EXTRA_URL = "url"
         const val EXTRA_NEW_TAB = "new_tab"
 
-        /** 3.2.0: from Settings' main page: show the profiles list (what the profile button opens). */
+        /** 3.2.1: from Settings' main page: show the profiles list (what the profile button opens). */
         const val EXTRA_PROFILES = "profiles"
 
         /** Opens this tab (from the playback notification). */

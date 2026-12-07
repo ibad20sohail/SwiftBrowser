@@ -22,7 +22,7 @@ import com.swiftbrowser.core.TopSites
 import com.swiftbrowser.core.UrlUtils
 
 /*
- * 3.2.0: the rows of History, Bookmarks and Downloads as Chrome draws them: straight on the page
+ * 3.2.1: the rows of History, Bookmarks and Downloads as Chrome draws them: straight on the page
  * with no cards around them, a round 36 dp holder for a site's icon or a file's kind, a name with a
  * grey line under it, and one button at the row's end. The sizes are Chrome 158's, measured on the
  * phone (dp). Where a text sits in its row is worked out for Swift's own font (how far its letters
@@ -146,11 +146,11 @@ object ListRows {
     }
 }
 
-/** 3.2.0: one of a list's passive rows (a heading, its first lines): just its view, and the text in it that changes, if any. */
+/** 3.2.1: one of a list's passive rows (a heading, its first lines): just its view, and the text in it that changes, if any. */
 class PlainRow(view: View, val text: TextView? = view as? TextView) : RecyclerView.ViewHolder(view)
 
 /**
- * 3.2.0: a page as History and Bookmarks list it: the site's icon in the round holder (its letter
+ * 3.2.1: a page as History and Bookmarks list it: the site's icon in the round holder (its letter
  * in its colour when Swift has no icon of it), the page's name, the site under it, and one button
  * at the end ([endIcon], [endIconDp] big, in a place [endCellDp] wide).
  */
@@ -207,7 +207,7 @@ class SiteRow(ctx: Context, endIcon: Int, endIconDp: Int, endCellDp: Int, endTin
 }
 
 /**
- * 3.2.0: a bookmarks folder as Chrome draws it: an 80 dp square in the accent's soft colour with a
+ * 3.2.1: a bookmarks folder as Chrome draws it: an 80 dp square in the accent's soft colour with a
  * folder at its top left and how many bookmarks it holds at its bottom right, then its name, and
  * the three dots.
  */
@@ -243,7 +243,7 @@ class FolderRow(ctx: Context) : RecyclerView.ViewHolder(ListRows.row(ctx, ListRo
     }
 }
 
-/** 3.2.0: a day's heading in History: the day in the list's grey 14 sp, and the three dots for what can be done with the whole day. */
+/** 3.2.1: a day's heading in History: the day in the list's grey 14 sp, and the three dots for what can be done with the whole day. */
 class DayHeading(ctx: Context) : RecyclerView.ViewHolder(FrameLayout(ctx)) {
     val text: TextView = Ui.text(ctx, Ui.Type.BODY_SECONDARY, "", lines = 1)
     val more: ImageButton = ListRows.endButton(ctx, R.drawable.ic_more, ListRows.MORE_ICON, Ui.textSecondary(ctx), "")
@@ -262,7 +262,7 @@ class DayHeading(ctx: Context) : RecyclerView.ViewHolder(FrameLayout(ctx)) {
 }
 
 /**
- * 3.2.0: a download as Chrome lists it: the file kind's icon (or a video's frame) in the round
+ * 3.2.1: a download as Chrome lists it: the file kind's icon (or a video's frame) in the round
  * holder, its name, and under it its size and how it is going; the three dots at the end, and
  * before them Swift's pause, resume or try-again button while there is something to pause or try.
  * While it isn't finished, the line under the name has the row's full width (a long one isn't cut)

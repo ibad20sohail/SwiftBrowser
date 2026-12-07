@@ -13,7 +13,7 @@ import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.ui.MainActivity
 
 /**
- * 3.2.0: Swift as the phone's default browser, the app Android opens the links tapped in other apps
+ * 3.2.1: Swift as the phone's default browser, the app Android opens the links tapped in other apps
  * with. Settings → Browsing & tabs → Default browser says whether it is, and asks; the browser
  * offers it once ([offerOnce]).
  */

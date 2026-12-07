@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3.2.0: the tab grid as Chrome has it: a bar (New tab, the switch between its panes, the menu), the
+<!-- 3.2.1: the tab grid as Chrome has it: a bar (New tab, the switch between its panes, the menu), the
      search box under it, then the cards. TabSwitcherView paints it (its own colours, or incognito's),
      moves the bar and the search box under the cards when the address bar is at the bottom, and adds
      the picture that moves between a page and its card. -->

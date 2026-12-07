@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: the picture that moves between a page and its card as the tab grid opens and closes (PageZoom). */
+/** 3.2.1: the picture that moves between a page and its card as the tab grid opens and closes (PageZoom). */
 class PageZoomTest {
     /** The owner's phone: the page under a 56 dp bar, and the first card's picture as Chrome has it (px, 2 px a dp). */
     private val page = PageZoom.Spot(0f, 161f, 720f, 1650f)

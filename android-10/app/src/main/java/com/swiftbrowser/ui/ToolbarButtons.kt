@@ -26,7 +26,7 @@ import kotlin.math.hypot
  * The buttons next to the address (2.2): which ones, and on which side of it (Settings → Look &
  * screen → Address bar buttons). The menu button always stays, and (3.0) the tabs button, the only
  * way to the tab grid; the video download button and the VPN mark still come and go by themselves.
- * 3.2.0: Chrome's buttons until they are arranged ([defaultLayout]), and, as in Chrome, some come
+ * 3.2.1: Chrome's buttons until they are arranged ([defaultLayout]), and, as in Chrome, some come
  * and go with what the bar is over ([places], [shows]).
  */
 object ToolbarButtons {
@@ -36,7 +36,7 @@ object ToolbarButtons {
         Button("profile", R.drawable.ic_person, "Profile"),
         Button("home", R.drawable.ic_home, "Home"),
         Button("tabs", R.drawable.ic_tab, "Tabs"),
-        // 3.2.0: Chrome's three dots (it was three lines).
+        // 3.2.1: Chrome's three dots (it was three lines).
         Button("menu", R.drawable.ic_more, "Menu"),
         Button("new_tab", R.drawable.ic_add, "New tab"),
         Button("reload", R.drawable.ic_refresh, "Reload"),
@@ -67,7 +67,7 @@ object ToolbarButtons {
         fun encode() = left.joinToString(",") + "|" + right.joinToString(",")
     }
 
-    /** 3.2.0: Chrome's: Home before the address; New tab, the tabs and the menu after it (it was Profile and Home, then tabs and menu). */
+    /** 3.2.1: Chrome's: Home before the address; New tab, the tabs and the menu after it (it was Profile and Home, then tabs and menu). */
     fun defaultLayout() = Layout(mutableListOf("home"), mutableListOf("new_tab", "tabs", "menu"))
 
     /** As arranged; until then Swift's own ([defaultLayout]), without the home button if it was turned off before 2.2. */
@@ -103,27 +103,27 @@ object ToolbarButtons {
         SwiftApp.prefs.toolbarLayout = l.encode()
     }
 
-    // ------------------------------------------------------------------ 3.2.0: what the bar shows where
+    // ------------------------------------------------------------------ 3.2.1: what the bar shows where
 
     /**
-     * 3.2.0: the video button's place in the bar (not a button to arrange: it comes when the page has
+     * 3.2.1: the video button's place in the bar (not a button to arrange: it comes when the page has
      * videos to download and goes with them).
      */
     const val VIDEO = "video"
 
-    /** 3.2.0: the buttons in the bar's two groups, in order, with the ones that only show now and then ([shows]). */
+    /** 3.2.1: the buttons in the bar's two groups, in order, with the ones that only show now and then ([shows]). */
     class Places(val left: List<String>, val right: List<String>) {
         val all: List<String> get() = left + right
     }
 
     /**
-     * 3.2.0: what the bar is over: the new tab page ([home]) or a page, in an incognito tab or not,
+     * 3.2.1: what the bar is over: the new tab page ([home]) or a page, in an incognito tab or not,
      * and whether the page has videos to download ([video]).
      */
     data class State(val home: Boolean, val incognito: Boolean, val video: Boolean)
 
     /**
-     * 3.2.0: where every button of [l] stands, with the two that come and go by themselves. The video
+     * 3.2.1: where every button of [l] stands, with the two that come and go by themselves. The video
      * button shares the New tab button's place, as Chrome changes that one button by what the page
      * offers (without a New tab button it is the first after the address, as before). The profile's
      * button, when it isn't arranged into the bar, is where Chrome shows the account's picture on the
@@ -143,7 +143,7 @@ object ToolbarButtons {
     }
 
     /**
-     * 3.2.0: whether the button [key] of [l] shows while the bar is over [s], as in Chrome. New tab:
+     * 3.2.1: whether the button [key] of [l] shows while the bar is over [s], as in Chrome. New tab:
      * on pages only, not in incognito, and not while the video button has its place. The profile's
      * button (in incognito, incognito's own mark): always when it was arranged into the bar,
      * otherwise on the new tab page only. Every other button always.
@@ -155,13 +155,13 @@ object ToolbarButtons {
         else -> true
     }
 
-    /** 3.2.0: how wide a button's place is (dp), as Chrome's are: 52 for the one that changes and for the profile's, 48 for the others. */
+    /** 3.2.1: how wide a button's place is (dp), as Chrome's are: 52 for the one that changes and for the profile's, 48 for the others. */
     fun widthDp(key: String): Int = if (key == "new_tab" || key == VIDEO || key == "profile") WIDE_DP else NARROW_DP
 
     const val NARROW_DP = 48
     const val WIDE_DP = 52
 
-    /** 3.2.0: the profile's round picture or letter in its button (dp), the size of Chrome's account picture; and its letter's size in it. */
+    /** 3.2.1: the profile's round picture or letter in its button (dp), the size of Chrome's account picture; and its letter's size in it. */
     const val AVATAR_DP = 24
     const val AVATAR_LETTER_DP = 12f
 }
@@ -240,7 +240,7 @@ class ToolbarEditor(private val a: Activity) : FrameLayout(a) {
         changed()
     }
 
-    /** The usual hint, or a short warning in its place. 3.2.0: it says where the profile's button is when it isn't in the bar. */
+    /** The usual hint, or a short warning in its place. 3.2.1: it says where the profile's button is when it isn't in the bar. */
     private fun say(warning: String?) {
         note.text = warning ?: "Hold a button and drag it to either side of the address, or down to remove it. Up to ${ToolbarButtons.MAX} fit; the menu and tabs buttons always stay. The new tab page always has the profile's button."
         note.setTextColor(if (warning != null) Ui.danger(a) else color(R.color.text_secondary))

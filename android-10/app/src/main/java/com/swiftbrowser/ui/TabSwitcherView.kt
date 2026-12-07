@@ -65,7 +65,7 @@ import kotlin.math.hypot
  *  - Tabs not opened for a while are gathered under "Inactive tabs".
  *  - 3.0.4: pinned tabs come first; a tab playing sound has a speaker to mute it; the tabs can be
  *    a compact list instead of picture cards (remembered).
- *  - 3.2.0: made as Chrome 158's. A bar with New tab, the switch between its panes (incognito tabs
+ *  - 3.2.1: made as Chrome 158's. A bar with New tab, the switch between its panes (incognito tabs
  *    while there are any, tabs, tab groups) and a menu; under it the search box, always there; cards
  *    in Chrome's shape, the open tab's in the accent. It comes over the page as Chrome's does: a
  *    picture of the page shrinks into its card while the rest fades in, and grows back out of the
@@ -79,7 +79,7 @@ class TabSwitcherView @JvmOverloads constructor(
     interface Listener {
         fun onTabChosen(tab: Tab)
 
-        /** 3.2.0: a new tab is asked for: the screen opens it, then has the grid leave with [closeForNewTab]. */
+        /** 3.2.1: a new tab is asked for: the screen opens it, then has the grid leave with [closeForNewTab]. */
         fun onNewTab(incognito: Boolean)
 
         /** As [onNewTab], for a new tab in [group]. */
@@ -90,7 +90,7 @@ class TabSwitcherView @JvmOverloads constructor(
         fun onSwitcherCovers(covers: Boolean) {}
 
         /**
-         * 3.2.0: the grid is [share] of the way over the screen (0: gone, 1: all of it) and its colour
+         * 3.2.1: the grid is [share] of the way over the screen (0: gone, 1: all of it) and its colour
          * is [colour]: the rooms of the status bar and of Android's bottom bar go to that colour with
          * it, and back to the address bar's as it leaves.
          */
@@ -99,11 +99,11 @@ class TabSwitcherView @JvmOverloads constructor(
 
     var listener: Listener? = null
 
-    /** 3.2.0: which of the grid's panes shows (the switch in the bar). */
+    /** 3.2.1: which of the grid's panes shows (the switch in the bar). */
     private var pane = Pane.TABS
 
     /** The incognito tabs are the ones shown. */
-    // 3.2.0: read by AppLock too (locked incognito tabs cover the grid while their side shows).
+    // 3.2.1: read by AppLock too (locked incognito tabs cover the grid while their side shows).
     val showingIncognito: Boolean get() = pane == Pane.INCOGNITO
 
     val isOpen: Boolean get() = visibility == View.VISIBLE && !closing
@@ -135,21 +135,21 @@ class TabSwitcherView @JvmOverloads constructor(
     private val newTab: ImageButton
     private val menuButton: ImageButton
 
-    /** 3.2.0: the switch between the panes: a card holding a button for each. */
+    /** 3.2.1: the switch between the panes: a card holding a button for each. */
     private val toggle: View
     private val toggleIncognito: ImageView
     private val toggleNormal: View
     private val toggleGroups: ImageView
     private val normalCount: TextView
 
-    /** 3.2.0: the search box, always under the bar: tapping it starts a search of the pane's tabs. */
+    /** 3.2.1: the search box, always under the bar: tapping it starts a search of the pane's tabs. */
     private val searchRow: View
     private val searchBox: View
     private val search: EditText
     private val searchBack: ImageButton
     private val searchClear: ImageButton
 
-    /** 3.0.4: picture cards or a compact list ([asList], as last chosen; 3.2.0: in the menu). */
+    /** 3.0.4: picture cards or a compact list ([asList], as last chosen; 3.2.1: in the menu). */
     private var asList = SwiftApp.prefs.tabsAsList
     private val adapter = GridAdapter()
 
@@ -168,7 +168,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private val mergeCheck = Runnable { mergeCandidate?.let { if (dragging) setMergeTarget(it) } }
 
     /**
-     * 3.2.0: the grid's colours: Swift's own, or on the incognito pane incognito's dark grey (in the
+     * 3.2.1: the grid's colours: Swift's own, or on the incognito pane incognito's dark grey (in the
      * light look too). [switchCard] and [chosen] are the pane switch's card and its chosen button,
      * [box] the search box, [card] a card and [picture] the place of its picture; [ripple] the touch
      * highlight's colour where the look's own wouldn't show (null: the look's own).
@@ -181,7 +181,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private var look = lookFor(pane)
 
     /**
-     * 3.2.0: the picture that moves between a page and its card as the grid opens and closes, or a
+     * 3.2.1: the picture that moves between a page and its card as the grid opens and closes, or a
      * blank page growing from the New tab button: over everything else, drawn where it is told.
      */
     private val mover = TabPicture(context).apply {
@@ -263,7 +263,7 @@ class TabSwitcherView @JvmOverloads constructor(
         // Swift for Android 10: a finger-sized place for the bar's 40 dp button.
         Ui.touchArea(newTab, header as ViewGroup)
 
-        // 3.2.0: the search box is the way in to a search. It takes the keyboard only once tapped:
+        // 3.2.1: the search box is the way in to a search. It takes the keyboard only once tapped:
         // until then it can't have the focus, so nothing else gives it (and the keyboard) by accident.
         search.setOnClickListener { if (mode != Mode.SEARCH) setMode(Mode.SEARCH) }
         // Held, it starts a search too (not Android's own menu for a field it can't type in yet).
@@ -305,7 +305,7 @@ class TabSwitcherView @JvmOverloads constructor(
         subAction.setOnClickListener { if (mode == Mode.INACTIVE) closeInactive() }
     }
 
-    // ------------------------------------------------------------------ 3.2.0: coming over the page and leaving it
+    // ------------------------------------------------------------------ 3.2.1: coming over the page and leaving it
 
     /** What the grid waits for before it opens: the picture of [tab]'s page (the home page's when [home]), which is at [page]. */
     private class Opening(val tab: Tab, val page: Rect, val home: Boolean)
@@ -339,7 +339,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private var frozen = false
 
     /**
-     * 3.2.0: the home page as it last looked, for the cards of new tabs (Chrome's show its new tab
+     * 3.2.1: the home page as it last looked, for the cards of new tabs (Chrome's show its new tab
      * page too) and to shrink into them: taken from the screen whenever the grid opens over it.
      * Kept in memory only, and only for the kind of tab and the profile it was taken for.
      */
@@ -352,7 +352,7 @@ class TabSwitcherView @JvmOverloads constructor(
 
     /**
      * Opens the grid. [page] is where the open tab's page is on the screen (in this view's
-     * coordinates): its picture shrinks from there into its card. 3.2.0: as soon as that picture is
+     * coordinates): its picture shrinks from there into its card. 3.2.1: as soon as that picture is
      * there ([pictureTaken], or the home page's own), or after [PageZoom.PICTURE_WAIT_MS] with the
      * one it has; until then the page stays in sight, as Chrome's does.
      */
@@ -369,7 +369,7 @@ class TabSwitcherView @JvmOverloads constructor(
         applyPage()
         refresh(scrollToCurrent = true)
         visibility = View.VISIBLE
-        // 3.2.0: locked incognito tabs ask before their side shows (AppLock): it is told which side is up.
+        // 3.2.1: locked incognito tabs ask before their side shows (AppLock): it is told which side is up.
         AppLock.browserChanged(context)
         val tab = TabManager.current
         if (page == null || tab == null || !Motion.enabled(context)) {
@@ -390,7 +390,7 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /**
-     * 3.2.0: [tab]'s page has just had its picture taken for the grid (the screen says so): its card
+     * 3.2.1: [tab]'s page has just had its picture taken for the grid (the screen says so): its card
      * shows it, and a grid that waited for it comes over the page now.
      */
     fun pictureTaken(tab: Tab) {
@@ -513,7 +513,7 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /**
-     * 3.2.0: a new tab was opened from the grid (see [Listener.onNewTab]): a blank page in its colour
+     * 3.2.1: a new tab was opened from the grid (see [Listener.onNewTab]): a blank page in its colour
      * grows from the button that asked for it to [page], where the new tab's page is, and the grid goes.
      */
     fun closeForNewTab(page: Rect) {
@@ -532,7 +532,7 @@ class TabSwitcherView @JvmOverloads constructor(
             run(PageZoom.Spot(start.left.toFloat(), start.top.toFloat(), start.right.toFloat(), start.bottom.toFloat(), corner, corner), spotOf(page), coming = false)
         }
         listener?.onSwitcherClosed()
-        // 3.2.0: the open tab is on screen again (see open).
+        // 3.2.1: the open tab is on screen again (see open).
         AppLock.browserChanged(context)
     }
 
@@ -856,7 +856,7 @@ class TabSwitcherView @JvmOverloads constructor(
 
     /**
      * 3.0.12: with the address bar at the bottom, the grid's bar and a group's go under the grid
-     * too. 3.2.0: so does the search box, right above the bar.
+     * too. 3.2.1: so does the search box, right above the bar.
      */
     private fun placeBars() {
         val bottom = SwiftApp.prefs.toolbarAtBottom
@@ -929,7 +929,7 @@ class TabSwitcherView @JvmOverloads constructor(
         return true
     }
 
-    /** 3.2.0: another pane (the switch in the bar). */
+    /** 3.2.1: another pane (the switch in the bar). */
     private fun setPane(to: Pane) {
         val wanted = SwitcherPanes.shown(to, TabManager.incognitoTabs().size)
         if (wanted == pane && mode == Mode.PANE) return
@@ -944,11 +944,11 @@ class TabSwitcherView @JvmOverloads constructor(
         refresh(scrollToCurrent = true)
         if (from != wanted) Motion.pageIn(grid, SwitcherPanes.direction(from, wanted))
         if (colourBefore != look.page) fadePageColour(colourBefore, look.page) else listener?.onSwitcherBars(look.page, shown)
-        // 3.2.0: locked incognito tabs ask before their side shows (AppLock): it is told which side is up.
+        // 3.2.1: locked incognito tabs ask before their side shows (AppLock): it is told which side is up.
         AppLock.browserChanged(context)
     }
 
-    /** 3.2.0: the normal tabs' side, for "See other tabs" on locked incognito tabs (AppLock). */
+    /** 3.2.1: the normal tabs' side, for "See other tabs" on locked incognito tabs (AppLock). */
     fun showNormalTabs() = setPane(Pane.TABS)
 
     private fun setMode(m: Mode, group: TabGroup? = null) {
@@ -1002,7 +1002,7 @@ class TabSwitcherView @JvmOverloads constructor(
             refreshPending = true
             return
         }
-        // 3.2.0: the incognito pane goes with its last tab, as in Chrome.
+        // 3.2.1: the incognito pane goes with its last tab, as in Chrome.
         if (SwitcherPanes.shown(pane, TabManager.incognitoTabs().size) != pane) {
             setPane(Pane.TABS)
             return
@@ -1022,7 +1022,7 @@ class TabSwitcherView @JvmOverloads constructor(
         val items = ArrayList<Item>()
         when (mode) {
             Mode.PANE -> {
-                // 3.2.0: the Tab groups pane lists the groups, in the order their cards have among the tabs.
+                // 3.2.1: the Tab groups pane lists the groups, in the order their cards have among the tabs.
                 val groupsOnly = pane == Pane.GROUPS
                 if (!groupsOnly && inactive.isNotEmpty()) items += Item.Banner(BANNER_INACTIVE, inactive.size)
                 val hidden = inactive.toHashSet()
@@ -1358,7 +1358,7 @@ class TabSwitcherView @JvmOverloads constructor(
     /** 3.0.5: tabs' pictures and icons a little dimmer in the dark look; incognito's dark cards count as dark. */
     private fun softPictures() = showingIncognito || Palette.isNight(context)
 
-    // ------------------------------------------------------------------ 3.2.0: the bar's buttons and its menu
+    // ------------------------------------------------------------------ 3.2.1: the bar's buttons and its menu
 
     /** A new tab is asked for from [button]: the screen opens it and the grid leaves, a blank page growing out of the button. */
     private fun askNewTab(button: View, incognito: Boolean) {
@@ -1380,7 +1380,7 @@ class TabSwitcherView @JvmOverloads constructor(
 
     /**
      * The ⋮ menu, as Chrome's: its own entries first, then, after a line, what Swift's grid offered
-     * in its bar before 3.2.0 and has no other place now.
+     * in its bar before 3.2.1 and has no other place now.
      */
     private fun showMenu() {
         val a = context as? MainActivity ?: return
@@ -1444,7 +1444,7 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /**
-     * A card held where cards can't be dragged (3.0: a search, the inactive tabs; 3.2.0: the list of
+     * A card held where cards can't be dragged (3.0: a search, the inactive tabs; 3.2.1: the list of
      * groups): its menu at once. Elsewhere the menu comes from a drag let go without moving, so
      * holding one there did nothing.
      */
@@ -1559,7 +1559,7 @@ class TabSwitcherView @JvmOverloads constructor(
         if (holder == null) return
         val v = holder.itemView
         Motion.anim(v, Motion.SHORT).scaleX(0.92f).scaleY(0.92f).start()
-        // 3.2.0: the open tab's card is filled with the accent, so its ring is in the colour on that.
+        // 3.2.1: the open tab's card is filled with the accent, so its ring is in the colour on that.
         val open = when (val item = adapter.items.getOrNull(holder.bindingAdapterPosition)) {
             is Item.TabCard -> item.current
             is Item.GroupCard -> item.current
@@ -1716,7 +1716,7 @@ class TabSwitcherView @JvmOverloads constructor(
         val thumb: TabPicture = view.findViewById(R.id.card_thumb)
         val placeholder: ImageView = view.findViewById(R.id.card_placeholder)
 
-        /** 3.2.0: the ring of the card a dragged tab is about to join (the open tab's card is filled, not ringed). */
+        /** 3.2.1: the ring of the card a dragged tab is about to join (the open tab's card is filled, not ringed). */
         val selected: View = view.findViewById(R.id.card_selected)
 
         /** 3.0.4: the speaker while it plays sound or is muted. */
@@ -1739,7 +1739,7 @@ class TabSwitcherView @JvmOverloads constructor(
                 setMargins(side, 0, side, 0)
             })
             placeholderName.translationY = Ui.dp(view.context, 38).toFloat()
-            // 3.2.0: Chrome's shape: the picture's corners follow the card's own at the bottom, smaller at the top.
+            // 3.2.1: Chrome's shape: the picture's corners follow the card's own at the bottom, smaller at the top.
             thumb.corners(Ui.dpf(view.context, TabCards.PICTURE_TOP.toFloat()), Ui.dpf(view.context, TabCards.PICTURE_BOTTOM.toFloat()))
             fadingTitle(title)
             Ui.pressable(close, Motion.PRESS_ICON)
@@ -1767,7 +1767,7 @@ class TabSwitcherView @JvmOverloads constructor(
         init {
             val corner = Ui.dpf(view.context, ROW_PICTURE.toFloat())
             thumb.corners(corner, corner)
-            // 3.2.0: a row's two lines as rows have them everywhere.
+            // 3.2.1: a row's two lines as rows have them everywhere.
             Ui.size(title, Ui.Type.BODY)
             Ui.size(host, Ui.Type.BODY_SECONDARY)
             Ui.pressable(close, Motion.PRESS_ICON)
@@ -1792,7 +1792,7 @@ class TabSwitcherView @JvmOverloads constructor(
         var group: TabGroup? = null
 
         init {
-            // 3.2.0: together the four pictures have a tab's picture's shape; between them their corners are small.
+            // 3.2.1: together the four pictures have a tab's picture's shape; between them their corners are small.
             val top = Ui.dpf(view.context, TabCards.PICTURE_TOP.toFloat())
             val bottom = Ui.dpf(view.context, TabCards.PICTURE_BOTTOM.toFloat())
             val inner = Ui.dpf(view.context, Ui.R_XSMALL.toFloat())
@@ -1828,7 +1828,7 @@ class TabSwitcherView @JvmOverloads constructor(
         private var rows = false
 
         fun submit(newItems: List<Item>) {
-            // 3.2.0: cards become rows, or rows cards (another pane, the list asked for): each is made again.
+            // 3.2.1: cards become rows, or rows cards (another pane, the list asked for): each is made again.
             val asRows = showsRows()
             if (asRows != rows) {
                 rows = asRows
@@ -1880,7 +1880,7 @@ class TabSwitcherView @JvmOverloads constructor(
         /**
          * The picture height for the grid's width now. Worked out on every bind, not once per card:
          * cards made while the screen was turned (a full-screen video) would otherwise come back
-         * taller than the others. 3.2.0: in Chrome's shape ([TabCards]).
+         * taller than the others. 3.2.1: in Chrome's shape ([TabCards]).
          */
         private fun thumbHeight(): Int {
             // The screen's width now: the grid's own may still be the one before the screen turned.
@@ -1955,7 +1955,7 @@ class TabSwitcherView @JvmOverloads constructor(
 
         /**
          * 3.0.5: a card is plain filled, as Settings' rows are: no outline or shadow; its background
-         * is made once per card and only recoloured. 3.2.0: the open tab's ([open]) is filled with the
+         * is made once per card and only recoloured. 3.2.1: the open tab's ([open]) is filled with the
          * accent, as in Chrome (it had a ring round it).
          */
         private fun setCard(v: View, open: Boolean) {
@@ -2129,7 +2129,7 @@ class TabSwitcherView @JvmOverloads constructor(
             val tab = card.tab
             h.placeholderName.visibility = View.GONE
             if (tab.isHome) {
-                // 3.2.0: the home page as it last looked, as Chrome's new tabs show their page.
+                // 3.2.1: the home page as it last looked, as Chrome's new tabs show their page.
                 homePicture(tab)?.let { shot ->
                     h.thumb.setImageBitmap(shot)
                     h.placeholder.visibility = View.GONE
@@ -2225,7 +2225,7 @@ class TabSwitcherView @JvmOverloads constructor(
             h.placeholder.background = null
             h.placeholder.imageTintList = ColorStateList.valueOf(look.soft)
             if (tab.isHome) {
-                // 3.2.0: as a new tab's card (bindPicture).
+                // 3.2.1: as a new tab's card (bindPicture).
                 homePicture(tab)?.let { shot ->
                     h.thumb.setImageBitmap(shot)
                     h.placeholder.visibility = View.GONE
@@ -2252,7 +2252,7 @@ class TabSwitcherView @JvmOverloads constructor(
 
         /**
          * A group's row: its colour, its name and how many tabs; it opens the group, as its card does.
-         * 3.2.0: the rows of the Tab groups pane too; the group's colour is a dot, as on its card.
+         * 3.2.1: the rows of the Tab groups pane too; the group's colour is a dot, as on its card.
          */
         private fun bindGroupRow(h: RowHolder, card: Item.GroupCard) {
             val group = card.group
@@ -2341,7 +2341,7 @@ class TabSwitcherView @JvmOverloads constructor(
                 if (tab == null) {
                     view.setImageDrawable(null)
                 } else if (shot != null) {
-                    // 3.2.0: as a new tab's card (bindPicture).
+                    // 3.2.1: as a new tab's card (bindPicture).
                     view.setImageBitmap(shot)
                 } else if (!tab.isHome) {
                     Thumbnails.load(tab) { bmp ->
@@ -2392,7 +2392,7 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /**
-     * 3.2.0: how cards come and go, as in Chrome: a closed card shrinks a little as it fades away and
+     * 3.2.1: how cards come and go, as in Chrome: a closed card shrinks a little as it fades away and
      * the others move into its place; a card that only changed is redrawn where it is.
      */
     private class CardMotion : DefaultItemAnimator() {
@@ -2467,7 +2467,7 @@ class TabSwitcherView @JvmOverloads constructor(
         const val TYPE_TAB_ROW = 3
         const val TYPE_GROUP_ROW = 4
 
-        // 3.2.0: Chrome's measures (dp), as the layouts have them (view_tab_switcher; a card's own are TabCards').
+        // 3.2.1: Chrome's measures (dp), as the layouts have them (view_tab_switcher; a card's own are TabCards').
 
         /** The corners of a row's small picture. */
         const val ROW_PICTURE = Ui.R_SMALL

@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 /**
  * Settings: a short main page (search, the profile in use, and the topics with what is set in each)
  * and a page per topic. Every setting is described once below and appears both on its topic's page
- * and in search results. 3.2.0: laid out as Chrome 158's Settings (SettingsRows has the pieces and
+ * and in search results. 3.2.1: laid out as Chrome 158's Settings (SettingsRows has the pieces and
  * their sizes): the page's name always in the bar, groups of rows under grey headings, rows with no
  * icon in front, each a title with what is set under it.
  */
@@ -96,7 +96,7 @@ class SettingsActivity : AppCompatActivity() {
     /** 3.0.12: how far the main page was scrolled when a topic opened (see [show]). */
     private var mainScrollY = 0
 
-    /** 3.2.0: the scrolling part of the page on show (the main page's search box can sit above it, see [mainPage]). */
+    /** 3.2.1: the scrolling part of the page on show (the main page's search box can sit above it, see [mainPage]). */
     private var pageScroll: ScrollView? = null
 
     /** Bring the rows on screen up to date after something changed (one change can affect others). */
@@ -108,7 +108,7 @@ class SettingsActivity : AppCompatActivity() {
     private val networkChanged: () -> Unit = { refreshAll() }
     private val vpnChanged: () -> Unit = { refreshAll() }
 
-    /** 3.2.0: the main page shows the profile's Google account: its name or picture can arrive while Settings is open. */
+    /** 3.2.1: the main page shows the profile's Google account: its name or picture can arrive while Settings is open. */
     private val accountChanged: () -> Unit = { refreshAll() }
 
     /** Android's one-time "allow VPN" question. */
@@ -152,7 +152,7 @@ class SettingsActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        // 3.2.0: Chrome's title bar (SettingsRows.bar): the back arrow and the page's name.
+        // 3.2.1: Chrome's title bar (SettingsRows.bar): the back arrow and the page's name.
         val bar = SettingsRows.bar(this) { onBackPressedDispatcher.onBackPressed() }
         titleView = bar.title
         root.addView(bar.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BAR_HEIGHT)))
@@ -160,7 +160,7 @@ class SettingsActivity : AppCompatActivity() {
         root.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         EdgeToEdge.install(this)
-        // 3.2.0: the page's colour all the way down, as Chrome's Settings: behind Android's bottom bar too.
+        // 3.2.1: the page's colour all the way down, as Chrome's Settings: behind Android's bottom bar too.
         Looks.paintNavigationBar(this, bg)
         SystemBars.keepHidden(this)
         // A topic to open straight away (the news' settings button), or the one open before.
@@ -226,7 +226,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * 3.2.0: what the address bar's profile button opens. The profiles list belongs to the browser's
+     * 3.2.1: what the address bar's profile button opens. The profiles list belongs to the browser's
      * screen (choosing a profile changes the tabs on it), so Settings closes and asks it to show it.
      */
     private fun openProfiles() {
@@ -250,7 +250,7 @@ class SettingsActivity : AppCompatActivity() {
         refreshers.clear()
         resultRefreshers.clear()
         hideKeyboard()
-        // 3.2.0: the bar simply names the page, as Chrome's does (the large title that slid under it is gone).
+        // 3.2.1: the bar simply names the page, as Chrome's does (the large title that slid under it is gone).
         if (animate) Motion.swapText(titleView, t?.title ?: "Settings") else Motion.setText(titleView, t?.title ?: "Settings")
         pinnedSearch = null
         val content = if (t == null) mainPage() else topicPage(t)
@@ -263,7 +263,7 @@ class SettingsActivity : AppCompatActivity() {
             addView(MaxWidthLayout(this@SettingsActivity).apply { addView(Palette.paint(content)) })
         }
         pageScroll = scroll
-        // 3.2.0: the main page's search box stays under the bar, the list scrolling beneath it (see mainPage).
+        // 3.2.1: the main page's search box stays under the bar, the list scrolling beneath it (see mainPage).
         val page: View = pinnedSearch?.let { box ->
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -299,7 +299,7 @@ class SettingsActivity : AppCompatActivity() {
         setPadding(dp(Ui.MARGIN), 0, dp(Ui.MARGIN), dp(SettingsLook.PAGE_BELOW))
     }
 
-    /** 3.2.0: the search box of the main page being made, when it stays under the bar: [show] puts it above the list. */
+    /** 3.2.1: the search box of the main page being made, when it stays under the bar: [show] puts it above the list. */
     private var pinnedSearch: View? = null
 
     private fun mainPage(): View {
@@ -315,7 +315,7 @@ class SettingsActivity : AppCompatActivity() {
             hint = "Search settings"
             setSingleLine()
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            // 3.2.0: Chrome's search box (in the card colour, like the rows under it).
+            // 3.2.1: Chrome's search box (in the card colour, like the rows under it).
             SettingsRows.searchBox(this)
         }
         search.addTextChangedListener(object : TextWatcher {
@@ -340,7 +340,7 @@ class SettingsActivity : AppCompatActivity() {
             true
         }
         settingsSearch = search
-        // 3.2.0: 4 dp under the bar and 12 dp above the list, as Chrome's. It stays there while the list
+        // 3.2.1: 4 dp under the bar and 12 dp above the list, as Chrome's. It stays there while the list
         // scrolls, on a screen tall enough; on a short one (a turned phone) it is the list's first row.
         if (SettingsLook.searchPinned(resources.configuration.screenHeightDp)) {
             pinnedSearch = FrameLayout(this).apply {
@@ -355,7 +355,7 @@ class SettingsActivity : AppCompatActivity() {
             })
         }
 
-        // 3.2.0: as Chrome's main page: first who is using it (there the Google account, here the profile
+        // 3.2.1: as Chrome's main page: first who is using it (there the Google account, here the profile
         // in use), then the topics in two groups, each row a topic with what is set in it.
         normal.addView(heading("You and Swift", first = true))
         normal.addView(card().also { Section(it).custom(profileRow()) })
@@ -372,7 +372,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * 3.2.0: the profile in use, where Chrome's main page has the Google account: its round picture
+     * 3.2.1: the profile in use, where Chrome's main page has the Google account: its round picture
      * (the Google account's own when Swift has it, otherwise the profile's letter on its colour),
      * its name, and under it the Google account signed in to it. It opens the profiles list.
      */
@@ -482,7 +482,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * 3.2.0: a group of rows ([card]) goes under what [col] has: under its [name] as a heading when it
+     * 3.2.1: a group of rows ([card]) goes under what [col] has: under its [name] as a heading when it
      * has one; without one, 16 dp under the group before it, and a page's first rows nearly straight
      * under the bar, as in Chrome.
      */
@@ -678,7 +678,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // Browsing & tabs
-        // 3.2.0: whether Swift is the phone's browser, the app that opens links tapped in other apps (DefaultBrowser).
+        // 3.2.1: whether Swift is the phone's browser, the app that opens links tapped in other apps (DefaultBrowser).
         def(Topic.BROWSING, null, "Default browser", "default browser main links open other apps choose set phone") {
             action(R.drawable.ic_globe, "Default browser", {
                 if (com.swiftbrowser.core.DefaultBrowser.isDefault(this@SettingsActivity)) "Swift opens the links you tap in other apps"
@@ -713,7 +713,7 @@ class SettingsActivity : AppCompatActivity() {
                 prefs.edgeSwipe = it
             }
         }
-        // 3.2.0: a link another app opens "in a custom tab" shows in a small window over that app (LinkActivity).
+        // 3.2.1: a link another app opens "in a custom tab" shows in a small window over that app (LinkActivity).
         def(Topic.BROWSING, "Pages", "Open links from other apps in a small window", "custom tab tabs in-app browser window gmail whatsapp links apps over quick") {
             switch(R.drawable.ic_open_new, "Open links from other apps in a small window", { "Apps that ask for it get a quick browser over them, with \"Open in Swift\"" }, checked = { prefs.customTabs }) {
                 prefs.customTabs = it
@@ -804,7 +804,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }) { chooseBatterySaver() }
         }
-        // 3.2.0: Android (and Xiaomi's own battery saver) stops apps that are out of sight; these ask it
+        // 3.2.1: Android (and Xiaomi's own battery saver) stops apps that are out of sight; these ask it
         // to leave Swift running (KeepRunning).
         def(Topic.SPEED, "Battery", "Keep Swift running in the background", "background running battery optimisation optimization unrestricted stop stopped closed killed sleep downloads torrents music") {
             action(R.drawable.ic_pin, "Keep Swift running in the background", {
@@ -848,7 +848,7 @@ class SettingsActivity : AppCompatActivity() {
                 PlaybackService.sync(this@SettingsActivity)
             }
         }
-        // 3.2.0: the playing video in Android's small window when Swift is left (PictureInPicture).
+        // 3.2.1: the playing video in Android's small window when Swift is left (PictureInPicture).
         def(Topic.VIDEO, "Videos on websites", "Picture-in-picture", "pip small window floating mini player pop-up home leave") {
             switch(
                 R.drawable.ic_picture_in_picture, "Picture-in-picture",
@@ -990,7 +990,7 @@ class SettingsActivity : AppCompatActivity() {
         def(Topic.PRIVACY, null, "Private site lookups", "secure dns doh dns over https cloudflare quad9 google lookup private encrypted provider isp") {
             action(R.drawable.ic_globe, "Private site lookups", { secureDnsText() }) { chooseSecureDns() }
         }
-        // 3.2.0: Swift, its incognito tabs and its saved passwords behind the phone's own fingerprint,
+        // 3.2.1: Swift, its incognito tabs and its saved passwords behind the phone's own fingerprint,
         // face or screen lock (AppLock). Each switch asks for it before it changes, on or off, so nobody
         // else can change it: the row goes back at once (refreshAll) and only moves once that is given.
         def(Topic.PRIVACY, "Lock", "Lock incognito tabs when you leave Swift", "lock unlock incognito private tabs hide fingerprint face pin pattern biometric screen lock") {
@@ -1113,7 +1113,7 @@ class SettingsActivity : AppCompatActivity() {
         def(Topic.PRIVACY, "Sites", "Site settings", "desktop location sound permissions per site") {
             action(R.drawable.ic_tune, "Site settings", { siteSettingsText() }) { chooseSite() }
         }
-        // 3.2.0: sites may ask to send notifications (SiteNotifications); each site's answer is in its Site settings.
+        // 3.2.1: sites may ask to send notifications (SiteNotifications); each site's answer is in its Site settings.
         def(Topic.PRIVACY, "Sites", "Sites can ask to send notifications", "notification alert push message chat mail permission bell") {
             switch(
                 R.drawable.ic_notifications, "Sites can ask to send notifications",
@@ -1262,13 +1262,13 @@ class SettingsActivity : AppCompatActivity() {
      */
     private fun card(): LinearLayout = GroupLayout(this)
 
-    // 3.2.0: a group's heading as Chrome's (SettingsRows.heading): the grey section text, starting
+    // 3.2.1: a group's heading as Chrome's (SettingsRows.heading): the grey section text, starting
     // where the rows' text does; a page's first one sits closer under the bar.
     private fun heading(text: String, first: Boolean) = SettingsRows.heading(this, text, first)
 
     private fun spacer() = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(Ui.GROUP_GAP)) }
 
-    /** The logo, the version and what Swift is made of. 3.2.0: a row alone in a group of its own, in the rows' text sizes. */
+    /** The logo, the version and what Swift is made of. 3.2.1: a row alone in a group of its own, in the rows' text sizes. */
     private fun aboutHeader(): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -1292,7 +1292,7 @@ class SettingsActivity : AppCompatActivity() {
      * there instead, so search finds settings by what their rows say.
      */
     private inner class Section(val card: LinearLayout, val refresh: MutableList<() -> Unit> = refreshers, val probe: StringBuilder? = null) {
-        /** 3.2.0: the notes that go under this group's rows (see [footer]); whoever shows the group puts them there. */
+        /** 3.2.1: the notes that go under this group's rows (see [footer]); whoever shows the group puts them there. */
         val footers = ArrayList<View>()
 
         /** For search: what a row would show. */
@@ -1311,7 +1311,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         /**
-         * A row that opens something; its summary shows the current value. 3.2.0: as Chrome's rows,
+         * A row that opens something; its summary shows the current value. 3.2.1: as Chrome's rows,
          * with no icon in front and no arrow at the end: [iconRes], [badge] and [icon] (an icon that
          * follows a setting: the search engine's logo) stay with each setting's description, undrawn.
          */
@@ -1335,7 +1335,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         /**
-         * 3.2.0: the switch at the row's end, 16 dp from its edge and in the middle of its height, as
+         * 3.2.1: the switch at the row's end, 16 dp from its edge and in the middle of its height, as
          * Chrome's; [details], the longer explanation some switches have, behind an (i) before it.
          */
         @Suppress("UNUSED_PARAMETER")
@@ -1405,7 +1405,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         /**
-         * 3.2.0: a note under this group's rows, as Chrome has them: grey text starting where the
+         * 3.2.1: a note under this group's rows, as Chrome has them: grey text starting where the
          * rows' text does, its links (SettingsRows.link) in the accent and underlined. [text] is asked
          * again whenever the page refreshes; while it has nothing to say the note takes no room.
          */
@@ -1439,7 +1439,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * 3.2.0: a row as Chrome's (SettingsRows.row): its title and, under it, what is set, growing with
+     * 3.2.1: a row as Chrome's (SettingsRows.row): its title and, under it, what is set, growing with
      * longer text; no icon in front. [endRoom]: kept between the text and what is at the row's end.
      */
     private fun row(title: String, summary: String?, endRoom: Int = 0): SettingsRows.Row {
@@ -1670,7 +1670,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun chooseTheme() {
-        // 3.2.0: as the phone is, first, as in Chrome (and what Swift starts with).
+        // 3.2.1: as the phone is, first, as in Chrome (and what Swift starts with).
         val modes = intArrayOf(Looks.SYSTEM, Looks.LIGHT, Looks.DARK, Looks.NIGHT)
         val labels = arrayOf("System default", "Light", "Dark", "Dark at night")
         MaterialAlertDialogBuilder(this)
@@ -1991,7 +1991,7 @@ class SettingsActivity : AppCompatActivity() {
     private inner class VpnRow(loc: com.swiftbrowser.vpn.Vpn.Location, chosen: String?) {
         var loc = loc
             private set
-        // 3.2.0: the lines under the country in the size of every row's second line.
+        // 3.2.1: the lines under the country in the size of every row's second line.
         private val country = Ui.text(this@SettingsActivity, Ui.Type.BODY, loc.countryName)
         private val server = Ui.text(this@SettingsActivity, Ui.Type.BODY_SECONDARY, "")
         private val state = Ui.text(this@SettingsActivity, Ui.Type.BODY_SECONDARY, "")
@@ -2847,7 +2847,7 @@ class SettingsActivity : AppCompatActivity() {
         1 -> "1 tab: uses the least memory; others load again when you open them"
         2 -> "2 tabs (best for phones with little memory)"
         in 3..4 -> "$n tabs: quicker to switch, uses more memory"
-        // 3.2.0: on a phone with plenty of memory more is no worry.
+        // 3.2.1: on a phone with plenty of memory more is no worry.
         else -> if (prefs.autoLiveTabs >= n) "$n tabs: quicker to switch, uses more memory" else "$n tabs: uses a lot of memory"
     }
 
@@ -2994,7 +2994,7 @@ class SettingsActivity : AppCompatActivity() {
             then()
             return
         }
-        // 3.2.0: with "Lock saved passwords" on, Swift's own question (a fingerprint or a face unlocks
+        // 3.2.1: with "Lock saved passwords" on, Swift's own question (a fingerprint or a face unlocks
         // too, and there is no "Show anyway"); one answer lasts the same minute.
         if (AppLock.forPasswords(this) { unlockedAt = android.os.SystemClock.elapsedRealtime(); then() }) return
         val km = getSystemService(android.app.KeyguardManager::class.java)
@@ -3155,7 +3155,7 @@ class SettingsActivity : AppCompatActivity() {
 
     /**
      * What goes with those numbers: Android's App info lists the cache on its own, outside its Total.
-     * 3.2.0: a note under the group, as Chrome has them (it was the last lines inside the card).
+     * 3.2.1: a note under the group, as Chrome has them (it was the last lines inside the card).
      */
     private fun storageNote(): String =
         (usage?.let { "Android's App info shows ${UrlUtils.formatBytes(it.androidTotal)} for Swift, plus the cache on its own line. " } ?: "") +

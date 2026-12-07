@@ -36,7 +36,7 @@ import com.swiftbrowser.news.News
 import com.swiftbrowser.news.Story
 
 /**
- * The news on the home page (2.0). 3.2.0: as Chrome's feed: a heading line (News, refresh and the
+ * The news on the home page (2.0). 3.2.1: as Chrome's feed: a heading line (News, refresh and the
  * news settings), Swift's own topic chips, then the stories as one rounded card, one under another:
  * a story's headline with a small picture beside it, or with its picture across the card
  * ([FeedShape] says which), and a line with its site, when it was written, a share button and a ⋮
@@ -50,10 +50,10 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         fun onStoryClicked(story: Story)
         fun onStoryLongClicked(story: Story)
 
-        /** 3.2.0: a story's own share button. */
+        /** 3.2.1: a story's own share button. */
         fun onStoryShare(story: Story)
 
-        /** 3.2.0: a story's ⋮ button ([anchor]): its menu. */
+        /** 3.2.1: a story's ⋮ button ([anchor]): its menu. */
         fun onStoryMenu(story: Story, anchor: View)
         fun onNewsSettings()
     }
@@ -70,12 +70,12 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         const val CARD_PICTURE_DP = 180
 
         /**
-         * 3.2.0: a headline's size (sp), in the regular weight, as Chrome's feed has it. The type
+         * 3.2.1: a headline's size (sp), in the regular weight, as Chrome's feed has it. The type
          * scale (Ui.Type) has no 20: this is the one text of that size.
          */
         const val HEADLINE_SP = 20f
 
-        // 3.2.0: Chrome's sizes (dp), measured on Chrome 158.
+        // 3.2.1: Chrome's sizes (dp), measured on Chrome 158.
         /** The stories' card, the heading and the chips keep this far from the screen's sides. */
         const val SIDE = 16
 
@@ -234,7 +234,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         if (signature == chipsFor) return
         chipsFor = signature
         chips.removeAllViews()
-        // 3.2.0: Material 3's filter chips (Chrome's feed has no topics; these are Swift's own): an
+        // 3.2.1: Material 3's filter chips (Chrome's feed has no topics; these are Swift's own): an
         // outline and grey words, and the chosen one filled with the accent's soft colour and ticked.
         val on = Ui.accentContainer(context)
         val off = if (onPicture) Ui.color(context, R.color.home_card_bg) else Color.TRANSPARENT
@@ -394,7 +394,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
     }
 
     /**
-     * 3.2.0: each story on show takes its share of the one card's shape: the first has the card's
+     * 3.2.1: each story on show takes its share of the one card's shape: the first has the card's
      * top corners, the last its bottom ones once no more are to come (FeedShape.corners).
      */
     private fun shapeStories() {
@@ -510,7 +510,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
     }
 
     /**
-     * 3.2.0: one story, as Chrome's feed shows it. [large]: its picture across the card, the
+     * 3.2.1: one story, as Chrome's feed shows it. [large]: its picture across the card, the
      * headline under it; otherwise the headline with a small picture at its end ([pictures]), or
      * alone. Under them one line: the site's round icon and name, when it was written, and at the
      * end a share button and a ⋮ button.
@@ -548,7 +548,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
                 true
             }
             val side = Ui.dp(ctx, STORY_SIDE)
-            // 3.2.0: Chrome's headline: 20 sp in the regular weight, three lines at most.
+            // 3.2.1: Chrome's headline: 20 sp in the regular weight, three lines at most.
             val headline = Ui.text(ctx, Ui.Type.SUBTITLE, story.title, lines = 3).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADLINE_SP)
             }
@@ -649,7 +649,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
     }
 
     /**
-     * 3.2.0: a story's share of the card's rounded shape, by where it stands ([kind], RowCorners).
+     * 3.2.1: a story's share of the card's rounded shape, by where it stands ([kind], RowCorners).
      * A rounded box taller than the story by the corner leaves only its top corners (or only its
      * bottom ones) in sight, which every Android version can cut a view to.
      */
@@ -712,13 +712,13 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
     }
 }
 
-/** 3.2.0: a round outline, to cut a small picture (a site's icon) to a circle. */
+/** 3.2.1: a round outline, to cut a small picture (a site's icon) to a circle. */
 private val ROUND = object : ViewOutlineProvider() {
     override fun getOutline(view: View, outline: Outline) = outline.setOval(0, 0, view.width, view.height)
 }
 
 /**
- * 3.2.0: how the stories of the news stand together, as in Chrome's feed. Plain rules, so they are
+ * 3.2.1: how the stories of the news stand together, as in Chrome's feed. Plain rules, so they are
  * tested on the PC (FeedShapeTest).
  */
 internal object FeedShape {
@@ -747,7 +747,7 @@ internal object FeedShape {
 }
 
 /**
- * 3.2.0: grey shapes where the news is about to appear, in the stories' own card: a story with its
+ * 3.2.1: grey shapes where the news is about to appear, in the stories' own card: a story with its
  * small picture beside the headline ([smallDp] high), then one with its picture across the card, so
  * the page keeps its shape when the stories arrive. The shapes pulse softly; the card behind them
  * stays still.

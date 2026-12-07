@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A tab group in the tab grid: its colour, name and number of tabs over pictures of up to four of
-     them. 3.2.0: shaped as a tab's card (item_tab_card): the four pictures together fill the place a
+     them. 3.2.1: shaped as a tab's card (item_tab_card): the four pictures together fill the place a
      tab's picture has, 4 dp apart. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

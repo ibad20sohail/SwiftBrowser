@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3.2.0: a tab's card as Chrome has it: 8 dp inside its cell, a 40 dp head (the site's icon, the
+<!-- 3.2.1: a tab's card as Chrome has it: 8 dp inside its cell, a 40 dp head (the site's icon, the
      title fading at its end, the close button) over the page's picture, which sits 4 dp inside the
      card's sides and bottom. TabSwitcherView gives it its colours (the accent for the open tab), its
      corners and the picture's height. -->

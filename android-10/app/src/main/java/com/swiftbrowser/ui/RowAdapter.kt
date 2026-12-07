@@ -221,7 +221,7 @@ object ListChanges {
     /**
      * Tells [adapter] of [list], whose items have just changed from [oldSize] to [newSize]. [same]
      * and [sameContent] take a position in the old list and one in the new; rows the same in both
-     * are only redrawn if [sameContent] says they changed. 3.2.0: [corners] false for a list whose
+     * are only redrawn if [sameContent] says they changed. 3.2.1: [corners] false for a list whose
      * rows sit straight on the page (History, Bookmarks, Downloads): no row has corners to set again.
      */
     fun dispatch(

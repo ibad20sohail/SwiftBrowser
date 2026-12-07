@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: how the news' stories stand together, as Chrome's feed (FeedShape). */
+/** 3.2.1: how the news' stories stand together, as Chrome's feed (FeedShape). */
 class FeedShapeTest {
     @Test
     fun theStoriesAreOneCardWithItsCornersOnTheFirstAndTheLast() {

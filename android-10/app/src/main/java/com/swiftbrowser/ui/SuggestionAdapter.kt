@@ -28,7 +28,7 @@ import com.swiftbrowser.core.UrlUtils
  * site's icon and the typed words in bold; the arrow puts a suggestion in the box to keep typing.
  * With the address bar at the bottom the list grows upward, so the best match sits next to the bar.
  *
- * 3.2.0: as Chrome shows them. Each group is a card of rows on the colour behind them ([SuggestLook]);
+ * 3.2.1: as Chrome shows them. Each group is a card of rows on the colour behind them ([SuggestLook]);
  * before anything is typed the page that is open has a card of its own (share, copy, edit) and the
  * most visited sites are a row of round tiles. [SuggestionRows] puts them in order and says each
  * row's corners and gap (plain logic, tested on the PC).
@@ -43,10 +43,10 @@ class SuggestionAdapter(
     /** A group of suggestions; [title] null for the top one (what was typed). */
     class Group(val title: String?, val items: List<Suggestion>)
 
-    /** 3.2.0: the page that is open, for its card: its [title], its [address] as the bar writes it, and where it is. */
+    /** 3.2.1: the page that is open, for its card: its [title], its [address] as the bar writes it, and where it is. */
     class Page(val title: String, val address: String, val url: String)
 
-    /** 3.2.0: what the page's card offers. */
+    /** 3.2.1: what the page's card offers. */
     enum class PageAction { SHARE, COPY, EDIT }
 
     private var rows: List<SuggestionRows.Placed> = emptyList()
@@ -74,7 +74,7 @@ class SuggestionAdapter(
     private fun look(ctx: Context): SuggestLook = look ?: SuggestLook.of(ctx, incognito).also { look = it }
 
     /**
-     * Shows [groups] for [typedText]. 3.2.0: with [page], the open page's card first; with [tiles],
+     * Shows [groups] for [typedText]. 3.2.1: with [page], the open page's card first; with [tiles],
      * the most visited sites in a row (both only before anything is typed).
      */
     fun show(groups: List<Group>, typedText: String, page: Page? = null, tiles: List<TopSites.Tile> = emptyList()) {
@@ -465,7 +465,7 @@ class SuggestionAdapter(
 }
 
 /**
- * 3.2.0: the colours of the address bar while an address is typed and of its suggestions, as Chrome
+ * 3.2.1: the colours of the address bar while an address is typed and of its suggestions, as Chrome
  * has them: the box and the cards ([card]) on the colour [behind] them, [text], the softer [soft]
  * (hints, headings, icons) and [link] for an address under a title. [dark]: the cards are dark
  * whatever Swift's look is (incognito), so touch ripples on them are light.
@@ -494,7 +494,7 @@ class SuggestLook(val behind: Int, val card: Int, val text: Int, val soft: Int, 
 }
 
 /**
- * 3.2.0: the address bar's suggestions in the order the list shows them, with each row's place in
+ * 3.2.1: the address bar's suggestions in the order the list shows them, with each row's place in
  * its card. From the bar outwards: the open page's card, what was typed (the group without a
  * heading), the most visited sites, then each group under its heading. With the bar at the bottom
  * the list is built from the bottom up, so the same order runs upwards from the bar, each group

@@ -15,7 +15,7 @@ import com.swiftbrowser.ui.MainActivity
 import java.util.Locale
 
 /**
- * 3.2.0: Android puts apps that are out of sight to sleep to save battery, and Xiaomi's phones
+ * 3.2.1: Android puts apps that are out of sight to sleep to save battery, and Xiaomi's phones
  * close them outright: a download, a torrent or music in Swift then stops soon after Swift is left.
  * Android leaves an app running once the user allows it (the app is "not optimised" for battery);
  * Xiaomi has two switches of its own on top, Autostart and the app's battery saver. Settings →

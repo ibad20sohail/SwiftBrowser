@@ -25,7 +25,7 @@ class BackupSettingsTest {
         assertNull(BackupSettings.forBackup("data_usage", "{}"))
         assertNull(BackupSettings.forBackup("files_last_folder", "/storage/emulated/0/Movies"))
         assertNull(BackupSettings.forBackup("current_profile", 1L))
-        // 3.2.0: the locks (AppLock): restoring a backup can't turn one off, or on for a phone without a screen lock.
+        // 3.2.1: the locks (AppLock): restoring a backup can't turn one off, or on for a phone without a screen lock.
         assertNull(BackupSettings.forBackup("lock_app", true))
         assertNull(BackupSettings.forBackup("lock_incognito", true))
         assertNull(BackupSettings.forBackup("lock_passwords", true))

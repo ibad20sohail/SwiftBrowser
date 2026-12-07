@@ -10,7 +10,7 @@ import com.swiftbrowser.core.L
  * setting). Android 7 also saves the recent-apps picture to disk, so this keeps it off the phone's
  * storage too.
  *
- * 3.2.0: and while Swift is locked there ([lock], for AppLock). Each of the two has its own say, so a
+ * 3.2.1: and while Swift is locked there ([lock], for AppLock). Each of the two has its own say, so a
  * password dialog closing doesn't uncover a locked screen, nor an unlocking a password still on show;
  * and a window that was secure before either asked stays so once both have gone.
  */
@@ -29,7 +29,7 @@ object SecureScreen {
     }
 
     /**
-     * 3.2.0: the lock's say. From Android 13 Android is also told to take no picture of the screen
+     * 3.2.1: the lock's say. From Android 13 Android is also told to take no picture of the screen
      * for the recent apps at all meanwhile: that counts at once, where the secure flag only does from
      * the window's next layout, which can come after Android took its picture of a screen being left.
      */

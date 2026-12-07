@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A full-width row in the tab grid, such as "12 inactive tabs". 3.2.0: in the cards' colours and
+<!-- A full-width row in the tab grid, such as "12 inactive tabs". 3.2.1: in the cards' colours and
      corners; TabSwitcherView paints it and sets its texts' styles. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

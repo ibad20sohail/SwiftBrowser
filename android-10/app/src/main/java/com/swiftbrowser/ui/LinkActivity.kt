@@ -10,7 +10,7 @@ import com.swiftbrowser.core.L
 import com.swiftbrowser.customtabs.CustomTabRules
 
 /**
- * 3.2.0: where web links from other apps come in (the browser's own screen took them before). It
+ * 3.2.1: where web links from other apps come in (the browser's own screen took them before). It
  * shows nothing and passes each link on at once: a link its app wants in a small window over
  * itself (a "custom tab", as Gmail, X and many others ask for) to CustomTabActivity, every other
  * link to the browser, as it came. With "Open links from other apps in a small window" off

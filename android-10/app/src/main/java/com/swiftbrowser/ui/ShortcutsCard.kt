@@ -26,7 +26,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * 3.2.0: the home page's shortcuts as Chrome's tiles card: one rounded card holding one row that
+ * 3.2.1: the home page's shortcuts as Chrome's tiles card: one rounded card holding one row that
  * scrolls sideways, each shortcut a round holder with the site's icon and its name under it, and
  * "Add" at the row's end. Everything shortcuts could do stays: a tap opens one; holding one lifts it
  * to be dragged along the row to another place (the others make way, and the row scrolls along at
@@ -211,7 +211,7 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
     @SuppressLint("ClickableViewAccessibility")
     private fun shortcutCell(t: TopSites.Tile): Cell = Cell(context, t).also { c ->
         c.label.text = t.label
-        // 3.0.1: a site without an icon has its letter in a circle of its colour. 3.2.0: the circle
+        // 3.0.1: a site without an icon has its letter in a circle of its colour. 3.2.1: the circle
         // fills the round holder, and shows once it is known that no icon is kept for the site
         // (bindIcon): an icon read a moment later doesn't flash from a coloured circle to itself.
         c.letter.setImageDrawable(Ui.monogram(context, t.label, t.key, TileRow.HOLDER))
@@ -237,7 +237,7 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
     }
 
     /**
-     * The Add button, the row's last cell. 3.2.0: it stays when every place is taken ([full]) and
+     * The Add button, the row's last cell. 3.2.1: it stays when every place is taken ([full]) and
      * says why nothing can be added (the note that stood under the shortcuts has no room in the card).
      */
     private fun addCell(full: Boolean): Cell = Cell(context, null).also { c ->
@@ -281,7 +281,7 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
     /**
      * After a shortcut was added, changed or removed: a new cell fades in and the others glide from
      * where they stood ([before]). Laid out once first, so nothing is measured while they move.
-     * 3.2.0: the row shows only some of the shortcuts at a time, so it scrolls, if need be, to the
+     * 3.2.1: the row shows only some of the shortcuts at a time, so it scrolls, if need be, to the
      * one that was added ([grew]: there are more of them now; a most visited site taking a removed
      * one's place at the row's end isn't followed), or else to the one that went the furthest
      * (moved to the start).
@@ -470,7 +470,7 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
 }
 
 /**
- * 3.2.0: the shortcuts row in Chrome's numbers (dp, measured on Chrome 158 on a 360 dp wide phone)
+ * 3.2.1: the shortcuts row in Chrome's numbers (dp, measured on Chrome 158 on a 360 dp wide phone)
  * and the rules of moving a shortcut along it. Plain Kotlin, so they are tested on the PC (TileRowTest).
  */
 internal object TileRow {

@@ -42,7 +42,7 @@ import java.io.File
 /**
  * Shared shell for the list screens (title bar, list, empty screen). Rows can be swiped away
  * sideways (2.0); a removal waits until its Undo is gone (or the screen is left) before it really
- * happens. 3.2.0: in Chrome's look: its title bar, which turns into the search field (ListBar),
+ * happens. 3.2.1: in Chrome's look: its title bar, which turns into the search field (ListBar),
  * over rows that sit straight on the page (ListRows); no grouped cards under a large title any more.
  */
 abstract class ListActivity : AppCompatActivity() {
@@ -59,10 +59,10 @@ abstract class ListActivity : AppCompatActivity() {
     /** Removals waiting for their Undo to run out, by key. */
     private val pending = LinkedHashMap<String, Runnable>()
 
-    /** 3.2.0: the room after the bar's last button (dp): Chrome's Downloads has more than its other lists. */
+    /** 3.2.1: the room after the bar's last button (dp): Chrome's Downloads has more than its other lists. */
     protected open val barEndDp: Int get() = 4
 
-    /** 3.2.0: what the bar's search field says while it is empty. */
+    /** 3.2.1: what the bar's search field says while it is empty. */
     protected open val searchHint: String get() = "Search"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,7 +96,7 @@ abstract class ListActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(match, 0, 1f))
         })
         EdgeToEdge.install(this)
-        // 3.2.0: Chrome's lists are on the app's own surface colour (they were on the settings'). It is
+        // 3.2.1: Chrome's lists are on the app's own surface colour (they were on the settings'). It is
         // the window's colour already (Looks): nothing is drawn over it, so a slow graphics chip doesn't
         // fill the screen twice.
         EdgeToEdge.statusColour(this, Palette.color(this, R.color.page_bg))
@@ -121,27 +121,27 @@ abstract class ListActivity : AppCompatActivity() {
         page.post { if (!bar.searching && search.isFocused && search.text.isEmpty()) page.requestFocus() }
     }
 
-    /** 3.2.0: the bar's search button: the bar itself becomes the search field. */
+    /** 3.2.1: the bar's search button: the bar itself becomes the search field. */
     protected fun addSearchButton() {
         bar.addButton(R.drawable.ic_search, "Search") { bar.openSearch(searchHint) }
     }
 
-    /** 3.2.0: the bar's last button, as in Chrome: a cross that leaves the screen, as Back does. */
+    /** 3.2.1: the bar's last button, as in Chrome: a cross that leaves the screen, as Back does. */
     protected fun addCloseButton() {
         bar.addButton(R.drawable.ic_close, "Close") { finish() }
     }
 
-    /** 3.2.0: searching in the bar started or ended (the bar has changed already): a list shows or hides its first lines. */
+    /** 3.2.1: searching in the bar started or ended (the bar has changed already): a list shows or hides its first lines. */
     protected open fun onSearching(on: Boolean) {}
 
     /**
-     * 3.2.0: whose list this is, as a line of grey text, when Swift has more than one profile (it was
+     * 3.2.1: whose list this is, as a line of grey text, when Swift has more than one profile (it was
      * the line under the title, which Chrome's bar doesn't have).
      */
     protected fun profileNote(): TextView? =
         if (Profiles.all().size > 1) ListRows.note(this, "Profile: ${Profiles.current().name}") else null
 
-    // 3.2.0: what was typed in the search field comes back when the screen is made again (light or
+    // 3.2.1: what was typed in the search field comes back when the screen is made again (light or
     // dark changing, the phone turned): the field isn't part of a layout file any more, which did that.
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -219,7 +219,7 @@ abstract class ListActivity : AppCompatActivity() {
 
     /**
      * What is revealed behind a row swiped [dX] sideways: a soft red band with a bin on the near side.
-     * 3.2.0: from the row's edge to where the row now is (rows sit straight on the page: they have no
+     * 3.2.1: from the row's edge to where the row now is (rows sit straight on the page: they have no
      * rounded piece of their own for the band to follow).
      */
     private fun drawSwipe(c: Canvas, vh: RecyclerView.ViewHolder, dX: Float) {
@@ -258,7 +258,7 @@ abstract class ListActivity : AppCompatActivity() {
     }
 
     /**
-     * 3.2.0: a list's first lines (History's "Delete browsing data…", Downloads' "Using …") are rows
+     * 3.2.1: a list's first lines (History's "Delete browsing data…", Downloads' "Using …") are rows
      * of the list and stay when nothing else is in it: the empty screen sits in the middle of the room
      * under them. Looked at before each frame while it shows (one cheap look); a frame that would show
      * it in the wrong place isn't drawn.
@@ -297,7 +297,7 @@ class HistoryActivity : ListActivity() {
     /** A day's heading, before that day's pages. [kind]: today, yesterday or another day (ShortDates). */
     private class Day(val label: String, val kind: Int, val from: Long, val to: Long)
 
-    /** 3.2.0: the list's first line, "Delete browsing data…", as in Chrome (not over a search's results). */
+    /** 3.2.1: the list's first line, "Delete browsing data…", as in Chrome (not over a search's results). */
     private object Top
 
     private val adapter = DayAdapter()
@@ -305,7 +305,7 @@ class HistoryActivity : ListActivity() {
     private var query = ""
     private var rows: List<HistoryRow> = emptyList()
 
-    /** 3.2.0: the days' headings as Chrome words them ("Today - 7 Dec 2026"). */
+    /** 3.2.1: the days' headings as Chrome words them ("Today - 7 Dec 2026"). */
     private val dates by lazy { ShortDates(this) }
 
     /**
@@ -333,7 +333,7 @@ class HistoryActivity : ListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bar.setTitle("History")
-        // 3.2.0: Chrome's buttons: search, and the cross. "Clear" is the list's first line now
+        // 3.2.1: Chrome's buttons: search, and the cross. "Clear" is the list's first line now
         // ("Delete browsing data…"); Chrome's third button shows a note Swift doesn't have.
         addSearchButton()
         addCloseButton()
@@ -363,7 +363,7 @@ class HistoryActivity : ListActivity() {
     }
 
     /**
-     * 3.2.0: the first line goes while searching. Leaving a search, what was typed has just been
+     * 3.2.1: the first line goes while searching. Leaving a search, what was typed has just been
      * cleared: all the history shows again at once, not after the short wait that follows typing.
      */
     override fun onSearching(on: Boolean) {
@@ -384,7 +384,7 @@ class HistoryActivity : ListActivity() {
         val q = search.text.toString()
         query = q.trim()
         val gen = ++generation
-        // 3.2.0: no next pages are asked for until these have come (they would be the next pages of the
+        // 3.2.1: no next pages are asked for until these have come (they would be the next pages of the
         // list this one replaces, added to the wrong list).
         loadingMore = true
         lifecycleScope.launch {
@@ -560,7 +560,7 @@ class HistoryActivity : ListActivity() {
                 is Day -> {
                     val h = holder as DayHeading
                     h.text.text = item.label
-                    // 3.2.0: a whole day's history goes from the three dots at its heading's end (it was a
+                    // 3.2.1: a whole day's history goes from the three dots at its heading's end (it was a
                     // "Delete day" button there). Searching shows matches from many days: not offered then.
                     h.more.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
                     h.more.contentDescription = "More for ${item.label}"
@@ -584,7 +584,7 @@ class HistoryActivity : ListActivity() {
     }
 
     private fun rowMenu(r: HistoryRow) {
-        // 3.2.0: when it was visited is said here, now that its row names the site alone, as Chrome's does.
+        // 3.2.1: when it was visited is said here, now that its row names the site alone, as Chrome's does.
         val time = DateUtils.formatDateTime(this, r.lastVisit, DateUtils.FORMAT_SHOW_TIME)
         val day = dates.text(r.lastVisit)
         val visited = if (day == null || dates.dayKind(r.lastVisit) == ShortDates.TODAY) time else "$day, $time"
@@ -616,14 +616,14 @@ class BookmarksActivity : ListActivity() {
         class Folder(val name: String, val count: Int) : Item()
         class Mark(val row: BookmarkRow) : Item()
 
-        /** 3.2.0: whose bookmarks these are, over the list, when Swift has more than one profile. */
+        /** 3.2.1: whose bookmarks these are, over the list, when Swift has more than one profile. */
         object Whose : Item()
     }
 
     private var rows: List<BookmarkRow> = emptyList()
     private val hiddenIds = HashSet<Long>()
 
-    /** 3.2.0: new folders with no bookmark in them yet (BookmarkFolders). */
+    /** 3.2.1: new folders with no bookmark in them yet (BookmarkFolders). */
     private var waiting: Set<String> = emptySet()
 
     /** The folder open ("" is the top of the list). */
@@ -652,7 +652,7 @@ class BookmarksActivity : ListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bar.setTitle("Bookmarks")
-        // 3.2.0: Chrome's buttons: new folder, and the cross (its sort button has nothing to do here:
+        // 3.2.1: Chrome's buttons: new folder, and the cross (its sort button has nothing to do here:
         // Swift's bookmarks have one order). Import and Export, which Chrome doesn't have, are under
         // the three dots between them.
         newFolderButton = bar.addButton(R.drawable.ic_new_folder, "New folder") { newFolder() }
@@ -667,7 +667,7 @@ class BookmarksActivity : ListActivity() {
             )
         }
         addCloseButton()
-        // 3.2.0: Chrome's search box under the bar, always there (the bar itself doesn't turn into one here).
+        // 3.2.1: Chrome's search box under the bar, always there (the bar itself doesn't turn into one here).
         val box = SearchPill(this, "Search your bookmarks")
         search = box.field
         pinned.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, SearchPill.HEIGHT)).apply {
@@ -711,7 +711,7 @@ class BookmarksActivity : ListActivity() {
 
     private fun openFolder(name: String) {
         folder = name
-        // 3.2.0: inside a folder the bar says its name after a back arrow, as in Chrome.
+        // 3.2.1: inside a folder the bar says its name after a back arrow, as in Chrome.
         bar.setTitle(name.ifEmpty { "Bookmarks" })
         bar.setBack(if (name.isEmpty()) null else ({ openFolder("") }))
         // Folders are all at the top of the list: none can be made inside another.
@@ -840,7 +840,7 @@ class BookmarksActivity : ListActivity() {
     }
 
     /**
-     * 3.2.0: Chrome's "New folder" button. A folder with nothing in it yet waits by name
+     * 3.2.1: Chrome's "New folder" button. A folder with nothing in it yet waits by name
      * (BookmarkFolders) and shows in the list, to move bookmarks into.
      */
     private fun newFolder() {
@@ -858,7 +858,7 @@ class BookmarksActivity : ListActivity() {
         }
     }
 
-    /** 3.2.0: a folder's three dots (and holding it): Chrome's menu, opened from [anchor]. */
+    /** 3.2.1: a folder's three dots (and holding it): Chrome's menu, opened from [anchor]. */
     private fun folderMenu(name: String, anchor: View) {
         ChromeMenu.show(
             this, anchor,
@@ -892,7 +892,7 @@ class BookmarksActivity : ListActivity() {
         )
     }
 
-    /** 3.2.0: a bookmark's three dots (and holding it): Chrome's menu, opened from [anchor]. */
+    /** 3.2.1: a bookmark's three dots (and holding it): Chrome's menu, opened from [anchor]. */
     private fun rowMenu(r: BookmarkRow, anchor: View) {
         ChromeMenu.show(
             this, anchor,
@@ -1078,7 +1078,7 @@ object BookmarkFile {
 }
 
 class DownloadsActivity : ListActivity() {
-    // 3.2.0: the list's first lines are rows of the list, as in Chrome (they scroll away with it):
+    // 3.2.1: the list's first lines are rows of the list, as in Chrome (they scroll away with it):
     // how much the downloads take, the copied magnet link's card, and the filters.
 
     /** "Using 208.6 MB of 115.18 GB", with a hairline under it. */
@@ -1090,7 +1090,7 @@ class DownloadsActivity : ListActivity() {
     /** All, Videos, Torrents or Files. */
     private object Filters
 
-    /** 3.2.0: a heading over a day's downloads ("Just now", "Today", "5 Dec 2026"). */
+    /** 3.2.1: a heading over a day's downloads ("Just now", "Today", "5 Dec 2026"). */
     private class Heading(val text: String)
 
     private val adapter = DownloadAdapter()
@@ -1098,12 +1098,12 @@ class DownloadsActivity : ListActivity() {
     private val hiddenIds = HashSet<Long>()
 
     /**
-     * 3.2.0: the downloads this screen has shown on their way since it opened: they keep their place
+     * 3.2.1: the downloads this screen has shown on their way since it opened: they keep their place
      * under "Just now" as they finish (a row would jump down to its day otherwise).
      */
     private val watched = HashSet<Long>()
 
-    /** 3.2.0: how big the storage downloads are saved on is, for the "Using …" line (0: not known). */
+    /** 3.2.1: how big the storage downloads are saved on is, for the "Using …" line (0: not known). */
     private var storageTotal = 0L
 
     override val barEndDp: Int get() = 8
@@ -1113,7 +1113,7 @@ class DownloadsActivity : ListActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bar.setTitle("Downloads")
-        // 3.2.0: Chrome's buttons: the downloads' settings (where downloads go was the line under the
+        // 3.2.1: Chrome's buttons: the downloads' settings (where downloads go was the line under the
         // title: it is Settings' "Download folder" now), search, and the cross.
         bar.addButton(R.drawable.ic_settings, "Download settings") {
             // Settings' Downloads part alone, as the browser's own shortcuts open theirs: Back comes
@@ -1165,7 +1165,7 @@ class DownloadsActivity : ListActivity() {
         openTorrent(intent)
     }
 
-    /** 3.2.0: searching looks through every download; the first lines (and the filters) are back when it ends. */
+    /** 3.2.1: searching looks through every download; the first lines (and the filters) are back when it ends. */
     override fun onSearching(on: Boolean) = refresh()
 
     private fun measureStorage() {
@@ -1182,7 +1182,7 @@ class DownloadsActivity : ListActivity() {
     private var filter = 0
     private var copiedMagnet: String? = null
 
-    /** 3.2.0: the copied magnet link's card is in the list, saying [magnetName]. */
+    /** 3.2.1: the copied magnet link's card is in the list, saying [magnetName]. */
     private var magnetOffered = false
     private var magnetName = ""
 
@@ -1242,7 +1242,7 @@ class DownloadsActivity : ListActivity() {
         offerMagnet(true)
     }
 
-    /** The card comes into the list or leaves it, as rows do (3.2.0: it is one). */
+    /** The card comes into the list or leaves it, as rows do (3.2.1: it is one). */
     private fun offerMagnet(on: Boolean) {
         magnetOffered = on
         refresh(animated = true)
@@ -1304,7 +1304,7 @@ class DownloadsActivity : ListActivity() {
         else -> true
     }
 
-    /** 3.2.0: how many of the filters' kinds (torrents, videos, other files) [all] holds: with one, the filters have nothing to tell apart. */
+    /** 3.2.1: how many of the filters' kinds (torrents, videos, other files) [all] holds: with one, the filters have nothing to tell apart. */
     private fun kinds(all: List<Downloads.Item>): Int {
         var torrents = 0
         var videos = 0
@@ -1390,7 +1390,7 @@ class DownloadsActivity : ListActivity() {
     /**
      * What each row showed, so a progress tick redraws only the rows that changed (2.6): [drawn] what
      * needs the whole row drawn again (the word searched for is marked in its name), [drawnTicks]
-     * what a running download changes all the time, which only needs its bar and status. 3.2.0:
+     * what a running download changes all the time, which only needs its bar and status. 3.2.1:
      * [drawnKeys] which row it was: the list holds headings and its first lines among the downloads.
      */
     private var drawnKeys: List<String> = emptyList()
@@ -1420,7 +1420,7 @@ class DownloadsActivity : ListActivity() {
     }
 
     /**
-     * 3.2.0: the list's rows, as Chrome orders them: its first lines (not over a search's results),
+     * 3.2.1: the list's rows, as Chrome orders them: its first lines (not over a search's results),
      * then the downloads under "Just now" and their days' headings, newest first as before.
      */
     private fun rowsOf(all: List<Downloads.Item>, items: List<Downloads.Item>): List<Any> {
@@ -1455,7 +1455,7 @@ class DownloadsActivity : ListActivity() {
     private fun refresh(animated: Boolean = false) {
         val all = Downloads.all().filter { it.id !in hiddenIds }
         for (d in all) if (active(d)) watched += d.id
-        // 3.2.0: a search looks through every download, whatever filter is chosen (the filters aren't on show then).
+        // 3.2.1: a search looks through every download, whatever filter is chosen (the filters aren't on show then).
         val items = if (bar.searching) {
             all.filter { query.isEmpty() || it.fileName.contains(query, ignoreCase = true) }
         } else {
@@ -1695,7 +1695,7 @@ class DownloadsActivity : ListActivity() {
 
     /**
      * 3.0.3: a finished video download whose file is still there shows a frame of it instead of the
-     * film icon (3.2.0: in the round holder). Made off the main thread by VideoFrames and kept in its
+     * film icon (3.2.1: in the round holder). Made off the main thread by VideoFrames and kept in its
      * memory (a missing file makes none: the icon stays); downloads running or of other kinds keep
      * their icons ([kind]).
      */
@@ -1720,11 +1720,11 @@ class DownloadsActivity : ListActivity() {
         if (h.frameRequest != null) PictureLoading.start(h.icon)
     }
 
-    /** When it was downloaded (2.6). 3.2.0: the time alone: the heading over it says the day. */
+    /** When it was downloaded (2.6). 3.2.1: the time alone: the heading over it says the day. */
     private val dates by lazy { ShortDates(this) }
 
     private fun statusText(d: Downloads.Item): String = if (d.kind == Downloads.KIND_TORRENT) torrentStatus(d) else when (d.status) {
-        // 3.0: with what to know about it (kept as .ts, only part of it, its sound apart). 3.2.0: its size first, as in Chrome.
+        // 3.0: with what to know about it (kept as .ts, only part of it, its sound apart). 3.2.1: its size first, as in Chrome.
         Downloads.DONE -> listOfNotNull(
             UrlUtils.formatBytes(d.done), com.swiftbrowser.download.DocKinds.kindOf(d.fileName, d.mime)?.label, dates.time(d.created),
             d.extra.optString("note").takeIf { it.isNotEmpty() },
@@ -1831,7 +1831,7 @@ class DownloadsActivity : ListActivity() {
         }
     }
 
-    /** 3.2.0: a download's three dots (and holding it): Chrome's menu, opened from [anchor]. */
+    /** 3.2.1: a download's three dots (and holding it): Chrome's menu, opened from [anchor]. */
     private fun menu(d: Downloads.Item, anchor: View) {
         if (d.kind == Downloads.KIND_TORRENT) {
             torrentMenu(d, anchor)
@@ -1884,7 +1884,7 @@ class DownloadsActivity : ListActivity() {
         private const val FILTER_FILES = 3
         private const val MAX_TORRENT_FILE = 20 * 1024 * 1024
 
-        /** 3.2.0: the part of Settings the bar's settings button opens (SettingsActivity's topic). */
+        /** 3.2.1: the part of Settings the bar's settings button opens (SettingsActivity's topic). */
         private const val SETTINGS_TOPIC = "DOWNLOADS"
 
         // The list's kinds of row.

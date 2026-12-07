@@ -461,7 +461,7 @@ object Sheets {
     fun setDarkMode(on: Boolean) {
         val mode = SwiftApp.prefs.themeMode
         if (SwiftApp.prefs.darkMode == on && mode != Looks.NIGHT && mode != Looks.SYSTEM) return
-        // Switching by hand ends "Dark at night" (2.6): said, not done silently. 3.2.0: and following the phone.
+        // Switching by hand ends "Dark at night" (2.6): said, not done silently. 3.2.1: and following the phone.
         if (mode == Looks.NIGHT) {
             SwiftApp.messageAfterThemeChange = "Dark at night is off now. Turn it on again in Settings → Look & screen → Theme."
         } else if (mode == Looks.SYSTEM) {
@@ -1273,7 +1273,7 @@ object Sheets {
             SiteSettings.setLocation(site, places[i], incognito)
             onChanged?.invoke()
         })
-        // 3.2.0: whether the site may send notifications. Not from an incognito tab: those are always refused.
+        // 3.2.1: whether the site may send notifications. Not from an incognito tab: those are always refused.
         if (!incognito) {
             col.addView(label(ctx, "Notifications", top = 16))
             val notify = SiteSettings.Notifications.entries

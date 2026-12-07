@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: Material 3's switch in numbers (SwitchShape), as Chrome draws it. */
+/** 3.2.1: Material 3's switch in numbers (SwitchShape), as Chrome draws it. */
 class SwitchShapeTest {
     @Test
     fun theThumbIsSmallOffBiggerOnAndBiggestPressed() {

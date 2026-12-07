@@ -6,7 +6,7 @@ import android.os.Bundle
 import com.swiftbrowser.core.L
 
 /**
- * 3.2.0: "Search with Swift" in the menu of text selected in another app. Android starts what is
+ * 3.2.1: "Search with Swift" in the menu of text selected in another app. Android starts what is
  * in that menu to get an answer back, and such a screen is made inside the other app's own row of
  * screens, whatever its launch mode: as another name for the browser, a second browser would be
  * made there, next to the one already open. So this is a screen of its own that shows nothing:

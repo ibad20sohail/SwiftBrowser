@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: the address bar's suggestions in the order the list shows them, with their cards' corners and gaps (SuggestionRows). */
+/** 3.2.1: the address bar's suggestions in the order the list shows them, with their cards' corners and gaps (SuggestionRows). */
 class SuggestionRowsTest {
     private fun search(words: String) = Suggestion(Suggestion.Kind.SEARCH, words, "https://search.test/?q=$words")
 

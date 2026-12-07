@@ -14,7 +14,7 @@ import android.util.AttributeSet
 import android.widget.ImageView
 
 /**
- * 3.2.0: a page's picture in the tab grid, as Chrome's cards have it: the top of the page, as wide
+ * 3.2.1: a page's picture in the tab grid, as Chrome's cards have it: the top of the page, as wide
  * as its box (its bottom cut off; a picture too short for that fills the box and has its sides cut
  * off instead), in a shape whose corners can differ: a card's picture has smaller corners at its
  * top than at its bottom, where they follow the card's own. The picture is the shape's own paint, so

@@ -6,7 +6,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 3.2.0: the home page's shortcuts row: where Chrome's tiles stand, and moving a shortcut along it (TileRow). */
+/** 3.2.1: the home page's shortcuts row: where Chrome's tiles stand, and moving a shortcut along it (TileRow). */
 class TileRowTest {
     private fun tile(key: String, pinned: Boolean = false) = TopSites.Tile(key, "https://$key/", key, pinned)
 

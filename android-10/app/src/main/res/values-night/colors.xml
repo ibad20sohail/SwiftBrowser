@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Swift's dark palette. 3.2.0: Material 3's roles (m3.xml), used where Chrome uses them (see values/colors.xml).
-     Before 3.2.0: deep slate rather than pure black, with soft contrast for night reading.
+<!-- Swift's dark palette. 3.2.1: Material 3's roles (m3.xml), used where Chrome uses them (see values/colors.xml).
+     Before 3.2.1: deep slate rather than pure black, with soft contrast for night reading.
      3.0.5: the surfaces (cards, sheets, tiles, thumbnails, dividers, outlines) are Palette.darkRoles of
      the page colour: an even step above it on every dark background (kept the same by DarkStepsTest). -->
 <resources>
@@ -80,7 +80,7 @@
     <color name="on_danger_container">#FFF9DEDC</color>
     <!-- 2.2: messages stay dark at night too, a step lighter than the screen so they stand out. -->
     <color name="skeleton">@color/m3_surface_container_high</color>
-    <!-- 3.2.0: more of Chrome's places: the cards of the new tab page, the round buttons at the top of
+    <!-- 3.2.1: more of Chrome's places: the cards of the new tab page, the round buttons at the top of
          the menu (and the tab grid's switch), what is behind and in the address bar's suggestions, and
          the new tab page's two round buttons. -->
     <color name="home_card_bg">@color/m3_surface_container</color>

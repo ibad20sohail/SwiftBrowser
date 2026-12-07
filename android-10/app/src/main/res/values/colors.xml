@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Swift's light palette. Flat colours only: nothing here costs anything to draw.
-     3.2.0: each is one of Material 3's roles (m3.xml), used where Chrome uses it: Chrome's stock
+     3.2.1: each is one of Material 3's roles (m3.xml), used where Chrome uses it: Chrome's stock
      colours on Android 10 and 11, the phone's own wallpaper colours from Android 12 (m3.xml in
      values-v31 and values-v34). -->
 <resources>
@@ -41,7 +41,7 @@
     <!-- Pull to refresh, edge swipe -->
     <color name="ptr_bg">@color/m3_surface_container_lowest</color>
 
-    <!-- Incognito looks the same in light and dark mode. 3.2.0: Chrome's dark grey (it was a dark violet slate). -->
+    <!-- Incognito looks the same in light and dark mode. 3.2.1: Chrome's dark grey (it was a dark violet slate). -->
     <color name="incognito_bg">#FF1E1F20</color>
     <color name="incognito_toolbar">#FF1E1F20</color>
     <color name="incognito_url">#FF333537</color>
@@ -90,7 +90,7 @@
     <color name="danger_container">#FFF9DEDC</color>
     <color name="on_danger_container">#FF8C1D18</color>
     <color name="skeleton">@color/m3_surface_container_highest</color>
-    <!-- 3.2.0: more of Chrome's places: the cards of the new tab page, the round buttons at the top of
+    <!-- 3.2.1: more of Chrome's places: the cards of the new tab page, the round buttons at the top of
          the menu (and the tab grid's switch), what is behind and in the address bar's suggestions, and
          the new tab page's two round buttons. -->
     <color name="home_card_bg">@color/m3_surface</color>
@@ -98,7 +98,7 @@
     <color name="suggest_bg">@color/m3_surface_container</color>
     <color name="suggest_card_bg">@color/m3_surface</color>
     <color name="pill_bg">@color/m3_pill</color>
-    <!-- 3.2.0: the two colours of the logo's circle (Ui.logo, splash_logo): blue here, the phone's accent from Android 12 (values-v31). -->
+    <!-- 3.2.1: the two colours of the logo's circle (Ui.logo, splash_logo): blue here, the phone's accent from Android 12 (values-v31). -->
     <color name="logo_start">#FF5A97FF</color>
     <color name="logo_end">#FF1542C2</color>
 </resources>

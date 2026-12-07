@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The logo on Android's start-up screen (Android 12 and later): the round logo in the middle, in the
      default accent's colours as Swift's own start screen draws it (Ui.logo), so one takes over from the other.
-     3.2.0: the phone's own accent from Android 12 (logo_start, logo_end), blue before. -->
+     3.2.1: the phone's own accent from Android 12 (logo_start, logo_end), blue before. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="288dp"

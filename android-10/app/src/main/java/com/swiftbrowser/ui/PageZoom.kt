@@ -1,7 +1,7 @@
 package com.swiftbrowser.ui
 
 /**
- * 3.2.0: the maths of the tab grid coming over a page and leaving it, as Chrome's does: a picture of
+ * 3.2.1: the maths of the tab grid coming over a page and leaving it, as Chrome's does: a picture of
  * the page shrinks from where the page is into its card (its place, its size and its corners) while
  * the grid fades in around it, and grows back out of the card when a tab is chosen. Plain numbers,
  * so it is tested on the PC (PageZoomTest); TabSwitcherView moves the views with them.

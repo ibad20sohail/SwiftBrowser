@@ -20,7 +20,7 @@ import com.swiftbrowser.R
 import com.swiftbrowser.SwiftApp
 
 /**
- * 3.2.0: Material 3's switch in numbers (dp), as Chrome 158 draws it: the track, the thumb when off,
+ * 3.2.1: Material 3's switch in numbers (dp), as Chrome 158 draws it: the track, the thumb when off,
  * on and pressed, and how far the thumb travels. Plain numbers, so they are tested on the PC
  * (SwitchShapeTest); [SlimSwitch] draws from them.
  */
@@ -55,7 +55,7 @@ internal object SwitchShape {
 }
 
 /**
- * Swift's on/off switch. 3.2.0: Material 3's, as Chrome has it ([SwitchShape]): a round track with
+ * Swift's on/off switch. 3.2.1: Material 3's, as Chrome has it ([SwitchShape]): a round track with
  * a border and a small grey thumb while off, the accent with a bigger thumb while on; the thumb
  * slides and grows when it changes, and grows a little more while its row is pressed. The row it
  * sits in handles taps; this only draws. Its place is always Material's 52 x 32 dp.
@@ -66,7 +66,7 @@ class SlimSwitch(context: Context) : View(context) {
     private val rect = RectF()
     private val trackOff = Palette.color(context, R.color.surface_alt)
 
-    // 3.2.0: the border and the thumb while off: Material's "outline", as in Chrome, in both looks.
+    // 3.2.1: the border and the thumb while off: Material's "outline", as in Chrome, in both looks.
     // Swift's own outline colour is that only in the dark look; in the light one it is the fainter
     // grey of hairlines, in which an off switch could hardly be seen.
     private val inkOff = Palette.color(context, R.color.m3_outline)
@@ -75,7 +75,7 @@ class SlimSwitch(context: Context) : View(context) {
     private var position = 0f
     private var animator: ValueAnimator? = null
 
-    /** 3.2.0: 0 at rest, 1 while the row is pressed (the thumb grows). */
+    /** 3.2.1: 0 at rest, 1 while the row is pressed (the thumb grows). */
     private var press = 0f
     private var rowPressed = false
     private var pressAnimator: ValueAnimator? = null
@@ -85,11 +85,11 @@ class SlimSwitch(context: Context) : View(context) {
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        // 3.2.0: the row takes the touch; its pressed state comes here too, for the thumb.
+        // 3.2.1: the row takes the touch; its pressed state comes here too, for the thumb.
         isDuplicateParentStateEnabled = true
     }
 
-    /** 3.2.0: Material's 52 x 32 dp whatever its place says (screens made before give it 46 dp). */
+    /** 3.2.1: Material's 52 x 32 dp whatever its place says (screens made before give it 46 dp). */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(atLeast(SwitchShape.WIDTH, widthMeasureSpec), atLeast(SwitchShape.HEIGHT, heightMeasureSpec))
     }
@@ -308,7 +308,7 @@ object Immersive {
         val window = d.window
         val activity = activityOf(d.context)
         val flags = activity?.window?.decorView?.systemUiVisibility ?: 0
-        // 3.2.0: while it is open over the browser, leaving Swift doesn't take a video into the small window.
+        // 3.2.1: while it is open over the browser, leaving Swift doesn't take a video into the small window.
         PictureInPicture.watch(d, activity)
         // A dialog with a text field takes its keyboard with it (otherwise it stays up over the page).
         window?.decorView?.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -331,7 +331,7 @@ object Immersive {
         if (window == null || flags and View.SYSTEM_UI_FLAG_FULLSCREEN == 0) {
             d.show()
             paintColors(d)
-            // 3.2.0: one that opens over a locked screen waits under the lock's cover (AppLock).
+            // 3.2.1: one that opens over a locked screen waits under the lock's cover (AppLock).
             AppLock.onDialog(activity, d)
             return
         }

@@ -33,7 +33,7 @@ import com.swiftbrowser.tabs.Tab
 import com.swiftbrowser.tabs.TabManager
 
 /**
- * 3.2.0: picture-in-picture. A video playing on the page on screen carries on in Android's small
+ * 3.2.1: picture-in-picture. A video playing on the page on screen carries on in Android's small
  * window when Swift is left (Home, another app), with one button there to pause it and play on
  * (Settings → Videos & music; [PipRules] says when).
  *

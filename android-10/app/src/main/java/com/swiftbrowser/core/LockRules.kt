@@ -1,7 +1,7 @@
 package com.swiftbrowser.core
 
 /**
- * 3.2.0: when Swift asks for the phone's fingerprint, face or screen lock (Settings → Privacy &
+ * 3.2.1: when Swift asks for the phone's fingerprint, face or screen lock (Settings → Privacy &
  * security → Lock; ui.AppLock does the asking and the covering). Three locks, each a setting of its
  * own: the whole of Swift after more than a minute away or at a fresh start, the incognito tabs after
  * any time away, and the saved passwords. None of them locks on a phone without a screen lock:

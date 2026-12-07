@@ -25,7 +25,7 @@ class CornersTest {
         assertEquals(12, Corners.nested(16, 5))
         // 16 - 2 = 14, as far from 12 as from 16: the smaller keeps inside the outer corner.
         assertEquals(12, Corners.nested(16, 2))
-        // 16 - 7 = 9: a group card's small pictures. 3.2.0: the sizes are 4, 12, 16 and 24 now, so 12 is the nearest (it was 8).
+        // 16 - 7 = 9: a group card's small pictures. 3.2.1: the sizes are 4, 12, 16 and 24 now, so 12 is the nearest (it was 8).
         assertEquals(12, Corners.nested(16, 7))
     }
 

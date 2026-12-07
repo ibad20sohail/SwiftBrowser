@@ -1,7 +1,7 @@
 package com.swiftbrowser.ui
 
 /**
- * 3.2.0: picture-in-picture's decisions, as plain code tested on the PC (PipRulesTest):
+ * 3.2.1: picture-in-picture's decisions, as plain code tested on the PC (PipRulesTest):
  * [PictureInPicture] does what they say.
  */
 object PipRules {

@@ -19,7 +19,7 @@ import com.swiftbrowser.R
 import java.lang.ref.WeakReference
 
 /**
- * 3.2.0: a menu as Chrome has it: a rounded panel that grows out of the button that opened it (the
+ * 3.2.1: a menu as Chrome has it: a rounded panel that grows out of the button that opened it (the
  * three dots), over the screen, with no dimming behind. Optionally a row of round buttons across its
  * top (back, forward, bookmark, download, refresh), then rows of an icon and a text, some with a
  * tick box, with hairlines between groups. It scrolls when it is taller than the screen.

@@ -23,7 +23,7 @@ import androidx.core.view.ViewCompat
 import com.swiftbrowser.R
 
 /*
- * 3.2.0: Settings as Chrome's, piece by piece: the title bar, the main page's search box, the
+ * 3.2.1: Settings as Chrome's, piece by piece: the title bar, the main page's search box, the
  * heading of a group of rows, a row (a title and, under it, what is set), the row of the profile in
  * use and the notes under a group. [SettingsLook] has the sizes, measured on Chrome 158 (plain
  * numbers and rules, tested on the PC); [SettingsRows] makes the views from them, out of the kit.
@@ -31,7 +31,7 @@ import com.swiftbrowser.R
  */
 
 /**
- * 3.2.0: Settings in Chrome's sizes (dp), measured on Chrome 158's own screens: where things sit in
+ * 3.2.1: Settings in Chrome's sizes (dp), measured on Chrome 158's own screens: where things sit in
  * the title bar and the search box, the room around a group's heading and inside a row.
  */
 internal object SettingsLook {
@@ -109,7 +109,7 @@ internal object SettingsLook {
     fun profileLine(email: String?): String = email?.trim()?.takeIf { it.isNotEmpty() } ?: "Profile"
 }
 
-/** 3.2.0: the pieces of a Settings page, made in Chrome's sizes ([SettingsLook]). */
+/** 3.2.1: the pieces of a Settings page, made in Chrome's sizes ([SettingsLook]). */
 internal object SettingsRows {
     /** A page's title bar and the title in it. */
     class Bar(val view: View, val title: TextView)

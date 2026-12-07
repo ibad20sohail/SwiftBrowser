@@ -830,7 +830,7 @@ class SettingsActivity : AppCompatActivity() {
 
         // Videos & music: videos and music on websites.
         def(Topic.VIDEO, null, "Sleep timer", "stop music video sleep night minutes") {
-            action(R.drawable.ic_timer, "Sleep timer", { SleepTimer.label() ?: "Off. Also in the ⋮ menu and the playback notification." }) {
+            action(R.drawable.ic_timer, "Sleep timer", { SleepTimer.label() ?: "Off. Also under ⋮ → More tools and in the playback notification." }) {
                 Sheets.sleepTimer(this@SettingsActivity) { refreshAll() }
             }
         }

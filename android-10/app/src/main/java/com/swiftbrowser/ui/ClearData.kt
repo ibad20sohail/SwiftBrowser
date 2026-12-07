@@ -41,7 +41,7 @@ object ClearData {
         val names = listOfNotNull(if (TABS in c) "Open tabs" else null) +
             Clearing.What.entries.filter { it.name in c }.map { it.label }
         // 3.2.1: "Menu" in words, not the old menu button's ≡ sign: the menu is Chrome's now, whatever its button shows.
-        return if (names.isEmpty()) "Menu → Quit closes Swift and deletes nothing" else "Menu → Quit also deletes: " + names.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }
+        return if (names.isEmpty()) "⋮ → More tools → Quit closes Swift and deletes nothing" else "⋮ → More tools → Quit also deletes: " + names.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }
     }
 
     /** 2.8: the days chosen last ("20261012-20261020"), kept like the other choices. */
@@ -308,7 +308,7 @@ object ClearData {
     fun chooseForQuit(a: Activity, done: () -> Unit) {
         val ticked = quitChoices().toMutableSet()
         val col = Sheets.column(a)
-        col.addView(Sheets.header(a, "When you quit", "Menu → Quit closes Swift and deletes what is ticked, all of it."))
+        col.addView(Sheets.header(a, "When you quit", "⋮ → More tools → Quit closes Swift and deletes what is ticked, all of it."))
         val list = column(a)
         list.addView(row(a, "Open tabs", "They close and don't come back", TABS in ticked) { on -> if (on) ticked += TABS else ticked -= TABS })
         for (w in Clearing.What.entries) {

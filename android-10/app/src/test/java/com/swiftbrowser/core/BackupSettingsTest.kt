@@ -102,14 +102,14 @@ class BackupSettingsTest {
     /** 3.2.2: an older Swift's accent and backgrounds are not put back; everything else is, and so are colours chosen since. */
     @Test
     fun anOlderSwiftsColoursStayBehind() {
-        for (key in listOf("accent", "light_bg", "dark_bg")) {
+        for (key in listOf("accent", "light_bg", "dark_bg", "accent_custom", "light_bg_custom", "dark_bg_custom")) {
             assertTrue(key, BackupSettings.staysBehind(key, "3.2.1"))
             assertTrue(key, BackupSettings.staysBehind(key, "3.0.13"))
             assertTrue(key, BackupSettings.staysBehind(key, ""))
             assertFalse(key, BackupSettings.staysBehind(key, "3.2.2"))
             assertFalse(key, BackupSettings.staysBehind(key, "3.10.0"))
         }
-        for (key in listOf("accent_custom", "dark_bg_custom", "theme_mode", "dark_mode", "toolbar_at_bottom")) {
+        for (key in listOf("theme_mode", "dark_mode", "toolbar_at_bottom", "home_background")) {
             assertFalse(key, BackupSettings.staysBehind(key, "3.0.13"))
         }
     }

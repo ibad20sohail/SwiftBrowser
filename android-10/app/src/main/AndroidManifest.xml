@@ -61,12 +61,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Swift">
 
+        <!-- 3.2.0: supportsPictureInPicture: a playing video carries on in Android's small window when
+             Swift is left (PictureInPicture); the changes of size that brings are among configChanges. -->
         <activity
             android:name=".ui.MainActivity"
             android:theme="@style/Theme.Swift.Launch"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize|stateHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

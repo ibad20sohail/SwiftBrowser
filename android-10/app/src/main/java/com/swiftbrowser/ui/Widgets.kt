@@ -308,6 +308,8 @@ object Immersive {
         val window = d.window
         val activity = activityOf(d.context)
         val flags = activity?.window?.decorView?.systemUiVisibility ?: 0
+        // 3.2.0: while it is open over the browser, leaving Swift doesn't take a video into the small window.
+        PictureInPicture.watch(d, activity)
         // A dialog with a text field takes its keyboard with it (otherwise it stays up over the page).
         window?.decorView?.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}

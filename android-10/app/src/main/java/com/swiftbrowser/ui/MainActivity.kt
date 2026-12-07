@@ -443,6 +443,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         applyToolbarShown(barPx.toFloat())
 
         TabManager.ui = this
+        // 3.2.0: a playing video carries on in Android's small window when Swift is left.
+        PictureInPicture.attach(this)
         Engine.activityDelegate = GeckoRuntime.ActivityDelegate { pending ->
             val result = GeckoResult<Intent>()
             pendingActivityResult = result
@@ -1245,6 +1247,16 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         Engine.runtime.configurationChanged(newConfig)
+    }
+
+    /**
+     * 3.2.0: every other screen this one opens (Settings, Downloads, a share sheet, a file chooser)
+     * comes through here. Opening one isn't leaving Swift: no picture-in-picture then (PictureInPicture).
+     */
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        PictureInPicture.onOwnLaunch(this)
+        super.startActivityForResult(intent, requestCode, options)
     }
 
     private fun bindViews() {
@@ -2569,6 +2581,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         showGroupStrip()
         // 3.0.4: and so does a website's colour (the home page has Swift's).
         updateBarColours(animate = true)
+        // 3.2.0: the page came on screen or went under the home page, or it is another tab's now:
+        // whether leaving Swift takes its video into the small window follows.
+        PictureInPicture.update(this)
     }
 
     /**
@@ -2658,6 +2673,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // 3.0: not a page under the home page (pageOnScreen).
             override fun onSwitcherClosed() {
                 activateIfSeen()
+                // 3.2.0: the page is on screen again.
+                PictureInPicture.update(this@MainActivity)
             }
 
             // 3.2.0: the rooms of the status bar and of Android's bottom bar go to the grid's colour as
@@ -2737,6 +2754,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         closeFind()
         val tab = current
         switcher.open(tab?.incognito == true, pageRect())
+        // 3.2.0: with the grid over the page, leaving Swift doesn't take a video into the small window.
+        PictureInPicture.update(this)
         if (tab == null) return
         captureThumbnail(tab) {
             if (switcherOpen) {
@@ -2840,7 +2859,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** "Continue from 42:10": stays until used, closed, or the video gets there by itself. */
     override fun showResumeChip(tab: Tab, position: String, onResume: () -> Unit) {
-        if (tab !== current) return
+        // 3.2.0: nor over the video in picture-in-picture's small window.
+        if (tab !== current || PictureInPicture.showsPageOnly(this)) return
         hideResumeChip(null)
         resumeChipFor = tab
         resumeChipPage = tab.url.substringBefore('#')
@@ -3149,6 +3169,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             updateGroupStrip()
             // 3.0.4: the crash view is Swift's: Swift's colours.
             updateBarColours(animate = true)
+            // 3.2.0: nothing plays any more (the page's end doesn't say so): no small window on leaving.
+            PictureInPicture.update(this)
         }
     }
 
@@ -3162,6 +3184,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (switcherOpen) switcher.refreshSound(tab)
         if (tab !== current) return
         updateKeepScreenOn()
+        // 3.2.0: whether leaving Swift now takes its video into the small window (and, in it, its button).
+        PictureInPicture.update(this)
         // Swift for Android 10: out of sight, a page kept active for its video or music (onStop) rests
         // a little after that stops, and is active again when it plays on (from the notification).
         if (built && !visibleToUser && prefs.keepPlaying) {
@@ -4139,7 +4163,31 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override fun onFullScreen(tab: Tab, fullScreen: Boolean) {
         if (tab !== current) return
+        // 3.2.0: in picture-in-picture's small window the bars stay away whatever the page does.
+        if (PictureInPicture.onPageFullScreen(this, tab, fullScreen)) return
         if (fullScreen) enterFullscreen(tab) else exitFullscreen()
+    }
+
+    /**
+     * 3.2.0: picture-in-picture's small window shows the page alone ([on]): Swift's bars and what it
+     * lays over the page go as they do for a full-screen video, without asking the page for full
+     * screen (PictureInPicture has its video fill the page instead). [shrinking]: the screen is
+     * about to shrink into the window with the video on show, so without full screen's moment of
+     * black. Off: the bars are back, unless the page is in full screen itself by then.
+     */
+    fun showPageOnly(tab: Tab, on: Boolean, shrinking: Boolean = false) {
+        if (on) {
+            Messages.dismiss()
+            hideResumeChip(null)
+            selectionMenu.dismiss()
+            switcherView?.close()
+            if (fullscreenTab == null) {
+                enterFullscreen(tab)
+                if (shrinking) fadeFullscreenCover()
+            }
+        } else if (fullscreenTab != null && fullscreenTab?.fullscreen != true) {
+            exitFullscreen()
+        }
     }
 
     private fun enterFullscreen(tab: Tab) {

@@ -472,6 +472,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean(VIDEO_TAPS, true)
         set(v) = sp.edit { putBoolean(VIDEO_TAPS, v) }
 
+    /** 3.2.0: a video playing on the page carries on in Android's small window when Swift is left (PictureInPicture). */
+    var pictureInPicture: Boolean
+        get() = sp.getBoolean("picture_in_picture", true)
+        set(v) = sp.edit { putBoolean("picture_in_picture", v) }
+
     /** When Swift last emptied its cache because the phone was almost full. */
     var lastLowSpaceCleanup: Long
         get() = sp.getLong(LAST_LOW_SPACE_CLEANUP, 0L)

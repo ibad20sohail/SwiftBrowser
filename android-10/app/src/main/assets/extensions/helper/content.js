@@ -6,7 +6,8 @@
 // double speed), reports where long videos are so the app can offer to continue
 // them, and, in the top frame, tells the app the page's icon, (3.0.4) the colour
 // it asks for its bar and, on Google's pages, which account is signed in. 3.0.11: it also tells the
-// app when a form with an address is sent, so Swift can offer to keep it.
+// app when a form with an address is sent, so Swift can offer to keep it. 3.2.0: while Swift shows
+// in Android's small window (picture-in-picture), it has the playing video fill the page.
 (function () {
   if (window.__swiftHelper) { return; }
   window.__swiftHelper = true;
@@ -39,7 +40,13 @@
       return null;
     }
     port.onMessage.addListener(onNative);
-    port.onDisconnect.addListener(() => { port = null; });
+    port.onDisconnect.addListener(() => {
+      port = null;
+      // 3.2.0: out of touch with Swift, this frame would never hear that the small window went;
+      // and Swift has forgotten what plays here (it is said anew at the next look, see sayVideo).
+      setPip(false);
+      videoSaid = '';
+    });
     hello();
     return port;
   }
@@ -85,6 +92,9 @@
     } else if (msg.type === 'mute') {
       muted = msg.on === true;
       applyMute();
+    } else if (msg.type === 'pip') {
+      // 3.2.0: Swift went into Android's small window, or left it.
+      setPip(msg.on === true);
     } else if (msg.type === 'reader') {
       // Only the page itself, not its frames; the background script does the work.
       if (isTop) { browser.runtime.sendMessage({ type: 'reader-start' }); }
@@ -477,6 +487,320 @@
     waitSent = now;
     send({ type: 'media-waiting', count: waits, t: Math.round(m.currentTime), buffered: loadedAhead(m) });
     waits = 0;
+  }, true);
+
+  // ---------------------------------------------------------------- picture-in-picture (3.2.0)
+
+  // While Swift shows in Android's small window, the video that plays fills it. Swift says so to the
+  // tab's frames ("pip" on), and the frame with the playing video pins it over its page: a class
+  // with the style below and, as a pop-over, the browser's top layer, which nothing else on the page
+  // covers or cuts. A frame inside another tells its parent with a message, the parent pins that
+  // frame the same way and tells its own parent, up to the page itself. One thing is pinned in a
+  // frame: what has sound before what is silent, then the biggest on the page, so an advert's frame
+  // doesn't take a film's place. A frame pins only while Swift itself has told it the small window
+  // is on: a frame that asks at any other time gets nothing. "pip" off, or losing touch with Swift,
+  // takes all of it away again.
+  const PIP_CLASS = 'swift-pip-video';
+  // What a frame posts to its parent, followed by 1 when what it pinned has sound, else 0.
+  const PIP_ASK = 'swift-pip:pin:';
+  // A frame inside may ask just before this frame hears from Swift: its asking is kept this long.
+  const PIP_ASK_MS = 2000;
+  // Added to the size (in pixels of the page) of what has sound, so it comes before anything silent.
+  const PIP_SOUND = 1e9;
+  const PIP_CSS = '.' + PIP_CLASS + '.' + PIP_CLASS + '.' + PIP_CLASS + '{position:fixed !important;inset:0 !important;' +
+    'width:100vw !important;height:100vh !important;max-width:none !important;max-height:none !important;' +
+    'z-index:2147483647 !important;background:#000 !important;object-fit:contain !important;' +
+    // Not what a pop-over has around it by itself, nor a player's own shift of its video.
+    'margin:0 !important;border:0 !important;padding:0 !important;transform:none !important}' +
+    'html,body{overflow:hidden !important}';
+
+  let pipOn = false;
+  // What is pinned here: the video, or the frame something inside pinned itself in.
+  let pipPinned = null;
+  // How big it was on the page before, and that with PIP_SOUND when it has sound.
+  let pipArea = 0;
+  let pipScore = 0;
+  let pipTopLayer = false;
+  let pipStyle = null;
+  let pipTimer = 0;
+  let pipAsked = null;
+
+  function pipPin(el) {
+    pipUnpin();
+    if (!pipStyle) {
+      // Its text is set from here, so a page's own rules for styles (its CSP) don't refuse it.
+      pipStyle = document.createElement('style');
+      pipStyle.textContent = PIP_CSS;
+      (document.head || document.documentElement).appendChild(pipStyle);
+    }
+    pipPinned = el;
+    el.classList.add(PIP_CLASS);
+    if (typeof el.showPopover === 'function' && !el.hasAttribute('popover')) {
+      try {
+        el.setAttribute('popover', 'manual');
+        el.showPopover();
+        pipTopLayer = true;
+      } catch (e) {
+        // Left as a pop-over that isn't shown, it would be hidden.
+        try { el.removeAttribute('popover'); } catch (e2) { }
+      }
+    }
+  }
+
+  function pipUnpin() {
+    const el = pipPinned;
+    pipPinned = null;
+    pipArea = 0;
+    pipScore = 0;
+    if (el) {
+      // Without the attribute it leaves the top layer by itself.
+      if (pipTopLayer) { try { el.removeAttribute('popover'); } catch (e) { } }
+      try { el.classList.remove(PIP_CLASS); } catch (e) { }
+    }
+    pipTopLayer = false;
+  }
+
+  // The video playing here with a picture: one with sound first, then the biggest on the page.
+  function pipVideo() {
+    let best = null;
+    for (const v of videos()) {
+      if (v.paused || v.ended || !(v.videoWidth > 0 && v.videoHeight > 0)) { continue; }
+      let area = pipArea;
+      if (v !== pipPinned) {
+        const r = v.getBoundingClientRect();
+        area = r.width * r.height;
+      }
+      if (!(area > 0)) { continue; }
+      const score = area + (v.muted || v.volume === 0 ? 0 : PIP_SOUND);
+      if (!best || score > best.score) { best = { el: v, area, score }; }
+    }
+    return best;
+  }
+
+  // [el] fills this frame, unless what fills it already is still on the page and comes first. A
+  // video that has stopped gives way to the next one (a site that plays each in a player of its
+  // own), but one with sound not to a silent clip: paused with the window's button, a film stays.
+  function pipTake(el, area, score) {
+    const now = pipPinned;
+    if (now === el) {
+      if (score <= pipScore) { return; }
+    } else {
+      if (now && now.isConnected) {
+        const stopped = now.tagName === 'VIDEO' && (now.paused || now.ended);
+        if (stopped ? pipScore >= PIP_SOUND && score < PIP_SOUND : pipScore >= score) { return; }
+      }
+      pipPin(el);
+      pipArea = area;
+      pipPlace();
+    }
+    pipScore = score;
+    // The frame this one is in fills its own page too.
+    if (!isTop) {
+      try { window.parent.postMessage(PIP_ASK + (score >= PIP_SOUND ? '1' : '0'), '*'); } catch (e) { }
+    }
+  }
+
+  function pipLook() {
+    const found = pipVideo();
+    if (found) { pipTake(found.el, found.area, found.score); }
+  }
+
+  // A frame of this page pinned what plays in it ([sound]: with sound).
+  function pipFrame(frame, sound) {
+    if (!frame.isConnected) { return; }
+    let area = pipArea;
+    if (frame !== pipPinned) {
+      const r = frame.getBoundingClientRect();
+      area = r.width * r.height;
+    }
+    if (area > 0) { pipTake(frame, area, area + (sound ? PIP_SOUND : 0)); }
+  }
+
+  // The place on the page of what is pinned stays in sight. Under the small window the page is laid
+  // out anew at that size, and many pages pause a video whose place has scrolled out of view.
+  function pipPlace() {
+    const el = pipPinned;
+    const box = el && el.isConnected ? el.parentElement : null;
+    if (!box) { return; }
+    const r = box.getBoundingClientRect();
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const seenW = Math.min(r.right, w) - Math.max(r.left, 0);
+    const seenH = Math.min(r.bottom, h) - Math.max(r.top, 0);
+    // Seen well enough: most of it, or as much of it as the window holds.
+    const most = 0.9 * Math.min(r.width, w) * Math.min(r.height, h);
+    const inSight = most > 0 ? seenW > 0 && seenH > 0 && seenW * seenH >= most : seenW >= 0 && seenH >= 0;
+    if (!inSight) {
+      try { box.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) { }
+    }
+  }
+
+  // Twice a second while the small window is on: a page that took the style out, rewrote the pinned
+  // element's classes or moved it (which takes it out of the top layer, and would hide it) has it
+  // pinned again, its place is kept in sight, and a video that started without saying so is found.
+  function pipKeep() {
+    const el = pipPinned;
+    if (el && el.isConnected) {
+      if (pipStyle && !pipStyle.isConnected) { (document.head || document.documentElement).appendChild(pipStyle); }
+      if (!el.classList.contains(PIP_CLASS)) { el.classList.add(PIP_CLASS); }
+      if (pipTopLayer) {
+        let open = false;
+        try { open = el.matches(':popover-open'); } catch (e) { }
+        if (!open) {
+          try {
+            if (!el.hasAttribute('popover')) { el.setAttribute('popover', 'manual'); }
+            el.showPopover();
+          } catch (e) {
+            try { el.removeAttribute('popover'); } catch (e2) { }
+            pipTopLayer = false;
+          }
+        }
+        // Not drawn as a pop-over after all (a page with rules of its own for pop-overs): out of the
+        // top layer, pinned by the style alone.
+        if (pipTopLayer && typeof el.checkVisibility === 'function' && !el.checkVisibility()) {
+          try { el.removeAttribute('popover'); } catch (e) { }
+          pipTopLayer = false;
+        }
+      }
+      pipPlace();
+    }
+    pipLook();
+  }
+
+  function setPip(on) {
+    if (on === pipOn) {
+      if (on) { pipLook(); }
+      return;
+    }
+    pipOn = on;
+    clearInterval(pipTimer);
+    pipTimer = 0;
+    const asked = pipAsked;
+    pipAsked = null;
+    if (!on) {
+      pipUnpin();
+      for (const el of document.querySelectorAll('.' + PIP_CLASS)) { el.classList.remove(PIP_CLASS); }
+      if (pipStyle) {
+        pipStyle.remove();
+        pipStyle = null;
+      }
+      return;
+    }
+    pipTimer = setInterval(pipKeep, 500);
+    pipLook();
+    // A frame inside asked a moment before this frame heard.
+    if (asked && Date.now() - asked.at < PIP_ASK_MS) { pipFrame(asked.frame, asked.sound); }
+  }
+
+  // A frame of this page pinned what plays in it and asks for its <iframe> here to be pinned too.
+  // On the window, before the page's own listeners.
+  window.addEventListener('message', ev => {
+    const d = ev.data;
+    if (!ev.isTrusted || typeof d !== 'string' || (d !== PIP_ASK + '1' && d !== PIP_ASK + '0')) { return; }
+    // Only from a frame of this page.
+    let frame = null;
+    for (const f of document.querySelectorAll('iframe')) {
+      let inside = null;
+      try { inside = f.contentWindow; } catch (e) { }
+      if (inside && inside === ev.source) {
+        frame = f;
+        break;
+      }
+    }
+    if (!frame) { return; }
+    const sound = d === PIP_ASK + '1';
+    if (pipOn) {
+      // Swift's own message: the page's scripts needn't see it.
+      ev.stopImmediatePropagation();
+      pipFrame(frame, sound);
+      return;
+    }
+    // Not told (yet) that the small window is on: kept for a moment, and a frame Swift hasn't
+    // heard from says hello now. Swift answers "pip" on only when the tab is in the small window.
+    pipAsked = { frame, sound, at: Date.now() };
+    connect();
+  }, true);
+
+  // Swift hears whether a video with sound and a picture plays in this frame right now, with the
+  // picture's size (0 x 0: none any more). Only then does leaving Swift take it into the small
+  // window, which takes the picture's shape. A song, a silent clip and a video that has stopped say
+  // nothing, so music keeps playing in the background as it did. It is said a moment after
+  // something changed, however much did (a page's script can't have it said over and over), and
+  // looked at again every two seconds while one plays: a video taken off the page never says that
+  // it stopped.
+  let videoSaid = '';
+  let videoSayTimer = 0;
+  let videoWatch = 0;
+
+  function sayVideo() {
+    videoSayTimer = 0;
+    let best = null;
+    let bestArea = 0;
+    for (const v of videos()) {
+      if (v.paused || v.ended || v.muted || v.volume === 0 || !(v.videoWidth > 0 && v.videoHeight > 0)) { continue; }
+      let area = pipArea;
+      if (v !== pipPinned) {
+        const r = v.getBoundingClientRect();
+        area = r.width * r.height;
+      }
+      if (area > bestArea) {
+        best = v;
+        bestArea = area;
+      }
+    }
+    if (best && !videoWatch) {
+      videoWatch = setInterval(sayVideo, 2000);
+    } else if (!best && videoWatch) {
+      clearInterval(videoWatch);
+      videoWatch = 0;
+    }
+    const size = best ? best.videoWidth + 'x' + best.videoHeight : '';
+    if (size === videoSaid) { return; }
+    videoSaid = size;
+    // Out of touch with Swift, there is nobody to tell that it stopped (Swift forgot it already).
+    if (best || port !== null) {
+      send({ type: 'video-size', w: best ? best.videoWidth : 0, h: best ? best.videoHeight : 0 });
+    }
+  }
+
+  // A video here started, stopped, or got its size or its sound: Swift hears of it soon, and while
+  // the small window is on what plays takes its place in it at once.
+  function onVideoChange(ev) {
+    const v = ev.target;
+    if (!v || v.tagName !== 'VIDEO') { return; }
+    if (!videoSayTimer) { videoSayTimer = setTimeout(sayVideo, 250); }
+    if (pipOn) { pipLook(); }
+  }
+  for (const name of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize', 'volumechange']) {
+    document.addEventListener(name, onVideoChange, true);
+  }
+  // The page takes the small window's size (or its own again): at once, before the page's own
+  // scripts see where its video's place has got to.
+  window.addEventListener('resize', () => {
+    if (pipOn) { pipPlace(); }
+  }, true);
+
+  // The page is left, or put away in the back-forward cache: nothing plays here any more.
+  window.addEventListener('pagehide', () => {
+    if (videoWatch) {
+      clearInterval(videoWatch);
+      videoWatch = 0;
+    }
+    if (videoSaid !== '' && port !== null) {
+      videoSaid = '';
+      try { port.postMessage({ type: 'video-size', w: 0, h: 0 }); } catch (e) { }
+    }
+  }, true);
+
+  // Back from the back-forward cache: what Swift said while this page was put away never reached
+  // it, so it starts as not pinned, says hello again (Swift answers how things are now) and says
+  // anew what plays.
+  window.addEventListener('pageshow', ev => {
+    if (!ev.persisted) { return; }
+    setPip(false);
+    if (port !== null) { hello(); }
+    videoSaid = '';
+    if (!videoSayTimer) { videoSayTimer = setTimeout(sayVideo, 250); }
   }, true);
 
   // ---------------------------------------------------------------- addresses sent (3.0.11)

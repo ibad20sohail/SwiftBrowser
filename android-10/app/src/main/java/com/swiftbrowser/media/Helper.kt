@@ -31,7 +31,8 @@ data class MediaItem(
 /**
  * Talks to the bundled helper extension (assets/extensions/helper):
  *  - its background script reports media requests per extension tab id,
- *  - content scripts in every frame report taps on links and apply the playback speed.
+ *  - content scripts in every frame report taps on links and apply the playback speed; 3.2.0: they
+ *    also have the playing video fill the page for picture-in-picture's small window ([setPip]).
  */
 object Helper {
     private const val NATIVE_APP = "swift"
@@ -80,7 +81,7 @@ object Helper {
                     }
 
                     override fun onDisconnect(port: WebExtension.Port) {
-                        tab.helperPorts.remove(port)
+                        dropPort(tab, port)
                     }
                 })
             }
@@ -90,6 +91,25 @@ object Helper {
                 return null
             }
         }, NATIVE_APP)
+    }
+
+    /** A frame of [tab]'s page is gone (or no longer answers): 3.2.0: no video plays in it any more either. */
+    private fun dropPort(tab: Tab, port: WebExtension.Port) {
+        tab.helperPorts.remove(port)
+        if (tab.videoFrames.remove(port) != null) com.swiftbrowser.ui.PictureInPicture.onVideoChanged(tab)
+    }
+
+    /**
+     * 3.2.0: a frame says that a video with sound and a picture plays in it right now, of this size,
+     * or (0 x 0) that none does any more: see [Tab.videoFrames]. A size no video has isn't taken.
+     */
+    private fun setFrameVideo(tab: Tab, port: WebExtension.Port, width: Int, height: Int) {
+        val changed = when (com.swiftbrowser.ui.PipRules.picture(width, height)) {
+            com.swiftbrowser.ui.PipRules.Picture.SIZE -> tab.videoFrames.put(port, width to height) != (width to height)
+            com.swiftbrowser.ui.PipRules.Picture.NONE -> tab.videoFrames.remove(port) != null
+            null -> false
+        }
+        if (changed) com.swiftbrowser.ui.PictureInPicture.onVideoChanged(tab)
     }
 
     /**
@@ -155,6 +175,8 @@ object Helper {
 
     fun detachTab(tab: Tab) {
         tab.helperPorts.clear()
+        // 3.2.0: nor does any video play in a page that is gone.
+        tab.videoFrames.clear()
         tabsByExtId.entries.removeAll { it.value === tab }
         mediaErrors.remove(tab.id)
     }
@@ -187,6 +209,9 @@ object Helper {
                     port?.postMessage(JSONObject().put("type", "mute").put("on", true))
                     if (msg.optBoolean("top")) muteEngine(tab, true)
                 }
+                // 3.2.0: and a frame Swift first hears from while the tab shows in picture-in-picture's
+                // small window is told so (see setPip).
+                if (pipTab === tab) port?.postMessage(JSONObject().put("type", "pip").put("on", true))
             }
             "click" -> tab.lastClick = NavPolicy.Click(msg.optString("href"), System.currentTimeMillis())
             "icon" -> if (!tab.incognito) Favicons.onPageIcon(msg.optString("page"), msg.optString("href").ifBlank { null })
@@ -198,6 +223,9 @@ object Helper {
                 // 3.0.13: see TabManager.trimLiveSessions.
                 if (tab.playing) TabManager.onVideoPlaying()
             }
+            // 3.2.0: a video with sound and a picture plays in this frame now (0 x 0: none any more):
+            // whether leaving Swift takes it into picture-in-picture's small window, and the window's shape.
+            "video-size" -> if (port != null) setFrameVideo(tab, port, msg.optInt("w", -1), msg.optInt("h", -1))
             "video-pos" -> WatchPositions.onPosition(tab, msg)
             "reader-place" -> Unfinished.onReaderPlace(tab, msg)
             // 3.0.4: the colour the page asks for (its theme-color), for the address bar: from the top
@@ -308,7 +336,7 @@ object Helper {
                 p.postMessage(msg)
                 sent = true
             } catch (_: Exception) {
-                tab.helperPorts.remove(p)
+                dropPort(tab, p)
             }
         }
         return sent
@@ -471,7 +499,7 @@ object Helper {
             try {
                 p.postMessage(msg)
             } catch (e: Exception) {
-                tab.helperPorts.remove(p)
+                dropPort(tab, p)
             }
         }
     }
@@ -507,6 +535,21 @@ object Helper {
 
     private class EngineMute(session: GeckoSession) : org.mozilla.geckoview.MediaSession(session)
 
+    /** 3.2.0: the tab whose playing video fills its page for picture-in-picture's small window, while it does. */
+    private var pipTab: Tab? = null
+
+    /**
+     * 3.2.0: picture-in-picture (PictureInPicture). [on]: Swift shows [tab] in Android's small window,
+     * so the frame with its playing video pins the video over its page, and each frame around that
+     * one pins the frame inside it, up to the page itself (content.js). Off: every frame takes that
+     * away again. A frame Swift only hears from later (one between the page and the video's frame
+     * says hello when the frame inside asks it) is told then: see "hello".
+     */
+    fun setPip(tab: Tab, on: Boolean) {
+        if (on) pipTab = tab else if (pipTab === tab) pipTab = null
+        postToFrames(tab, JSONObject().put("type", "pip").put("on", on))
+    }
+
     /** Skips the full-screen video forward or back (double-tap on its sides). */
     fun seek(tab: Tab, deltaSeconds: Double) {
         postToFrames(tab, JSONObject().put("type", "seek").put("delta", deltaSeconds))
@@ -540,7 +583,7 @@ object Helper {
                 p.postMessage(msg)
                 sent = true
             } catch (_: Exception) {
-                tab.helperPorts.remove(p)
+                dropPort(tab, p)
             }
         }
         return sent

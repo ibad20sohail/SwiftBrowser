@@ -18,10 +18,12 @@ object HelperRules {
      * checked again in Kotlin: only from Google's own https pages, never from incognito. 3.0.4:
      * "theme-color", the colour a page asks for its bar (only ever a colour for the address bar).
      * 3.0.11: "address-form", an address a page's form sent (only ever offered to the user to save).
+     * 3.2.0: "video-size", that a video plays in the frame and its size (only ever whether leaving Swift
+     * takes it into picture-in-picture's small window, and the window's shape within what Android allows).
      */
     private val FROM_PAGES = setOf(
         "hello", "click", "icon", "playing", "video-pos", "video-start", "media-ended", "media-error", "media-waiting",
-        "google-account", "theme-color", "address-form",
+        "google-account", "theme-color", "address-form", "video-size",
     )
 
     /**

@@ -28,7 +28,7 @@ class HelperRulesTest {
 
     @Test
     fun eachMessageOnlyFromItsSender() {
-        for (type in listOf("hello", "click", "icon", "playing", "video-pos", "video-start", "media-ended", "media-error", "media-waiting", "google-account", "theme-color", "address-form")) {
+        for (type in listOf("hello", "click", "icon", "playing", "video-pos", "video-start", "media-ended", "media-error", "media-waiting", "google-account", "theme-color", "address-form", "video-size")) {
             assertTrue(type, HelperRules.allowed(type, Sender.CONTENT_SCRIPT))
             assertFalse(type, HelperRules.allowed(type, Sender.READER))
             assertFalse(type, HelperRules.allowed(type, Sender.OTHER))

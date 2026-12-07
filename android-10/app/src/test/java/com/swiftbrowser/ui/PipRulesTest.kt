@@ -1,5 +1,10 @@
 package com.swiftbrowser.ui
 
+import com.swiftbrowser.R
+import com.swiftbrowser.ui.PipRules.Button.NEXT
+import com.swiftbrowser.ui.PipRules.Button.PAUSE
+import com.swiftbrowser.ui.PipRules.Button.PLAY
+import com.swiftbrowser.ui.PipRules.Button.PREVIOUS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -128,6 +133,46 @@ class PipRulesTest {
         assertNull(PipRules.picture(1280, -720))
         assertNull(PipRules.picture(40_000, 720))
         assertNull(PipRules.picture(1280, Int.MAX_VALUE))
+    }
+
+    private fun buttons(playing: Boolean = true, previous: Boolean = false, next: Boolean = false, max: Int = 3) =
+        PipRules.buttons(playing, previous, next, max)
+
+    @Test
+    fun theWindowAlwaysHasPauseOrPlay() {
+        assertEquals(listOf(PipRules.Button.PAUSE), buttons(playing = true))
+        // Paused, or ended.
+        assertEquals(listOf(PipRules.Button.PLAY), buttons(playing = false))
+    }
+
+    @Test
+    fun previousAndNextOnlyWhenThePageOffersThemAndInTheirOrder() {
+        assertEquals(listOf(PREVIOUS, PAUSE, NEXT), buttons(previous = true, next = true))
+        assertEquals(listOf(PREVIOUS, PLAY, NEXT), buttons(playing = false, previous = true, next = true))
+        // The first of a list has nothing before it, the last nothing after.
+        assertEquals(listOf(PAUSE, NEXT), buttons(next = true))
+        assertEquals(listOf(PREVIOUS, PAUSE), buttons(previous = true))
+    }
+
+    @Test
+    fun whenNotAllButtonsFitPauseOrPlayIsKept() {
+        assertEquals(listOf(PAUSE), buttons(previous = true, next = true, max = 2))
+        assertEquals(listOf(PLAY), buttons(playing = false, previous = true, next = true, max = 1))
+        assertEquals(listOf(PAUSE), buttons(next = true, max = 1))
+        // What fits is shown.
+        assertEquals(listOf(PAUSE, NEXT), buttons(next = true, max = 2))
+        assertEquals(listOf(PREVIOUS, PAUSE, NEXT), buttons(previous = true, next = true, max = 5))
+        // A phone that shows none.
+        assertTrue(buttons(previous = true, next = true, max = 0).isEmpty())
+    }
+
+    @Test
+    fun theButtonsHaveTheNotificationsPicturesAndWords() {
+        assertEquals(listOf("Previous", "Play", "Pause", "Next"), listOf(PREVIOUS, PLAY, PAUSE, NEXT).map { it.title })
+        assertEquals(R.drawable.ic_fast_rewind, PREVIOUS.icon)
+        assertEquals(R.drawable.ic_play, PLAY.icon)
+        assertEquals(R.drawable.ic_pause, PAUSE.icon)
+        assertEquals(R.drawable.ic_fast_forward, NEXT.icon)
     }
 
     @Test

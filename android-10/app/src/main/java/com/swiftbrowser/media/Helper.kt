@@ -550,6 +550,15 @@ object Helper {
         postToFrames(tab, JSONObject().put("type", "pip").put("on", on))
     }
 
+    /**
+     * 3.2.2: the small window's Play button for a video that has ended. The page's media session is
+     * over then, so there is nothing to tell to play: the frame that has the video pinned plays it
+     * again itself (content.js). Only for the tab in the small window.
+     */
+    fun playPinned(tab: Tab) {
+        if (pipTab === tab) postToFrames(tab, JSONObject().put("type", "pip-play"))
+    }
+
     /** Skips the full-screen video forward or back (double-tap on its sides). */
     fun seek(tab: Tab, deltaSeconds: Double) {
         postToFrames(tab, JSONObject().put("type", "seek").put("delta", deltaSeconds))

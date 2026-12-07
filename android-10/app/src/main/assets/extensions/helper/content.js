@@ -95,6 +95,9 @@
     } else if (msg.type === 'pip') {
       // 3.2.1: Swift went into Android's small window, or left it.
       setPip(msg.on === true);
+    } else if (msg.type === 'pip-play') {
+      // 3.2.2: the small window's Play button, for a video that has ended.
+      pipPlay();
     } else if (msg.type === 'reader') {
       // Only the page itself, not its frames; the background script does the work.
       if (isTop) { browser.runtime.sendMessage({ type: 'reader-start' }); }
@@ -499,7 +502,7 @@
   // frame: what has sound before what is silent, then the biggest on the page, so an advert's frame
   // doesn't take a film's place. A frame pins only while Swift itself has told it the small window
   // is on: a frame that asks at any other time gets nothing. "pip" off, or losing touch with Swift,
-  // takes all of it away again.
+  // takes all of it away again. 3.2.2: a pinned video shows no control bar of the engine's.
   const PIP_CLASS = 'swift-pip-video';
   // What a frame posts to its parent, followed by 1 when what it pinned has sound, else 0.
   const PIP_ASK = 'swift-pip:pin:';
@@ -524,6 +527,21 @@
   let pipStyle = null;
   let pipTimer = 0;
   let pipAsked = null;
+  // 3.2.2: the engine's own control bar of the pinned video (<video controls>: play, time, sound,
+  // full screen) would be drawn over the small picture whenever the video is paused or has ended,
+  // far too small to use. The attribute is taken off while the video is pinned and put back as it
+  // was when it no longer is. Here: what the attribute held; null while nothing was taken off.
+  let pipControls = null;
+
+  function pipHideControls(el) {
+    try {
+      if (el.tagName !== 'VIDEO' || !el.hasAttribute('controls')) { return; }
+      // What the page set anew while the video is pinned is what it gets back.
+      const was = el.getAttribute('controls');
+      el.removeAttribute('controls');
+      pipControls = was;
+    } catch (e) { }
+  }
 
   function pipPin(el) {
     pipUnpin();
@@ -535,6 +553,7 @@
     }
     pipPinned = el;
     el.classList.add(PIP_CLASS);
+    pipHideControls(el);
     if (typeof el.showPopover === 'function' && !el.hasAttribute('popover')) {
       try {
         el.setAttribute('popover', 'manual');
@@ -556,8 +575,27 @@
       // Without the attribute it leaves the top layer by itself.
       if (pipTopLayer) { try { el.removeAttribute('popover'); } catch (e) { } }
       try { el.classList.remove(PIP_CLASS); } catch (e) { }
+      // 3.2.2: and it has its control bar again, unless the page put one there itself just now.
+      if (pipControls !== null) {
+        try {
+          if (!el.hasAttribute('controls')) { el.setAttribute('controls', pipControls); }
+        } catch (e) { }
+      }
     }
     pipTopLayer = false;
+    pipControls = null;
+  }
+
+  // 3.2.2: the small window's Play button when the page has no media session left for Swift to tell
+  // (the video ended): the video pinned here plays again. Only one with sound, which is what the
+  // small window is for: a silent clip pinned in another frame of the page stays as it is.
+  function pipPlay() {
+    const v = pipPinned;
+    if (!pipOn || !v || v.tagName !== 'VIDEO' || !v.isConnected || !(v.paused || v.ended) || v.muted || v.volume === 0) { return; }
+    try {
+      const played = v.play();
+      if (played && typeof played.catch === 'function') { played.catch(() => { }); }
+    } catch (e) { }
   }
 
   // The video playing here with a picture: one with sound first, then the biggest on the page.
@@ -643,6 +681,8 @@
     if (el && el.isConnected) {
       if (pipStyle && !pipStyle.isConnected) { (document.head || document.documentElement).appendChild(pipStyle); }
       if (!el.classList.contains(PIP_CLASS)) { el.classList.add(PIP_CLASS); }
+      // 3.2.2: nor does a control bar the page asked for again stay.
+      pipHideControls(el);
       if (pipTopLayer) {
         let open = false;
         try { open = el.matches(':popover-open'); } catch (e) { }

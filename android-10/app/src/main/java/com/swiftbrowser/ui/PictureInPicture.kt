@@ -25,17 +25,18 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import com.swiftbrowser.R
 import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.core.L
 import com.swiftbrowser.media.Helper
+import com.swiftbrowser.media.Playback
 import com.swiftbrowser.tabs.Tab
 import com.swiftbrowser.tabs.TabManager
 
 /**
  * 3.2.1: picture-in-picture. A video playing on the page on screen carries on in Android's small
  * window when Swift is left (Home, another app), with one button there to pause it and play on
- * (Settings → Videos & music; [PipRules] says when).
+ * (Settings → Videos & music; [PipRules] says when). 3.2.2: and Previous and Next beside it when
+ * the page has a playlist to go through, as the playback notification's do.
  *
  *  - Android 12 and later take Swift into the window by themselves as it is left, gliding with the
  *    Home gesture: Android is told whenever that is wanted or no longer wanted ([update]). Android 10
@@ -54,6 +55,10 @@ import com.swiftbrowser.tabs.TabManager
  */
 object PictureInPicture {
     private const val ACTION_TOGGLE = "com.swiftbrowser.action.PIP_PLAY_PAUSE"
+
+    /** 3.2.2: the window's Previous and Next. */
+    private const val ACTION_PREVIOUS = "com.swiftbrowser.action.PIP_PREVIOUS"
+    private const val ACTION_NEXT = "com.swiftbrowser.action.PIP_NEXT"
 
     /** A window that Swift asked for (or Android announced) and that hasn't come after this long isn't coming. */
     private const val ENTER_LIMIT_MS = 3000L
@@ -89,7 +94,7 @@ object PictureInPicture {
     private var leftTab: Tab? = null
 
     /** What Android was last told of the window, and for which screen: told again only when something changed. */
-    private data class Told(val screen: Int, val auto: Boolean, val width: Int, val height: Int, val playing: Boolean)
+    private data class Told(val screen: Int, val auto: Boolean, val width: Int, val height: Int, val buttons: List<PipRules.Button>)
 
     private var told: Told? = null
 
@@ -247,6 +252,15 @@ object PictureInPicture {
     }
 
     /**
+     * 3.2.2: [tab]'s page has a previous or a next track to go to now, or no longer has (Playback):
+     * the window's buttons follow.
+     */
+    fun onTracksChanged(tab: Tab) {
+        if (tab !== (shown ?: TabManager.current) || feature == false) return
+        screen()?.let { update(it) }
+    }
+
+    /**
      * [tab]'s page went into full screen or left it by itself. True while the tab shows in the small
      * window: Swift's bars stay away whatever the page does, and a video that left the page's own
      * full screen is pinned instead.
@@ -298,8 +312,10 @@ object PictureInPicture {
         if (Build.VERSION.SDK_INT < 31 && !inPip) return
         val tab = shown ?: TabManager.current
         val shape = shape(tab)
-        val now = Told(System.identityHashCode(a), enters(a), shape.first, shape.second, tab?.playing == true)
+        val now = Told(System.identityHashCode(a), enters(a), shape.first, shape.second, buttons(a, tab))
         if (now == told) return
+        // 3.2.2: for the log, as the window's buttons can't be read off Android.
+        if (now.buttons != told?.buttons) L.d("Picture-in-picture: buttons ${now.buttons.joinToString { it.title }}")
         told = now
         try {
             a.setPictureInPictureParams(params(a, now))
@@ -318,7 +334,7 @@ object PictureInPicture {
     private fun params(ctx: Context, t: Told): PictureInPictureParams {
         val b = PictureInPictureParams.Builder()
             .setAspectRatio(Rational(t.width, t.height))
-            .setActions(listOf(button(ctx, t.playing)))
+            .setActions(t.buttons.map { button(ctx, it) })
         if (Build.VERSION.SDK_INT >= 31) {
             b.setAutoEnterEnabled(t.auto)
             // A video isn't stretched to each size on the way as the window changes size.
@@ -341,7 +357,7 @@ object PictureInPicture {
         // about a permission, a chooser): that isn't leaving it.
         if (otherScreenOnTop(a)) return
         val shape = shape(TabManager.current)
-        val asked = Told(System.identityHashCode(a), true, shape.first, shape.second, true)
+        val asked = Told(System.identityHashCode(a), true, shape.first, shape.second, buttons(a, TabManager.current))
         val coming = try {
             a.enterPictureInPictureMode(params(a, asked))
         } catch (e: Exception) {
@@ -350,6 +366,7 @@ object PictureInPicture {
         }
         if (!coming) return
         // Android has these settings now.
+        L.d("Picture-in-picture: buttons ${asked.buttons.joinToString { it.title }}")
         told = asked
         entering(a)
     }
@@ -482,18 +499,41 @@ object PictureInPicture {
         tab?.mediaSession?.pause()
     }
 
-    // ------------------------------------------------------------------ the window's button
+    // ------------------------------------------------------------------ the window's buttons
 
-    private var toggleIntent: PendingIntent? = null
+    /**
+     * 3.2.2: the window's buttons for [tab] ([PipRules.buttons]): Pause or Play, with Previous and
+     * Next when its page offers them (what the playback notification's buttons go by, Playback),
+     * and no more of them than this phone shows.
+     */
+    private fun buttons(a: Activity, tab: Tab?): List<PipRules.Button> = PipRules.buttons(
+        playing = tab?.playing == true,
+        previous = tab != null && Playback.offersPrevious(tab),
+        next = tab != null && Playback.offersNext(tab),
+        max = try {
+            a.maxNumPictureInPictureActions
+        } catch (e: Exception) {
+            3
+        },
+    )
 
-    /** Pause while it plays, Play while it is paused: the playback notification's icons and words. */
-    private fun button(ctx: Context, playing: Boolean): RemoteAction {
-        val intent = toggleIntent ?: PendingIntent.getBroadcast(
-            ctx.applicationContext, 0, Intent(ACTION_TOGGLE).setPackage(ctx.packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        ).also { toggleIntent = it }
-        val title = if (playing) "Pause" else "Play"
-        return RemoteAction(icon(ctx, if (playing) R.drawable.ic_pause else R.drawable.ic_play), title, title, intent)
+    /** What each button sends when it is pressed, made once. */
+    private val presses = HashMap<String, PendingIntent>()
+
+    /** A button of the window: the playback notification's icons and words. */
+    private fun button(ctx: Context, b: PipRules.Button): RemoteAction {
+        val action = when (b) {
+            PipRules.Button.PREVIOUS -> ACTION_PREVIOUS
+            PipRules.Button.NEXT -> ACTION_NEXT
+            PipRules.Button.PLAY, PipRules.Button.PAUSE -> ACTION_TOGGLE
+        }
+        val intent = presses.getOrPut(action) {
+            PendingIntent.getBroadcast(
+                ctx.applicationContext, 0, Intent(action).setPackage(ctx.packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+        return RemoteAction(icon(ctx, b.icon), b.title, b.title, intent)
     }
 
     private val icons = HashMap<Int, Icon>()
@@ -517,28 +557,48 @@ object PictureInPicture {
         }
     }
 
-    private val toggle = object : BroadcastReceiver() {
+    private val pressed = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != ACTION_TOGGLE) return
             val tab = shown ?: return
-            val media = tab.mediaSession ?: return
+            L.d("Picture-in-picture: button ${intent.action?.substringAfter("PIP_")}")
             // As the playback notification's buttons do.
-            if (tab.playing) media.pause() else media.play()
+            when (intent.action) {
+                ACTION_TOGGLE -> {
+                    val media = tab.mediaSession
+                    when {
+                        // 3.2.2: a video that has ended has no media session left to tell: its
+                        // frame plays it again.
+                        media == null -> Helper.playPinned(tab)
+                        tab.playing -> media.pause()
+                        else -> media.play()
+                    }
+                }
+                // 3.2.2: only while the page still offers them (the notification's skip ten
+                // seconds otherwise, which these buttons aren't for).
+                ACTION_PREVIOUS -> if (Playback.offersPrevious(tab)) Playback.previous()
+                ACTION_NEXT -> if (Playback.offersNext(tab)) Playback.next()
+            }
         }
     }
 
     private var listening = false
 
-    /** The button is listened for only while the window shows; on the app, so a screen made again doesn't lose it. */
+    /** The buttons are listened for only while the window shows; on the app, so a screen made again doesn't lose them. */
     private fun listen(ctx: Context, on: Boolean) {
         if (listening == on) return
         listening = on
         val app = ctx.applicationContext
         try {
-            if (on) ContextCompat.registerReceiver(app, toggle, IntentFilter(ACTION_TOGGLE), ContextCompat.RECEIVER_NOT_EXPORTED)
-            else app.unregisterReceiver(toggle)
+            if (on) {
+                val filter = IntentFilter(ACTION_TOGGLE)
+                filter.addAction(ACTION_PREVIOUS)
+                filter.addAction(ACTION_NEXT)
+                ContextCompat.registerReceiver(app, pressed, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            } else {
+                app.unregisterReceiver(pressed)
+            }
         } catch (e: Exception) {
-            L.w("Picture-in-picture: the window's button", e)
+            L.w("Picture-in-picture: the window's buttons", e)
         }
     }
 }

@@ -244,4 +244,34 @@ object TabRules {
         }
         return maxR - minR <= spread && maxG - minG <= spread && maxB - minB <= spread
     }
+
+    /**
+     * 3.2.2: tells a load that put another page in the tab from one that left its page there, from
+     * what the engine reports of a tab in their order. A page that takes the tab over reports its
+     * address after its load started: the first address after a start is that page's. A load that
+     * never shows a page (a link that turns into a download, a load stopped early, an answer without
+     * a page) starts and stops without an address, and the page that was there stays. An address
+     * without a start before it is the same page moving within itself (a #place, a site that swaps
+     * its content), as is every further address of a page while it still loads.
+     */
+    class PageChange {
+        private var started = false
+
+        /** The engine says a load started. */
+        fun onPageStart() {
+            started = true
+        }
+
+        /** The engine reports an address: true when it is another page taking the tab over. */
+        fun onAddress(): Boolean {
+            val taken = started
+            started = false
+            return taken
+        }
+
+        /** The engine says the load is over. */
+        fun onPageStop() {
+            started = false
+        }
+    }
 }

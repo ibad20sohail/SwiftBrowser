@@ -96,8 +96,9 @@
       // 3.2.1: Swift went into Android's small window, or left it.
       setPip(msg.on === true);
     } else if (msg.type === 'pip-play') {
-      // 3.2.2: the small window's Play button, for a video that has ended.
-      pipPlay();
+      // 3.2.2: the small window's Play button, for a video that has ended. "here": Swift tells this
+      // frame alone, as the one a video last played in.
+      pipPlay(msg.here === true);
     } else if (msg.type === 'reader') {
       // Only the page itself, not its frames; the background script does the work.
       if (isTop) { browser.runtime.sendMessage({ type: 'reader-start' }); }
@@ -592,14 +593,18 @@
   // and with a frame pinned, the frame inside does it. With nothing pinned (a page in full screen
   // itself isn't pinned; one that left full screen as its video ended had nothing playing to pin):
   // the video the page has in full screen, else the biggest one with sound that has stopped here.
-  // Never one that hasn't played yet, which the page keeps for a tap of its own.
-  function pipPlayable() {
+  // Never one that hasn't played yet, which the page keeps for a tap of its own. [here]: Swift told
+  // this frame alone, as the one a video last played in. Told along with every other frame of the
+  // page (Swift knows of no such frame), it plays only what it has pinned or in full screen, so
+  // that two frames don't each start a video of their own.
+  function pipPlayable(here) {
     const pinned = pipPinned;
     if (pinned) {
       return pinned.tagName === 'VIDEO' && pinned.isConnected && (pinned.paused || pinned.ended) &&
         !(pinned.muted || pinned.volume === 0) ? pinned : null;
     }
     const full = document.fullscreenElement;
+    if (!full && !here) { return null; }
     // A frame in full screen holds no video of this page: the frame inside finds its own.
     const within = !full ? videos() : full.tagName === 'VIDEO' ? [full] : Array.from(full.querySelectorAll('video'));
     let best = null;
@@ -619,8 +624,8 @@
     return best;
   }
 
-  function pipPlay() {
-    const v = pipPlayable();
+  function pipPlay(here) {
+    const v = pipPlayable(here);
     if (!v) { return; }
     try {
       const played = v.play();

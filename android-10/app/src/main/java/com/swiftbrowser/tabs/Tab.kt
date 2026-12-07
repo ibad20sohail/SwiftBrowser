@@ -164,6 +164,14 @@ class Tab(
     /** 3.2.1: the size of the video playing right now (the biggest picture, when several frames play one), or null. */
     val videoSize: Pair<Int, Int>? get() = videoFrames.values.maxByOrNull { it.first.toLong() * it.second }
 
+    /**
+     * 3.2.2: the frame that last said a video with sound and a picture plays in it, kept after that
+     * video stopped: the one frame the small window's Play button has play its video again
+     * (Helper.playAgain), so that no other frame of the page starts one of its own. Forgotten when
+     * the frame goes.
+     */
+    var lastVideoFrame: WebExtension.Port? = null
+
     /** Where the page is scrolled to, in CSS pixels (3.0.8: the fast scroll handle that used it is gone). */
     var pageY = 0f
 

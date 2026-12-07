@@ -5204,9 +5204,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     companion object {
-        /** 3.0.3: how long a tap on the tab button waits for a second one (Android's own double-tap time). */
-
-
         /** 3.0.4: the group strip's height (dp). */
         private const val STRIP_DP = 40
 

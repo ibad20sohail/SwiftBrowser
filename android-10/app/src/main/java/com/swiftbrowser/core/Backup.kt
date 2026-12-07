@@ -332,7 +332,10 @@ object Backup {
         val settings = root.optJSONObject("settings") ?: return 0
         val edit = SwiftApp.prefs.sp.edit()
         var count = 0
+        val madeBy = root.optString("version")
         for (backupKey in settings.keys()) {
+            // 3.2.2: an older Swift's colours stay behind (they made Swift look grey next to the phone's own).
+            if (BackupSettings.staysBehind(backupKey, madeBy)) continue
             val o = settings.optJSONObject(backupKey) ?: continue
             val raw = when (val v = o.opt("v")) {
                 is JSONArray -> (0 until v.length()).map { v.opt(it) }

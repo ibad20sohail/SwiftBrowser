@@ -20,6 +20,29 @@ object BackupSettings {
     const val STRING = "s"
     const val SET = "set"
 
+    /** 3.2.2: the colour choices an update to 3.2.2 lets go of once (SwiftApp.migratePrefs). */
+    private val OLD_COLOURS = setOf("accent", "light_bg", "dark_bg")
+
+    /**
+     * 3.2.2: whether the setting [key] of a backup made by Swift [madeBy] ("3.0.13"; "" when the backup
+     * doesn't say) is left out when the backup is put back: the accent and backgrounds chosen in a
+     * Swift before 3.2.2, which would bring the grey look back (Google's backup of an old phone does
+     * that on a new one). A backup made by 3.2.2 or later holds colours chosen since, and they come back.
+     */
+    fun staysBehind(key: String, madeBy: String): Boolean = key in OLD_COLOURS && older(madeBy, "3.2.2")
+
+    /** "3.0.13" is older than "3.2.2"; a version that can't be read counts as older. */
+    private fun older(version: String, than: String): Boolean {
+        val a = version.split('.').map { it.toIntOrNull() ?: 0 }
+        val b = than.split('.').map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x < y
+        }
+        return false
+    }
+
     /** The user's choices, by their key in Swift's preferences, and the kind each one holds. */
     val KEYS: Map<String, String> = mapOf(
         // Look & screen

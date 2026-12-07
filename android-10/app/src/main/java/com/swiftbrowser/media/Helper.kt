@@ -552,11 +552,13 @@ object Helper {
 
     /**
      * 3.2.2: the small window's Play button for a video that has ended. The page's media session is
-     * over then, so there is nothing to tell to play: the frame that has the video pinned plays it
-     * again itself (content.js). Only for the tab in the small window.
+     * over then, so there is nothing to tell to play: the frame that has the video plays it again
+     * itself (content.js): the one it pinned, or with nothing pinned (a page in full screen itself
+     * isn't, nor one that left full screen as its video ended) the one in full screen or the one
+     * that played. [tab]: the one showing in the small window (PictureInPicture).
      */
-    fun playPinned(tab: Tab) {
-        if (pipTab === tab) postToFrames(tab, JSONObject().put("type", "pip-play"))
+    fun playAgain(tab: Tab) {
+        postToFrames(tab, JSONObject().put("type", "pip-play"))
     }
 
     /** Skips the full-screen video forward or back (double-tap on its sides). */

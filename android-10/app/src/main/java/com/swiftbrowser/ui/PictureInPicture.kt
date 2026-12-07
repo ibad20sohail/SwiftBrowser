@@ -568,7 +568,7 @@ object PictureInPicture {
                     when {
                         // 3.2.2: a video that has ended has no media session left to tell: its
                         // frame plays it again.
-                        media == null -> Helper.playPinned(tab)
+                        media == null -> Helper.playAgain(tab)
                         tab.playing -> media.pause()
                         else -> media.play()
                     }

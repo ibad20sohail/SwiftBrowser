@@ -446,27 +446,17 @@ object Playback {
      */
     private var lastArt: Bitmap? = null
 
-    /** What the page can do (MediaSession.Feature flags), e.g. go to the next track. */
-    var features = 0L
-        private set
     var position: org.mozilla.geckoview.MediaSession.PositionState? = null
         private set
 
     /**
-     * 3.2.2: what a tab that isn't the playing one last said its page can do. A page may say so as
-     * it loads or as its media comes up, before the tab first plays, and doesn't say it again when it
-     * does: it is taken up then ([onPlayingChanged]), and forgotten when the tab's media goes.
+     * 3.2.2: [t] is the playing tab and its page has a previous or a next track to go to (a
+     * playlist), as far as the page said ([Tab.mediaFeatures]): what [previous] and [next] go by,
+     * and which buttons picture-in-picture's small window shows (PictureInPicture).
      */
-    private var said: Pair<Tab, Long>? = null
+    fun offersPrevious(t: Tab): Boolean = tab === t && MediaRules.hasPrevious(t.mediaFeatures)
 
-    /**
-     * 3.2.2: [t]'s page has a previous or a next track to go to (a playlist), as far as the page
-     * says: what [previous] and [next] go by, and which buttons picture-in-picture's small window
-     * shows (PictureInPicture).
-     */
-    fun offersPrevious(t: Tab): Boolean = tab === t && features and org.mozilla.geckoview.MediaSession.Feature.PREVIOUS_TRACK != 0L
-
-    fun offersNext(t: Tab): Boolean = tab === t && features and org.mozilla.geckoview.MediaSession.Feature.NEXT_TRACK != 0L
+    fun offersNext(t: Tab): Boolean = tab === t && MediaRules.hasNext(t.mediaFeatures)
 
     /** The user closed the notification: it comes back when something plays again. */
     private var dismissed = false
@@ -503,13 +493,11 @@ object Playback {
                 artist = null
                 art = null
                 lastArt = null
-                // 3.2.2: what its page said before it played counts from now.
-                features = said?.takeIf { it.first === t }?.second ?: 0
                 position = null
             }
             tab = t
             dismissed = false
-            if (said?.first === t) said = null
+            // 3.2.2: what its page said it can do counts from now, for the small window's buttons too.
             com.swiftbrowser.ui.PictureInPicture.onTracksChanged(t)
         }
         if (tab === t) PlaybackService.sync(ctx)
@@ -528,14 +516,15 @@ object Playback {
         }, { })
     }
 
+    /**
+     * [t]'s page says what it can do (MediaSession.Feature flags; 0: its page is going). 3.2.2: kept
+     * with the tab whichever tab plays, as a page says so when it changes (often before it first
+     * plays) and not again each time it plays; the small window's Previous and Next follow.
+     */
     fun onFeatures(t: Tab, f: Long) {
-        if (tab !== t) {
-            said = t to f
-            return
-        }
-        features = f
-        // 3.2.2: the small window's Previous and Next come and go with what the page offers.
-        com.swiftbrowser.ui.PictureInPicture.onTracksChanged(t)
+        if (t.mediaFeatures == f) return
+        t.mediaFeatures = f
+        if (tab === t) com.swiftbrowser.ui.PictureInPicture.onTracksChanged(t)
     }
 
     fun onPosition(ctx: Context, t: Tab, p: org.mozilla.geckoview.MediaSession.PositionState) {
@@ -559,16 +548,15 @@ object Playback {
 
     /** The tab's media went away (page changed, tab closed or put to sleep). */
     fun onMediaGone(ctx: Context, t: Tab) {
-        if (said?.first === t) said = null
         if (tab !== t) return
         tab = null
         title = null
         artist = null
         art = null
         lastArt = null
-        features = 0
         position = null
         PlaybackService.sync(ctx)
+        // 3.2.2: no playing tab, so nothing to go to from the small window either.
         com.swiftbrowser.ui.PictureInPicture.onTracksChanged(t)
     }
 

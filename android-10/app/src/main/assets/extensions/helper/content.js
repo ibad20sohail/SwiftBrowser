@@ -587,11 +587,41 @@
   }
 
   // 3.2.2: the small window's Play button when the page has no media session left for Swift to tell
-  // (the video ended): the video pinned here plays again. Only one with sound, which is what the
-  // small window is for: a silent clip pinned in another frame of the page stays as it is.
+  // (the video ended): a video here plays again. The one pinned here, only one with sound, which is
+  // what the small window is for: a silent clip pinned in another frame of the page stays as it is;
+  // and with a frame pinned, the frame inside does it. With nothing pinned (a page in full screen
+  // itself isn't pinned; one that left full screen as its video ended had nothing playing to pin):
+  // the video the page has in full screen, else the biggest one with sound that has stopped here.
+  // Never one that hasn't played yet, which the page keeps for a tap of its own.
+  function pipPlayable() {
+    const pinned = pipPinned;
+    if (pinned) {
+      return pinned.tagName === 'VIDEO' && pinned.isConnected && (pinned.paused || pinned.ended) &&
+        !(pinned.muted || pinned.volume === 0) ? pinned : null;
+    }
+    const full = document.fullscreenElement;
+    // A frame in full screen holds no video of this page: the frame inside finds its own.
+    const within = !full ? videos() : full.tagName === 'VIDEO' ? [full] : Array.from(full.querySelectorAll('video'));
+    let best = null;
+    let bestScore = -1;
+    for (const v of within) {
+      if (!(v.paused || v.ended) || !(v.ended || (v.played && v.played.length > 0))) { continue; }
+      const sound = !(v.muted || v.volume === 0);
+      // What is in full screen is the one on show, with sound or without.
+      if (!full && !sound) { continue; }
+      const r = v.getBoundingClientRect();
+      const score = r.width * r.height + (sound ? PIP_SOUND : 0);
+      if (score > bestScore) {
+        best = v;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
   function pipPlay() {
-    const v = pipPinned;
-    if (!pipOn || !v || v.tagName !== 'VIDEO' || !v.isConnected || !(v.paused || v.ended) || v.muted || v.volume === 0) { return; }
+    const v = pipPlayable();
+    if (!v) { return; }
     try {
       const played = v.play();
       if (played && typeof played.catch === 'function') { played.catch(() => { }); }

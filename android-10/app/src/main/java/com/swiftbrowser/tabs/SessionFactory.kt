@@ -294,6 +294,8 @@ class TabDelegates(private val tab: Tab) :
         tab.progress = 5
         tab.media.clear()
         tab.videoPlaying = false
+        // 3.2.2: what the page before offered (a next track) isn't the new page's: it says its own.
+        Playback.onFeatures(tab, 0)
         // 3.0.13: a new page starts its frozen-script count again (see onSlowScript).
         slowNotices = 0
         // 3.0.4: the last page's colour stays in the address bar until this one says its own.
@@ -506,6 +508,8 @@ class TabDelegates(private val tab: Tab) :
         tab.restoreToken = 0
         tab.loading = false
         tab.playing = false
+        // 3.2.2: see Tab.mediaFeatures.
+        tab.mediaFeatures = 0
         Helper.detachTab(tab)
         // 3.0: a page in full screen leaves it: the engine says nothing more of it, and the screen
         // stayed in full screen (Back asked the new page, which isn't in it).

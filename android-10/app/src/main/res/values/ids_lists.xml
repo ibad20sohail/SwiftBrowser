@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 3.2.0: History's, Bookmarks' and Downloads' list is made in code now (it was in a layout
+         file). With an id, Android brings it back to where it was scrolled when the screen is made
+         again (light or dark changing, the phone turned). -->
+    <item name="list" type="id" />
+</resources>

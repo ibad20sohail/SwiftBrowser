@@ -1,5 +1,6 @@
 package com.swiftbrowser.ui
 
+import android.view.View
 import com.swiftbrowser.R
 import com.swiftbrowser.core.Favicons
 import com.swiftbrowser.media.Helper
@@ -9,10 +10,27 @@ import com.swiftbrowser.tabs.TabManager
 /**
  * A tab's menu, from holding its card in the tab grid or (3.0.4) its chip in the group strip: its
  * group, the tabs it opened, pinning, keeping it loaded, its sound, closing it.
+ * 3.2.2: in the tab grid it is Chrome's popup menu at the card ([showAt]); from the group strip it
+ * is the sheet it always was ([show]).
  */
 object TabMenu {
+    /** The sheet, for [tab]'s chip in the group strip. */
+    fun show(a: MainActivity, tab: Tab) {
+        Sheets.actions(a, tab.displayTitle, null, actions(a, tab, inGrid = false) {}, Favicons.cached(tab.url))
+    }
+
+    /**
+     * 3.2.2: the same choices as a popup menu at [anchor], [tab]'s card in the tab grid, as Chrome
+     * has it there (no heading, and closing the tab is a row like the others). [changed]: a mark on
+     * the card changed.
+     */
+    fun showAt(a: MainActivity, anchor: View, tab: Tab, changed: () -> Unit) {
+        val entries = actions(a, tab, inGrid = true, changed).map { ChromeMenu.Item(it.icon, it.label, onClick = it.run) }
+        ChromeMenu.show(a, anchor, entries, look = if (tab.incognito) ChromeMenu.incognito(a) else ChromeMenu.look(a))
+    }
+
     /** [inGrid]: from the tab grid (its messages need no room for the address bar); [changed]: a mark on it changed. */
-    fun show(a: MainActivity, tab: Tab, title: String = tab.displayTitle, inGrid: Boolean = false, changed: () -> Unit = {}) {
+    private fun actions(a: MainActivity, tab: Tab, inGrid: Boolean, changed: () -> Unit): List<Sheets.Action> {
         val say = { text: String, long: Boolean -> if (inGrid) Messages.show(a, text, long = long) else a.snack(text, long = long) }
         val actions = ArrayList<Sheets.Action>()
         if (tab.groupId == null) {
@@ -66,6 +84,6 @@ object TabMenu {
             }
         }
         actions += Sheets.Action(R.drawable.ic_close, "Close tab", danger = true) { TabManager.close(tab, undoable = true) }
-        Sheets.actions(a, title, null, actions, Favicons.cached(tab.url))
+        return actions
     }
 }

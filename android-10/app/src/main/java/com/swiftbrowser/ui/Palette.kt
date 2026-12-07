@@ -78,6 +78,8 @@ object Palette {
         R.color.page_bg, R.color.home_bg, R.color.toolbar_bg, R.color.sheet_bg, R.color.card_bg, R.color.tab_card_bg,
         R.color.ptr_bg, R.color.settings_bg, R.color.switcher_bg, R.color.surface_alt, R.color.home_search_bg,
         R.color.tile_bg, R.color.tab_thumb_bg, R.color.divider, R.color.outline, R.color.skeleton,
+        // 3.2.0: Chrome's extra places (see res/values/colors.xml).
+        R.color.home_card_bg, R.color.pill_bg, R.color.menu_button_bg, R.color.suggest_bg, R.color.suggest_card_bg,
     )
 
     private var built = false
@@ -287,6 +289,9 @@ object Palette {
             R.color.surface_alt to shade(0.062), R.color.home_search_bg to shade(0.062), R.color.tile_bg to shade(0.062),
             R.color.tab_thumb_bg to shade(0.085), R.color.skeleton to shade(0.085),
             R.color.divider to shade(0.095), R.color.outline to shade(0.165),
+            // 3.2.0: Chrome's extra places on your own background: cards as the page, the rest a step darker.
+            R.color.home_card_bg to s, R.color.suggest_card_bg to s, R.color.suggest_bg to shade(0.045),
+            R.color.menu_button_bg to shade(0.062), R.color.pill_bg to shade(0.085),
             R.color.text_secondary to Contrast.readable(secondary, listOf(s, shade(0.062)), Contrast.TEXT, Color.BLACK),
         )
     }
@@ -312,6 +317,9 @@ object Palette {
             R.color.surface_alt to surface, R.color.home_search_bg to surface, R.color.tile_bg to surface, R.color.ptr_bg to surface,
             R.color.tab_thumb_bg to thumb, R.color.skeleton to thumb,
             R.color.divider to Contrast.above(s, DarkSteps.DIVIDER), R.color.outline to Contrast.above(s, DarkSteps.OUTLINE),
+            // 3.2.0: Chrome's extra places on your own background: cards a step above the page, the rest above them.
+            R.color.home_card_bg to card, R.color.suggest_card_bg to card, R.color.suggest_bg to s,
+            R.color.menu_button_bg to thumb, R.color.pill_bg to surface,
             R.color.text_secondary to Contrast.readable(secondary, listOf(s, surface), Contrast.TEXT, Color.WHITE),
         )
     }

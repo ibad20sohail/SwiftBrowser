@@ -830,7 +830,7 @@ class SettingsActivity : AppCompatActivity() {
 
         // Videos & music: videos and music on websites.
         def(Topic.VIDEO, null, "Sleep timer", "stop music video sleep night minutes") {
-            action(R.drawable.ic_timer, "Sleep timer", { SleepTimer.label() ?: "Off. Also in the ≡ menu and the playback notification." }) {
+            action(R.drawable.ic_timer, "Sleep timer", { SleepTimer.label() ?: "Off. Also in the ⋮ menu and the playback notification." }) {
                 Sheets.sleepTimer(this@SettingsActivity) { refreshAll() }
             }
         }
@@ -2293,7 +2293,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun siteSettingsText(): String {
         val n = SiteSettings.sites().size
-        return if (n == 0) "None yet. On a site, open ≡ and tap the sliders button next to the site's name." else "$n ${if (n == 1) "site" else "sites"}"
+        return if (n == 0) "None yet. On a site, open ⋮ and tap Site controls." else "$n ${if (n == 1) "site" else "sites"}"
     }
 
     private fun chooseSite() {
@@ -2881,7 +2881,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun siteLevelsText(): String {
         val n = AdBlock.overrides().size
-        return if (n == 0) "None yet. Set one from ≡ → Ad blocker on a site." else "$n ${if (n == 1) "site" else "sites"}"
+        return if (n == 0) "None yet. Set one from ⋮ → Ad blocking on a site." else "$n ${if (n == 1) "site" else "sites"}"
     }
 
     private fun showSiteLevels() {

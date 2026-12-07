@@ -64,11 +64,11 @@ object WhatsNew {
         Item(R.drawable.ic_home, "Home page", "Scroll the home page and the search bar comes up in the address bar; a small button takes you back to the top. The drag handle on long pages is gone.", version = 30),
         Item(R.drawable.ic_lite, "Site menus in Lite mode", "At Lite mode Medium and higher, menus on sites like apple.com no longer get stuck: animations stay off, and sites now learn that they have ended.", version = 30),
         Item(R.drawable.ic_report, "Clearer problem reports", "After a crash, the report shows only that run's errors (not old ones again), how much graphics memory Swift used, and the sites with their own Lite level. When Swift ran out of graphics memory, it says so.", version = 30),
-        Item(R.drawable.ic_lite, "Lite mode in 5 levels", "Lite mode now has levels like the ad blocker: Off, Low, Medium, High and Extreme, for all sites and for each site, from Lite in the ≡ menu. The button shows the level. \"Show sites as designed\" is Lite mode Off.", version = 29),
+        Item(R.drawable.ic_lite, "Lite mode in 5 levels", "Lite mode now has levels like the ad blocker: Off, Low, Medium, High and Extreme, for all sites and for each site, from Lite in the ⋮ menu. The button shows the level. \"Show sites as designed\" is Lite mode Off.", version = 29),
         Item(R.drawable.ic_storage, "A cache that stays small", "Swift's cache stays under 100 MB (it could grow to 200 MB in a few hours). Choose 50, 100 or 200 MB in Settings → Storage & data.", version = 29),
         Item(R.drawable.ic_delete, "Clearing data", "Clearing data from all time no longer closes Swift, and it says how much space was freed.", version = 29),
         Item(R.drawable.ic_vpn, "VPN turns itself off", "With no internet, or when none of your locations answers, the VPN turns itself off and says why, instead of holding pages back.", version = 29),
-        Item(R.drawable.ic_shield, "Ad blocker button", "The Ad blocker button in the ≡ menu lights up while ads are blocked on the site.", version = 29),
+        Item(R.drawable.ic_shield, "Ad blocker button", "The Ad blocker button in the ⋮ menu lights up while ads are blocked on the site.", version = 29),
         Item(R.drawable.ic_settings, "Between the phone's bars", "On Android 15 and later the address bar no longer sits under the clock and battery, and pages no longer run under the navigation bar.", version = 28),
         Item(R.drawable.ic_image, "Pictures on big sites", "On sharper screens, pictures on big sites like apple.com no longer stay empty: Swift gives pictures room in proportion to the screen.", version = 28),
         Item(R.drawable.ic_swap, "Links to other apps", "Phone numbers, messages, the Play Store and links to apps open their app again on Android 11 and later, instead of \"No app on your phone can open this link\".", version = 28),
@@ -82,7 +82,7 @@ object WhatsNew {
         Item(R.drawable.ic_image, "How clear your home picture is", "Settings → Home & news → Background of the home page has a slider, from soft to the picture exactly as it is. The picture now runs behind the address bar too, and the text and buttons on it pick the colour that reads.", version = 27),
         Item(R.drawable.ic_speed, "Everything moves the same way", "Buttons, dialogs, sheets, lists and screens now respond with the same short, light motion. Dialogs and sheets open twice as fast, and Downloads has been tidied up to match.", version = 27),
         Item(R.drawable.ic_storage, "More room for the web cache", "Swift no longer limits its web cache to 20 MB, so sites you visit often load faster. It's still emptied by itself when your phone is almost full.", version = 27),
-        Item(R.drawable.ic_pin, "Pin, mute and list your tabs", "Hold a tab to pin it: pinned tabs come first and stay open when you close all. A tab playing sound has a speaker to mute it, also in the ≡ menu. The button next to search shows your tabs as a compact list.", version = 26),
+        Item(R.drawable.ic_pin, "Pin, mute and list your tabs", "Hold a tab to pin it: pinned tabs come first and stay open when you close all. A tab playing sound has a speaker to mute it, also in the ⋮ menu. The button next to search shows your tabs as a compact list.", version = 26),
         Item(R.drawable.ic_tab, "A group's tabs by the address bar", "On a tab in a group, its other tabs sit in a strip by the address bar: tap one to switch, + opens another in the group (Settings → Browsing & tabs).", version = 26),
         Item(R.drawable.ic_image, "Your home page, your way", "Settings → Home & news → Background: a soft colour gradient or a picture of your own behind the home page.", version = 26),
         Item(R.drawable.ic_font, "Swift's own font and icons", "Swift's text is in Google Sans Flex, Google's new font, and its icons in one rounded style: outlined, filled when something is on.", version = 26),
@@ -115,9 +115,9 @@ object WhatsNew {
     private class Card(val icon: Int, val title: String, val text: String)
 
     private val WELCOME = listOf(
-        Card(R.drawable.ic_shield, "Ads blocked on every site", "Swift's ad blocker stops ads, pop-ups and trackers. Choose how strict it is from ≡ → Ad blocking."),
+        Card(R.drawable.ic_shield, "Ads blocked on every site", "Swift's ad blocker stops ads, pop-ups and trackers. Choose how strict it is from ⋮ → Ad blocking."),
         Card(R.drawable.ic_headphones, "Music and videos keep playing", "They go on when you switch tabs, open another app or turn the screen off. Set a sleep timer from the notification."),
-        Card(R.drawable.ic_lite, "Smooth on your phone", "If a site feels slow, raise Lite mode in the ≡ menu: Medium or higher scrolls the smoothest."),
+        Card(R.drawable.ic_lite, "Smooth on your phone", "If a site feels slow, raise Lite mode in the ⋮ menu: Medium or higher scrolls the smoothest."),
     )
 
     /** At start: the welcome on a new install, what's new after an update. */

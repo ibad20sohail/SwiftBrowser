@@ -397,7 +397,9 @@ class HomeView @JvmOverloads constructor(
         profilePill.setCompoundDrawablesRelative(dot, null, arrow, null)
         profilePill.contentDescription = "Profile: ${p.name}. Change profile"
         // 3.0: only when the address bar has no profile button: one way to change profile, not two.
-        profilePill.visibility = if (incognito || ToolbarButtons.layout().has("profile")) View.GONE else View.VISIBLE
+        // 3.2.0: the address bar shows the profile's button on this page now, where Chrome has the account's
+        // picture (ToolbarButtons), so the page's own one would be a second.
+        profilePill.visibility = View.GONE
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {

@@ -1452,26 +1452,34 @@ class SettingsActivity : AppCompatActivity() {
         return row
     }
 
-    /** The blocking levels side by side; the chosen one is explained below. */
+    /**
+     * The blocking levels side by side; the chosen one is explained below. 3.2.2: the same ticked
+     * chips as in the Ad blocking sheet (it was a pill-shaped bar: one choice with two looks).
+     */
     private fun levelChooser(target: MutableList<() -> Unit>): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.ROW_INSET), dp(16), dp(Ui.ROW_INSET), dp(16))
+            // No side padding: the chips' row reaches the card's sides and scrolls there when it doesn't fit.
+            setPadding(0, dp(16), 0, dp(16))
         }
-        val summary = Ui.text(this, Ui.Type.BODY_SECONDARY, "").apply { setPadding(dp(4), dp(12), dp(4), 0) }
+        val summary = Ui.text(this, Ui.Type.BODY_SECONDARY, "").apply { setPadding(dp(Ui.ROW_INSET), dp(8), dp(Ui.ROW_INSET), 0) }
         val levels = AdLevel.entries
-        val segments = Segmented(this, levels.map { it.label }, levels.indexOf(AdBlock.global)) { i ->
+        val row = Palette.paint(Sheets.chipRow(this, levels.map { it.label }, levels.indexOf(AdBlock.global), sideDp = Ui.ROW_INSET) { i ->
+            // A tap on the one already chosen changes nothing.
+            if (levels[i] == AdBlock.global) return@chipRow
             AdBlock.setGlobal(levels[i])
             refreshAll()
-        }
+        }) as ViewGroup
+        val chips = row.getChildAt(0) as com.google.android.material.chip.ChipGroup
         val update = {
             val current = AdBlock.global
-            segments.select(levels.indexOf(current), animate = true)
+            // Chosen elsewhere meanwhile (the Ad blocking sheet): its chip is the ticked one here too.
+            chips.getChildAt(levels.indexOf(current))?.let { if (chips.checkedChipId != it.id) chips.check(it.id) }
             Motion.swapText(summary, current.summary)
         }
         update()
         target += update
-        box.addView(segments, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+        box.addView(row)
         box.addView(summary)
         return box
     }

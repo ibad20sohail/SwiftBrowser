@@ -221,11 +221,12 @@ object ListChanges {
     /**
      * Tells [adapter] of [list], whose items have just changed from [oldSize] to [newSize]. [same]
      * and [sameContent] take a position in the old list and one in the new; rows the same in both
-     * are only redrawn if [sameContent] says they changed.
+     * are only redrawn if [sameContent] says they changed. 3.2.0: [corners] false for a list whose
+     * rows sit straight on the page (History, Bookmarks, Downloads): no row has corners to set again.
      */
     fun dispatch(
         list: RecyclerView, adapter: RecyclerView.Adapter<*>, oldSize: Int, newSize: Int,
-        same: (Int, Int) -> Boolean, sameContent: (Int, Int) -> Boolean = { _, _ -> true },
+        same: (Int, Int) -> Boolean, sameContent: (Int, Int) -> Boolean = { _, _ -> true }, corners: Boolean = true,
     ) {
         val atTop = !list.canScrollVertically(-1)
         DiffUtil.calculateDiff(object : DiffUtil.Callback() {
@@ -234,7 +235,7 @@ object ListChanges {
             override fun areItemsTheSame(o: Int, n: Int) = same(o, n)
             override fun areContentsTheSame(o: Int, n: Int) = sameContent(o, n)
         }, false).dispatchUpdatesTo(adapter)
-        if (newSize > 0) adapter.notifyItemRangeChanged(0, newSize, CORNERS)
+        if (corners && newSize > 0) adapter.notifyItemRangeChanged(0, newSize, CORNERS)
         // A row that comes in above the first one would otherwise stay out of sight, over the list's top.
         if (atTop) list.scrollToPosition(0)
     }

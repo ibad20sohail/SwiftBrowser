@@ -5,13 +5,11 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import android.os.StatFs
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.DateUtils
 import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -19,15 +17,13 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.swiftbrowser.R
 import com.swiftbrowser.SwiftApp
@@ -44,228 +40,121 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Shared shell for the list screens (toolbar, optional search box, list, empty screen). Rows can be
- * swiped away sideways (2.0); a removal waits until its Undo is gone (or the screen is left) before
- * it really happens.
+ * Shared shell for the list screens (title bar, list, empty screen). Rows can be swiped away
+ * sideways (2.0); a removal waits until its Undo is gone (or the screen is left) before it really
+ * happens. 3.2.0: in Chrome's look: its title bar, which turns into the search field (ListBar),
+ * over rows that sit straight on the page (ListRows); no grouped cards under a large title any more.
  */
 abstract class ListActivity : AppCompatActivity() {
-    protected lateinit var toolbar: MaterialToolbar
+    protected lateinit var bar: ListBar
     protected lateinit var list: RecyclerView
     protected lateinit var empty: FrameLayout
+
+    /** The screen's one search field: the title bar's own, unless the screen has a box for it (Bookmarks). */
     protected lateinit var search: EditText
 
-    private val handler = Handler(Looper.getMainLooper())
+    /** Between the title bar and the list: what stays put while the list scrolls (Bookmarks' search box). */
+    protected lateinit var pinned: LinearLayout
 
     /** Removals waiting for their Undo to run out, by key. */
     private val pending = LinkedHashMap<String, Runnable>()
 
+    /** 3.2.0: the room after the bar's last button (dp): Chrome's Downloads has more than its other lists. */
+    protected open val barEndDp: Int get() = 4
+
+    /** 3.2.0: what the bar's search field says while it is empty. */
+    protected open val searchHint: String get() = "Search"
+
     override fun onCreate(savedInstanceState: Bundle?) {
         Looks.apply(this)
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_list)
-        EdgeToEdge.install(this)
-        Palette.paint(findViewById<View>(android.R.id.content))
-        toolbar = findViewById(R.id.list_toolbar)
-        list = findViewById(R.id.list)
-        empty = findViewById(R.id.list_empty)
-        search = findViewById(R.id.list_search)
-        toolbar.setNavigationIcon(R.drawable.ic_back)
-        // 3.0.5: the one title bar of every screen: the arrow in the text colour, as Settings' (it was grey here).
-        toolbar.setNavigationIconTint(Palette.color(this, R.color.text_primary))
-        toolbar.navigationContentDescription = "Back"
-        toolbar.setNavigationOnClickListener { finish() }
-        toolbar.setTitleTextAppearance(this, R.style.Swift_ListTitle)
-        toolbar.setTitleTextColor(Palette.color(this, R.color.text_primary))
-        toolbar.setSubtitleTextAppearance(this, R.style.Swift_ListSubtitle)
-        toolbar.setSubtitleTextColor(Palette.color(this, R.color.text_secondary))
-        // 3.0.5: the one search box of every screen; Files' and the others' as History's.
-        Ui.searchBox(search)
-        pageLook()
-        list.layoutManager = LinearLayoutManager(this)
-        // Back clears a search first (2.6), then leaves the screen.
-        val clearSearch = object : androidx.activity.OnBackPressedCallback(false) {
-            override fun handleOnBackPressed() {
-                search.setText("")
-            }
+        bar = ListBar(this, barEndDp)
+        search = bar.field
+        pinned = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        list = RecyclerView(this).apply {
+            // With an id, it comes back scrolled to where it was when the screen is made again.
+            id = R.id.list
+            layoutManager = LinearLayoutManager(this@ListActivity)
+            clipToPadding = false
+            setPadding(0, 0, 0, Ui.dp(this@ListActivity, Ui.XXL))
+            // Rows removed or brought back by Undo fade and the others close up; a row that changes stays put.
+            itemAnimator = Motion.listAnimator()
         }
-        onBackPressedDispatcher.addCallback(this, clearSearch)
-        search.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                clearSearch.isEnabled = !s.isNullOrEmpty()
-            }
+        // The soft stretch at its ends (or, where Android keeps its glow, the glow in the accent chosen).
+        Palette.glow(list)
+        empty = FrameLayout(this).apply { visibility = View.GONE }
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        // The title bar runs from side to side; the list stays at a readable width on a turned phone.
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(bar, LinearLayout.LayoutParams(match, Ui.dp(this@ListActivity, Ui.BAR_HEIGHT)))
+            addView(MaxWidthLayout(this@ListActivity).apply { addView(pinned, FrameLayout.LayoutParams(match, wrap)) }, LinearLayout.LayoutParams(match, wrap))
+            addView(MaxWidthLayout(this@ListActivity).apply {
+                addView(list, FrameLayout.LayoutParams(match, match))
+                addView(empty, FrameLayout.LayoutParams(match, match))
+            }, LinearLayout.LayoutParams(match, 0, 1f))
         })
-        // The list holds the focus, so the search box doesn't show a cursor until it is tapped.
+        EdgeToEdge.install(this)
+        // 3.2.0: Chrome's lists are on the app's own surface colour (they were on the settings'). It is
+        // the window's colour already (Looks): nothing is drawn over it, so a slow graphics chip doesn't
+        // fill the screen twice.
+        EdgeToEdge.statusColour(this, Palette.color(this, R.color.page_bg))
+        // Back leaves a search first (2.6), then the screen.
+        val leaveSearch = object : androidx.activity.OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = bar.closeSearch()
+        }
+        onBackPressedDispatcher.addCallback(this, leaveSearch)
+        bar.onSearching = { on ->
+            leaveSearch.isEnabled = on
+            if (!on) list.requestFocus()
+            onSearching(on)
+        }
+        list.viewTreeObserver.addOnPreDrawListener { placeEmpty() }
+        // The list holds the focus, so a search box doesn't show a cursor until it is tapped.
         list.isFocusableInTouchMode = true
         list.requestFocus()
         SystemBars.keepHidden(this)
-        if (grouped) groupedLook()
         // 3.0.5: the list can lose it while the page is put together, and the search box then takes it.
         val page = findViewById<View>(android.R.id.content)
         page.isFocusableInTouchMode = true
-        page.post { if (search.isFocused && search.text.isEmpty()) page.requestFocus() }
+        page.post { if (!bar.searching && search.isFocused && search.text.isEmpty()) page.requestFocus() }
     }
 
-    // ------------------------------------------------------------------ 3.0.4: grouped rows and a large title
+    /** 3.2.0: the bar's search button: the bar itself becomes the search field. */
+    protected fun addSearchButton() {
+        bar.addButton(R.drawable.ic_search, "Search") { bar.openSearch(searchHint) }
+    }
+
+    /** 3.2.0: the bar's last button, as in Chrome: a cross that leaves the screen, as Back does. */
+    protected fun addCloseButton() {
+        bar.addButton(R.drawable.ic_close, "Close") { finish() }
+    }
+
+    /** 3.2.0: searching in the bar started or ended (the bar has changed already): a list shows or hides its first lines. */
+    protected open fun onSearching(on: Boolean) {}
 
     /**
-     * 3.0.5: every list screen has the settings' colour behind it, with cards and the search box in
-     * the card colour, so a card shows on it plainly, with no outline or shadow (Files' start page,
-     * Free up space and Wi-Fi transfer used to draw outlines against a white page). The title bar has
-     * no colour of its own: it is the page (Files' was lighter than its page in dark mode). The
-     * page's colour is the window's own: what is drawn over it doesn't fill the screen twice on a
-     * slow graphics chip.
+     * 3.2.0: whose list this is, as a line of grey text, when Swift has more than one profile (it was
+     * the line under the title, which Chrome's bar doesn't have).
      */
-    private fun pageLook() {
-        val bg = Palette.color(this, R.color.settings_bg)
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg))
-        (toolbar.parent as View).background = null
-        toolbar.background = null
-        EdgeToEdge.statusColour(this, bg)
+    protected fun profileNote(): TextView? =
+        if (Profiles.all().size > 1) ListRows.note(this, "Profile: ${Profiles.current().name}") else null
+
+    // 3.2.0: what was typed in the search field comes back when the screen is made again (light or
+    // dark changing, the phone turned): the field isn't part of a layout file any more, which did that.
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_SEARCHING, bar.searching)
+        outState.putString(STATE_SEARCH, search.text.toString())
     }
 
-    /**
-     * 3.0.4: History, Bookmarks and Downloads: their rows as rounded pieces on the settings' background
-     * (GroupedRows), under a large title that moves up under the title bar as the list scrolls while
-     * the bar's own title fades in. Files and the other screens built on this keep their look (3.0.5:
-     * apart from the page's colour, [pageLook]).
-     */
-    protected open val grouped: Boolean get() = false
-
-    private var largeTitle: TextView? = null
-    private var largeSubtitle: TextView? = null
-    private var appBar: com.google.android.material.appbar.AppBarLayout? = null
-    private var page: androidx.coordinatorlayout.widget.CoordinatorLayout? = null
-
-    /** How far the large title has gone up (0: all on show). */
-    private var appBarOffset = 0
-
-    /** The screen's name and the line under it: in the title bar and (3.0.4) in the large title. */
-    protected fun setTitles(title: CharSequence, subtitle: CharSequence?) {
-        toolbar.title = title
-        toolbar.subtitle = subtitle
-        largeTitle?.text = title
-        largeSubtitle?.let {
-            it.text = subtitle
-            it.visibility = if (subtitle.isNullOrEmpty()) View.GONE else View.VISIBLE
-        }
-        followTitle()
-    }
-
-    /** 3.0.4: the large title on show again (the list went back to its top: another folder, another filter). */
-    protected fun showLargeTitle() {
-        if (appBarOffset != 0) appBar?.setExpanded(true, Motion.enabled(this))
-    }
-
-    private fun groupedLook() {
-        val column = toolbar.parent as LinearLayout
-        // 3.0.5: the rows' pieces at the one side margin, lined up with the search box above them.
-        list.setPadding(Ui.dp(this, Ui.MARGIN), Ui.dp(this, Ui.XS), Ui.dp(this, Ui.MARGIN), list.paddingBottom)
-        // Rows removed or brought back by Undo fade and the others close up; a row that changes stays put.
-        list.itemAnimator = Motion.listAnimator()
-
-        // The large title (and the line under it) scrolls away; the search box (and what a screen adds
-        // under it: Downloads' filters) stays, as before. Done as Files' header is (buildChrome).
-        val searchBox = search.parent as View
-        val listBox = list.parent as View
-        column.removeView(searchBox)
-        column.removeView(listBox)
-        val title = Ui.text(this, Ui.Type.HEADLINE, "", lines = 2)
-        val subtitle = Ui.text(this, Ui.Type.BODY_SECONDARY, "", lines = 1).apply { visibility = View.GONE }
-        largeTitle = title
-        largeSubtitle = subtitle
-        val head = MaxWidthLayout(this).apply {
-            addView(LinearLayout(this@ListActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                // 3.0.5: lined up with the section headings and row icons under it.
-                setPadding(Ui.dp(this@ListActivity, Ui.CONTENT_X), Ui.dp(this@ListActivity, Ui.S), Ui.dp(this@ListActivity, Ui.CONTENT_X), Ui.dp(this@ListActivity, Ui.M))
-                addView(title)
-                addView(subtitle)
-            })
-        }
-        val pinned = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(searchBox)
-        }
-        val bar = com.google.android.material.appbar.AppBarLayout(this).apply {
-            background = null
-            stateListAnimator = null
-            elevation = 0f
-            addOnOffsetChangedListener { _, offset ->
-                appBarOffset = offset
-                followTitle()
-            }
-        }
-        // Let go half-way, it goes all the way up or back down (Android's large title bars do the same).
-        bar.addView(head, com.google.android.material.appbar.AppBarLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            scrollFlags = com.google.android.material.appbar.AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL or
-                com.google.android.material.appbar.AppBarLayout.LayoutParams.SCROLL_FLAG_SNAP
-        })
-        // Made in code, AppBarLayout's children scroll by default: the flag has to be cleared to keep it.
-        bar.addView(pinned, com.google.android.material.appbar.AppBarLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { scrollFlags = 0 })
-        // Only a list longer than the room under it moves the title (a short one keeps it where it is).
-        val behavior = object : com.google.android.material.appbar.AppBarLayout.Behavior() {
-            override fun onStartNestedScroll(
-                parent: androidx.coordinatorlayout.widget.CoordinatorLayout, child: com.google.android.material.appbar.AppBarLayout,
-                directTargetChild: View, target: View, nestedScrollAxes: Int, type: Int,
-            ) = (appBarOffset != 0 || listOverflows()) && super.onStartNestedScroll(parent, child, directTargetChild, target, nestedScrollAxes, type)
-        }
-        behavior.setDragCallback(object : com.google.android.material.appbar.AppBarLayout.Behavior.DragCallback() {
-            override fun canDrag(appBarLayout: com.google.android.material.appbar.AppBarLayout) = appBarOffset != 0 || listOverflows()
-        })
-        val coordinator = androidx.coordinatorlayout.widget.CoordinatorLayout(this)
-        coordinator.addView(bar, androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            this.behavior = behavior
-        })
-        coordinator.addView(listBox, androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-            this.behavior = com.google.android.material.appbar.AppBarLayout.ScrollingViewBehavior()
-        })
-        column.addView(coordinator, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        appBar = bar
-        page = coordinator
-        // A list that got short while the title was up (a search, a removal): the title comes back
-        // down, once rows on their way out have gone (until then they still count as part of the list).
-        list.viewTreeObserver.addOnGlobalLayoutListener {
-            if (appBarOffset != 0) list.itemAnimator?.isRunning { if (appBarOffset != 0 && !listOverflows()) showLargeTitle() }
-        }
-    }
-
-    /**
-     * The large title fades as it goes up under the bar; the bar's own title (and the line under it)
-     * fades in over the second half of the way. TalkBack reads the bar's title only while it shows.
-     */
-    private fun followTitle() {
-        val title = largeTitle ?: return
-        val range = (title.parent as View).height
-        val gone = if (range > 0) (-appBarOffset.toFloat() / range).coerceIn(0f, 1f) else 0f
-        title.alpha = 1f - gone
-        largeSubtitle?.alpha = 1f - gone
-        val a = ((gone - 0.5f) * 2f).coerceIn(0f, 1f)
-        for (i in 0 until toolbar.childCount) {
-            val c = toolbar.getChildAt(i) as? TextView ?: continue
-            if (c.alpha != a) c.alpha = a
-            c.importantForAccessibility = if (a > 0f) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-    }
-
-    /** The list goes on past the bottom of the screen (asked as a swipe starts and after a layout, not as it moves). */
-    private fun listOverflows(): Boolean {
-        val coordinator = page ?: return false
-        if (list.canScrollVertically(1) || list.canScrollVertically(-1)) return true
-        var bottom = 0
-        for (i in 0 until list.childCount) bottom = maxOf(bottom, list.getChildAt(i).bottom)
-        if (bottom == 0) return false
-        // Where the list's top is under the title bar with the large title all on show (it moves up
-        // with it): a list that fits only once the title has gone up still counts as longer, so the
-        // title doesn't come back down by itself while it is up.
-        var y = 0
-        var at: View = list
-        while (at !== coordinator) {
-            y += at.top
-            at = at.parent as? View ?: break
-        }
-        return y - appBarOffset + bottom > coordinator.height
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        val state = savedInstanceState ?: return
+        if (state.getBoolean(STATE_SEARCHING)) bar.openSearch(searchHint, keyboard = false)
+        state.getString(STATE_SEARCH)?.takeIf { it.isNotEmpty() }?.let { search.setText(it) }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -308,11 +197,6 @@ abstract class ListActivity : AppCompatActivity() {
 
     private val swipePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    /** 3.0.4: the band behind a grouped row being swiped, shaped like its piece (made again only when that changes). */
-    private val swipePath = android.graphics.Path()
-    private val swipeRect = android.graphics.RectF()
-    private var swipeRadii: FloatArray? = null
-
     /** The bin drawn on the band behind a row being swiped away, made the first time one is. */
     private val swipeIcon by lazy { Ui.icon(this, R.drawable.ic_delete, Ui.danger(this)) }
 
@@ -335,41 +219,28 @@ abstract class ListActivity : AppCompatActivity() {
 
     /**
      * What is revealed behind a row swiped [dX] sideways: a soft red band with a bin on the near side.
-     * 3.0.11: on its own, for a screen whose rows also move by dragging (a playlist's songs), which
-     * needs one ItemTouchHelper doing both.
+     * 3.2.0: from the row's edge to where the row now is (rows sit straight on the page: they have no
+     * rounded piece of their own for the band to follow).
      */
-    protected fun drawSwipe(c: Canvas, vh: RecyclerView.ViewHolder, dX: Float) {
+    private fun drawSwipe(c: Canvas, vh: RecyclerView.ViewHolder, dX: Float) {
         val icon = swipeIcon
         val iconSize = Ui.dp(this, 24)
         val margin = Ui.dp(this, 24)
         val v = vh.itemView
         swipePaint.color = Palette.color(this, R.color.danger_container)
-        val piece = Piece.of(v)
-        if (piece != null) {
-            // 3.0.4: a grouped row's band is its piece's shape where it was; the row moving
-            // over it shows it at its own rounded corners too.
-            val l = v.left.toFloat()
-            val t = v.top.toFloat()
-            val r = v.right.toFloat()
-            val b = v.bottom.toFloat()
-            if (swipeRadii !== piece.radii || swipeRect.left != l || swipeRect.top != t || swipeRect.right != r || swipeRect.bottom != b) {
-                swipeRect.set(l, t, r, b)
-                swipeRadii = piece.radii
-                swipePath.reset()
-                swipePath.addRoundRect(swipeRect, piece.radii, android.graphics.Path.Direction.CW)
-            }
-            c.drawPath(swipePath, swipePaint)
-        } else {
-            val left = if (dX > 0) v.left.toFloat() else v.right + dX
-            val right = if (dX > 0) v.left + dX else v.right.toFloat()
-            c.drawRect(left, v.top.toFloat(), right, v.bottom.toFloat(), swipePaint)
-        }
+        val left = if (dX > 0) v.left.toFloat() else v.right + dX
+        val right = if (dX > 0) v.left + dX else v.right.toFloat()
+        c.drawRect(left, v.top.toFloat(), right, v.bottom.toFloat(), swipePaint)
         if (icon != null && kotlin.math.abs(dX) > margin) {
             val top = v.top + (v.height - iconSize) / 2
             val x = if (dX > 0) v.left + margin else v.right - margin - iconSize
             icon.setBounds(x, top, x + iconSize, top + iconSize)
             icon.alpha = (kotlin.math.abs(dX) / (v.width * 0.3f) * 255).toInt().coerceIn(0, 255)
+            // Only on the band: the row moving off has nothing behind it to hide the rest of the bin.
+            val save = c.save()
+            c.clipRect(left, v.top.toFloat(), right, v.bottom.toFloat())
             icon.draw(c)
+            c.restoreToCount(save)
         }
     }
 
@@ -386,6 +257,24 @@ abstract class ListActivity : AppCompatActivity() {
         if (empty.visibility != View.VISIBLE) Motion.fadeIn(empty, fromDy = 12)
     }
 
+    /**
+     * 3.2.0: a list's first lines (History's "Delete browsing data…", Downloads' "Using …") are rows
+     * of the list and stay when nothing else is in it: the empty screen sits in the middle of the room
+     * under them. Looked at before each frame while it shows (one cheap look); a frame that would show
+     * it in the wrong place isn't drawn.
+     */
+    private fun placeEmpty(): Boolean {
+        if (empty.visibility != View.VISIBLE) return true
+        // Only with the list at its top: in a very low window its first lines can scroll, and their
+        // place then changes with every frame of the scroll (none of which must be held back).
+        if (list.canScrollVertically(-1)) return true
+        val count = list.adapter?.itemCount ?: 0
+        val top = if (count == 0) 0 else list.layoutManager?.findViewByPosition(count - 1)?.bottom ?: return true
+        if (empty.paddingTop == top) return true
+        empty.setPadding(0, top, 0, 0)
+        return false
+    }
+
     protected fun openUrl(url: String, newTab: Boolean = false) {
         setResult(RESULT_OK, Intent().putExtra(MainActivity.EXTRA_URL, url).putExtra(MainActivity.EXTRA_NEW_TAB, newTab))
         finish()
@@ -398,16 +287,26 @@ abstract class ListActivity : AppCompatActivity() {
         }
     }
 
+    private companion object {
+        const val STATE_SEARCHING = "list_searching"
+        const val STATE_SEARCH = "list_search"
+    }
 }
 
 class HistoryActivity : ListActivity() {
-    /** A day's heading, before that day's pages. */
-    private class Day(val label: String, val from: Long, val to: Long)
+    /** A day's heading, before that day's pages. [kind]: today, yesterday or another day (ShortDates). */
+    private class Day(val label: String, val kind: Int, val from: Long, val to: Long)
+
+    /** 3.2.0: the list's first line, "Delete browsing data…", as in Chrome (not over a search's results). */
+    private object Top
 
     private val adapter = DayAdapter()
     private var searchJob: Job? = null
     private var query = ""
     private var rows: List<HistoryRow> = emptyList()
+
+    /** 3.2.0: the days' headings as Chrome words them ("Today - 7 Dec 2026"). */
+    private val dates by lazy { ShortDates(this) }
 
     /**
      * 3.0: history comes [PAGE] pages at a time, more as the list is scrolled (it showed only the
@@ -422,24 +321,22 @@ class HistoryActivity : ListActivity() {
     /** The search the pages shown were loaded for. */
     private var loadedQuery = ""
 
+    /** The first pages have come: until then nothing is said about the list (not that it is empty). */
+    private var loaded = false
+
     // Removed, but still undoable.
     private val hiddenIds = HashSet<Long>()
     private val hiddenDays = ArrayList<Pair<Long, Long>>()
 
-    // 3.0.4: each day's pages a group of rounded pieces, under a large title.
-    override val grouped: Boolean get() = true
+    override val searchHint: String get() = "Search your history"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setTitles("History", Profiles.current().name)
-        // The last hour, day, week or all of it (2.6), and what else to clear with the history.
-        toolbar.menu.add(0, 1, 0, "Clear").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        toolbar.setOnMenuItemClickListener {
-            ClearData.show(this, preset = setOf(com.swiftbrowser.core.Clearing.What.HISTORY)) { load() }
-            true
-        }
-        search.visibility = View.VISIBLE
-        search.hint = "Search your history"
+        bar.setTitle("History")
+        // 3.2.0: Chrome's buttons: search, and the cross. "Clear" is the list's first line now
+        // ("Delete browsing data…"); Chrome's third button shows a note Swift doesn't have.
+        addSearchButton()
+        addCloseButton()
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -452,7 +349,7 @@ class HistoryActivity : ListActivity() {
             }
         })
         list.adapter = adapter
-        enableSwipe({ it is RowHolder }) { vh ->
+        enableSwipe({ it is SiteRow }) { vh ->
             (adapter.items.getOrNull(vh.bindingAdapterPosition) as? HistoryRow)?.let { remove(it) } ?: adapter.notifyItemChanged(vh.bindingAdapterPosition)
         }
         // 3.0: near the end of what is loaded, the next pages come.
@@ -465,10 +362,31 @@ class HistoryActivity : ListActivity() {
         load()
     }
 
+    /**
+     * 3.2.0: the first line goes while searching. Leaving a search, what was typed has just been
+     * cleared: all the history shows again at once, not after the short wait that follows typing.
+     */
+    override fun onSearching(on: Boolean) {
+        if (on) {
+            if (loaded) render()
+        } else {
+            searchJob?.cancel()
+            load()
+        }
+    }
+
+    /** The last hour, day, week or all of it (2.6), and what else to clear with the history. */
+    private fun clearData() {
+        ClearData.show(this, preset = setOf(com.swiftbrowser.core.Clearing.What.HISTORY)) { load() }
+    }
+
     private fun load() {
         val q = search.text.toString()
         query = q.trim()
         val gen = ++generation
+        // 3.2.0: no next pages are asked for until these have come (they would be the next pages of the
+        // list this one replaces, added to the wrong list).
+        loadingMore = true
         lifecycleScope.launch {
             val page = withContext(Dispatchers.IO) { SwiftApp.db.history(Profiles.currentId, q, PAGE) }
             if (gen != generation) return@launch
@@ -476,6 +394,7 @@ class HistoryActivity : ListActivity() {
             loadedQuery = q
             hasMore = page.size == PAGE
             loadingMore = false
+            loaded = true
             render()
         }
     }
@@ -503,7 +422,7 @@ class HistoryActivity : ListActivity() {
      */
     private fun render(animated: Boolean = false, appended: Boolean = false) {
         val shown = rows.filter { r -> r.id !in hiddenIds && hiddenDays.none { r.lastVisit >= it.first && r.lastVisit < it.second } }
-        val items = byDay(shown)
+        val items = (if (bar.searching) emptyList() else listOf<Any>(Top)) + byDay(shown)
         when {
             animated -> adapter.submit(items)
             appended -> adapter.append(items)
@@ -535,43 +454,19 @@ class HistoryActivity : ListActivity() {
         )
     }
 
-    /** Today, Yesterday, then dates, each followed by its pages, newest first. */
+    /** Today, yesterday, then the days before, each followed by its pages, newest first. */
     private fun byDay(rows: List<HistoryRow>): List<Any> {
         val out = ArrayList<Any>()
+        val now = System.currentTimeMillis()
         var day: Day? = null
         for (r in rows) {
             if (day == null || r.lastVisit < day.from) {
-                val cal = java.util.Calendar.getInstance().apply {
-                    timeInMillis = r.lastVisit
-                    set(java.util.Calendar.HOUR_OF_DAY, 0)
-                    set(java.util.Calendar.MINUTE, 0)
-                    set(java.util.Calendar.SECOND, 0)
-                    set(java.util.Calendar.MILLISECOND, 0)
-                }
-                val from = cal.timeInMillis
-                cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
-                day = Day(dayLabel(from), from, cal.timeInMillis)
+                day = Day(dates.historyHeading(r.lastVisit, now), dates.dayKind(r.lastVisit, now), dates.dayStart(r.lastVisit), dates.dayEnd(r.lastVisit))
                 out += day
             }
             out += r
         }
         return out
-    }
-
-    private fun dayLabel(start: Long): String {
-        val today = java.util.Calendar.getInstance().apply {
-            set(java.util.Calendar.HOUR_OF_DAY, 0)
-            set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val dayMs = 24L * 3600 * 1000
-        return when {
-            start >= today -> "Today"
-            start >= today - dayMs -> "Yesterday"
-            start >= today - 6 * dayMs -> java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(java.util.Date(start))
-            else -> java.text.SimpleDateFormat("EEEE, d MMMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(start))
-        }
     }
 
     /** The search word in bold and the accent colour. */
@@ -580,7 +475,11 @@ class HistoryActivity : ListActivity() {
     /** A whole day goes at once, with Undo (no question first). */
     private fun deleteDay(day: Day) {
         val range = day.from to day.to
-        val message = if (day.label == "Today" || day.label == "Yesterday") "Deleted ${day.label.lowercase()}'s history" else "Deleted the history of ${day.label}"
+        val message = when (day.kind) {
+            ShortDates.TODAY -> "Deleted today's history"
+            ShortDates.YESTERDAY -> "Deleted yesterday's history"
+            else -> "Deleted the history of ${day.label}"
+        }
         removeLater(
             "d${day.from}", message,
             hide = {
@@ -611,91 +510,69 @@ class HistoryActivity : ListActivity() {
         fun submit(newItems: List<Any>) {
             val old = shown
             shown = newItems
-            ListChanges.dispatch(list, this, old.size, newItems.size, { o, n -> sameRow(old[o], newItems[n]) })
+            ListChanges.dispatch(list, this, old.size, newItems.size, { o, n -> sameRow(old[o], newItems[n]) }, corners = false)
         }
 
-        /**
-         * Swift for Android 10: [newItems] are those shown with more after them (the next page): only
-         * the new ones are made, and the last one before them is drawn again (its group may go on).
-         */
+        /** Swift for Android 10: [newItems] are those shown with more after them (the next page): only the new ones are made. */
         fun append(newItems: List<Any>) {
-            val before = shown.size
+            val old = shown
+            val before = old.size
             shown = newItems
-            if (newItems.size < before) {
+            // Not the same list with more at its end after all (its first line came or went meanwhile): all of it, then.
+            if (newItems.size < before || (before > 0 && !sameRow(old[0], newItems[0]))) {
                 notifyDataSetChanged()
                 return
             }
-            if (before > 0) notifyItemChanged(before - 1)
             notifyItemRangeInserted(before, newItems.size - before)
         }
 
         private fun sameRow(a: Any, b: Any) = when {
             a is Day && b is Day -> a.from == b.from
             a is HistoryRow && b is HistoryRow -> a.id == b.id
-            else -> false
+            else -> a === Top && b === Top
         }
-
-        /** The top of a day's heading: less above the list's first, which has the list's own gap too. */
-        private fun placeDay(row: View, position: Int) {
-            val top = Ui.dp(row.context, if (position == 0) Ui.S else Ui.SECTION_ABOVE)
-            row.setPadding(row.paddingLeft, top, row.paddingRight, row.paddingBottom)
-        }
-
-        /** 3.0.4: a day's pages go together; its heading ends the group before. */
-        private val groupOf: (Int) -> Any? = { i -> if (items[i] is Day) null else 0 }
 
         override fun getItemCount() = items.size
 
-        override fun getItemViewType(position: Int) = if (items[position] is Day) 1 else 0
+        override fun getItemViewType(position: Int) = when (items[position]) {
+            is HistoryRow -> ROW
+            is Day -> DAY
+            else -> TOP
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-            if (viewType == 0) {
-                return RowHolder(Palette.paint(LayoutInflater.from(parent.context).inflate(R.layout.item_row, parent, false))).also {
-                    GroupedRows.prepare(it.itemView)
-                    it.keepBackground()
-                }
-            }
             val ctx = parent.context
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                // 3.0.4: the day lines up with what is in the rows under it (they sit a little in from
-                // the sides). 3.0.5: at Ui.ROW_INSET like every heading, with the one section rhythm;
-                // the "Delete day" button (a little taller, and only sometimes there) leaves it alone.
-                setPadding(Ui.dp(ctx, Ui.ROW_INSET), Ui.dp(ctx, Ui.SECTION_ABOVE), Ui.dp(ctx, 8), Ui.dp(ctx, Ui.SECTION_BELOW))
-                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                addView(Ui.text(ctx, Ui.Type.SECTION, "").apply { id = R.id.row_title }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(Ui.text(ctx, Ui.Type.LABEL, "Delete day", Ui.textSecondary(ctx)).apply {
-                    id = R.id.row_action
-                    setPadding(Ui.dp(ctx, 12), Ui.dp(ctx, 13), Ui.dp(ctx, 12), Ui.dp(ctx, 13))
-                    background = Ui.ripple(ctx, null, 16)
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = -Ui.dp(ctx, 13)
-                    bottomMargin = -Ui.dp(ctx, 13)
+            return when (viewType) {
+                // Chrome's cross in a small filled circle takes a page out of the history (Swift's Undo follows).
+                ROW -> SiteRow(ctx, R.drawable.ic_close_circle, ListRows.REMOVE_ICON, ListRows.REMOVE_CELL, Ui.textSecondary(ctx))
+                DAY -> DayHeading(ctx)
+                else -> PlainRow(ListRows.column(ctx).apply {
+                    profileNote()?.let { addView(it) }
+                    addView(ListRows.textButton(ctx, "Delete browsing data…") { clearData() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(ctx, ListRows.TEXT_BUTTON)))
+                    addView(Ui.divider(ctx))
+                    addView(ListRows.space(ctx, ListRows.AFTER_BUTTON))
                 })
             }
-            return object : RecyclerView.ViewHolder(row) {}
         }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             when (val item = items[position]) {
                 is Day -> {
-                    placeDay(holder.itemView, position)
-                    holder.itemView.findViewById<TextView>(R.id.row_title).text = item.label
-                    // Searching shows matches from many days: deleting a whole day isn't offered then.
-                    holder.itemView.findViewById<View>(R.id.row_action).apply {
-                        visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
-                        contentDescription = "Delete the history of ${item.label}"
-                        setOnClickListener { deleteDay(item) }
+                    val h = holder as DayHeading
+                    h.text.text = item.label
+                    // 3.2.0: a whole day's history goes from the three dots at its heading's end (it was a
+                    // "Delete day" button there). Searching shows matches from many days: not offered then.
+                    h.more.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
+                    h.more.contentDescription = "More for ${item.label}"
+                    h.more.setOnClickListener { button ->
+                        ChromeMenu.show(this@HistoryActivity, button, listOf(ChromeMenu.Item(R.drawable.ic_delete, "Delete this day") { deleteDay(item) }))
                     }
                 }
                 is HistoryRow -> {
-                    val h = holder as RowHolder
-                    GroupedRows.place(h.itemView, position, items.size, groupOf)
-                    val time = DateUtils.formatDateTime(this@HistoryActivity, item.lastVisit, DateUtils.FORMAT_SHOW_TIME)
-                    h.set(R.drawable.ic_globe, marked(UrlUtils.readableTitle(item.title, item.url)), marked("${UrlUtils.siteName(item.url)} · $time"))
-                    h.setFavicon(item.url)
-                    h.setAction(R.drawable.ic_close, "Remove from history") { remove(item) }
+                    val h = holder as SiteRow
+                    h.show(item.url, marked(UrlUtils.readableTitle(item.title, item.url)), marked(UrlUtils.siteName(item.url)))
+                    h.action.contentDescription = "Remove from history"
+                    h.action.setOnClickListener { remove(item) }
                     h.itemView.setOnClickListener { openUrl(item.url) }
                     h.itemView.setOnLongClickListener {
                         rowMenu(item)
@@ -704,19 +581,15 @@ class HistoryActivity : ListActivity() {
                 }
             }
         }
-
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
-            if (payloads.isNotEmpty() && payloads.all { it == ListChanges.CORNERS }) {
-                if (holder is RowHolder) GroupedRows.place(holder.itemView, position, items.size, groupOf) else placeDay(holder.itemView, position)
-            } else {
-                onBindViewHolder(holder, position)
-            }
-        }
     }
 
     private fun rowMenu(r: HistoryRow) {
+        // 3.2.0: when it was visited is said here, now that its row names the site alone, as Chrome's does.
+        val time = DateUtils.formatDateTime(this, r.lastVisit, DateUtils.FORMAT_SHOW_TIME)
+        val day = dates.text(r.lastVisit)
+        val visited = if (day == null || dates.dayKind(r.lastVisit) == ShortDates.TODAY) time else "$day, $time"
         Sheets.actions(
-            this, UrlUtils.readableTitle(r.title, r.url), UrlUtils.siteName(r.url),
+            this, UrlUtils.readableTitle(r.title, r.url), "${UrlUtils.siteName(r.url)} · $visited",
             listOf(
                 Sheets.Action(R.drawable.ic_open_new, "New tab", primary = true) { openUrl(r.url, newTab = true) },
                 Sheets.Action(R.drawable.ic_share, "Share", primary = true) { share(r.url) },
@@ -729,6 +602,11 @@ class HistoryActivity : ListActivity() {
 
     private companion object {
         const val PAGE = 300
+
+        // The list's kinds of row.
+        const val ROW = 0
+        const val DAY = 1
+        const val TOP = 2
     }
 }
 
@@ -737,54 +615,28 @@ class BookmarksActivity : ListActivity() {
     private sealed class Item {
         class Folder(val name: String, val count: Int) : Item()
         class Mark(val row: BookmarkRow) : Item()
+
+        /** 3.2.0: whose bookmarks these are, over the list, when Swift has more than one profile. */
+        object Whose : Item()
     }
 
     private var rows: List<BookmarkRow> = emptyList()
     private val hiddenIds = HashSet<Long>()
 
+    /** 3.2.0: new folders with no bookmark in them yet (BookmarkFolders). */
+    private var waiting: Set<String> = emptySet()
+
     /** The folder open ("" is the top of the list). */
     private var folder = ""
     private var query = ""
 
-    private val adapter = RowAdapter<Item>(
-        bind = { h, item ->
-            when (item) {
-                is Item.Folder -> {
-                    h.set(R.drawable.ic_folder, item.name, if (item.count == 1) "1 bookmark" else "${item.count} bookmarks")
-                    h.setAction(R.drawable.ic_more, "More") { folderMenu(item.name) }
-                }
-                is Item.Mark -> {
-                    val r = item.row
-                    // Found by searching: which folder it's in.
-                    val where = if (query.isNotEmpty() && r.folder.isNotEmpty()) "${r.folder} · " else ""
-                    h.set(R.drawable.ic_star, markedText(UrlUtils.readableTitle(r.title, r.url), query, Ui.accent(this)), where + UrlUtils.siteName(r.url))
-                    h.setFavicon(r.url)
-                    h.setAction(R.drawable.ic_more, "More") { rowMenu(r) }
-                }
-            }
-        },
-        onClick = { item ->
-            when (item) {
-                is Item.Folder -> openFolder(item.name)
-                is Item.Mark -> openUrl(item.row.url)
-            }
-        },
-        onLongClick = { item ->
-            when (item) {
-                is Item.Folder -> folderMenu(item.name)
-                is Item.Mark -> rowMenu(item.row)
-            }
-        },
-        // 3.0.4: the folders one group, the bookmarks another.
-        groupOf = { item -> item is Item.Folder },
-    )
+    private val adapter = MarkAdapter()
+    private lateinit var newFolderButton: ImageButton
 
-    override val grouped: Boolean get() = true
-
-    /** Back leaves a search, then a folder, then the screen. */
+    /** Back leaves a search (whatever is typed in the box goes, spaces alone too), then a folder, then the screen. */
     private val back = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (query.isNotEmpty()) search.setText("") else openFolder("")
+            if (search.text.isNotEmpty()) search.setText("") else openFolder("")
         }
     }
 
@@ -799,35 +651,33 @@ class BookmarksActivity : ListActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setTitles("Bookmarks", Profiles.current().name)
-        toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        toolbar.menu.add(0, 1, 0, "Import").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        // 3.0.11: and out again, as a bookmarks file other browsers bring in.
-        toolbar.menu.add(0, EXPORT, 1, "Export").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
-        toolbar.setOnMenuItemClickListener { item ->
-            if (item.itemId == EXPORT) {
-                export()
-                return@setOnMenuItemClickListener true
-            }
-            Dialogs.confirm(
-                this, "Import bookmarks",
-                "From a bookmarks file another browser saved: in Chrome on a computer, Bookmarks → Bookmark manager → ⋮ → Export bookmarks; " +
-                    "in Firefox, Bookmarks → Manage bookmarks → Import and Backup → Export. Copy the file to your phone, then choose it.\n\n" +
-                    "Or Google Takeout's .zip of your Chrome data: its bookmarks and history both come in (Settings → Storage & data → " +
-                    "Bring in from Chrome).",
-                "Choose file",
-            ) {
-                try {
-                    importPicker.launch(arrayOf("text/html", "application/xhtml+xml", "text/plain", "application/zip", "application/x-zip-compressed", "application/octet-stream"))
-                } catch (e: Exception) {
-                    Messages.show(this, "No app to choose a file with")
-                }
-            }
-            true
+        bar.setTitle("Bookmarks")
+        // 3.2.0: Chrome's buttons: new folder, and the cross (its sort button has nothing to do here:
+        // Swift's bookmarks have one order). Import and Export, which Chrome doesn't have, are under
+        // the three dots between them.
+        newFolderButton = bar.addButton(R.drawable.ic_new_folder, "New folder") { newFolder() }
+        bar.addButton(R.drawable.ic_more, "More") { button ->
+            ChromeMenu.show(
+                this, button,
+                listOf(
+                    ChromeMenu.Item(R.drawable.ic_download, "Import bookmarks") { chooseImport() },
+                    // 3.0.11: and out again, as a bookmarks file other browsers bring in.
+                    ChromeMenu.Item(R.drawable.ic_upload, "Export bookmarks") { export() },
+                ),
+            )
         }
+        addCloseButton()
+        // 3.2.0: Chrome's search box under the bar, always there (the bar itself doesn't turn into one here).
+        val box = SearchPill(this, "Search your bookmarks")
+        search = box.field
+        pinned.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, SearchPill.HEIGHT)).apply {
+            marginStart = Ui.dp(this@BookmarksActivity, SearchPill.SIDE)
+            marginEnd = Ui.dp(this@BookmarksActivity, SearchPill.SIDE)
+            bottomMargin = Ui.dp(this@BookmarksActivity, Ui.S)
+        })
+        // The first row 18 dp under the box, as measured; rows scroll up to the box's own 8 dp.
+        list.setPadding(0, Ui.dp(this, 10), 0, list.paddingBottom)
         onBackPressedDispatcher.addCallback(this, back)
-        search.visibility = View.VISIBLE
-        search.hint = "Search your bookmarks"
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -845,18 +695,29 @@ class BookmarksActivity : ListActivity() {
 
     private fun load() {
         lifecycleScope.launch {
-            rows = withContext(Dispatchers.IO) { SwiftApp.db.bookmarks(Profiles.currentId) }
+            val pid = Profiles.currentId
+            val (marks, stillNew) = withContext(Dispatchers.IO) {
+                val all = SwiftApp.db.bookmarks(pid)
+                // A new folder that has its first bookmark now is a folder like the others.
+                all to BookmarkFolders.settle(pid, all.map { it.folder })
+            }
+            rows = marks
+            waiting = stillNew
             render()
         }
     }
 
-    private fun folders(): List<String> = rows.map { it.folder }.filter { it.isNotEmpty() }.distinct().sortedBy { it.lowercase() }
+    private fun folders(): List<String> = BookmarkFolders.all(rows.map { it.folder }, waiting)
 
     private fun openFolder(name: String) {
         folder = name
-        setTitles(name.ifEmpty { "Bookmarks" }, toolbar.subtitle)
+        // 3.2.0: inside a folder the bar says its name after a back arrow, as in Chrome.
+        bar.setTitle(name.ifEmpty { "Bookmarks" })
+        bar.setBack(if (name.isEmpty()) null else ({ openFolder("") }))
+        // Folders are all at the top of the list: none can be made inside another.
+        newFolderButton.isEnabled = name.isEmpty()
+        newFolderButton.alpha = if (name.isEmpty()) 1f else Ui.DISABLED_ALPHA
         list.scrollToPosition(0)
-        showLargeTitle()
         render()
         Motion.pageIn(list, if (name.isEmpty()) Motion.BACK else Motion.FORWARD)
     }
@@ -874,8 +735,10 @@ class BookmarksActivity : ListActivity() {
                 inFolder
             }
         }
-        if (animated) adapter.submit(list, items, ::sameRow) else adapter.items = items
-        back.isEnabled = query.isNotEmpty() || folder.isNotEmpty()
+        val whose = query.isEmpty() && folder.isEmpty() && Profiles.all().size > 1
+        val shown = if (whose) listOf(Item.Whose) + items else items
+        if (animated) adapter.submit(shown) else adapter.items = shown
+        back.isEnabled = search.text.isNotEmpty() || folder.isNotEmpty()
         when {
             query.isNotEmpty() -> showEmpty(items.isEmpty(), "Nothing found", "No bookmark has \"$query\" in its name or address.", R.drawable.ic_search)
             folder.isNotEmpty() -> showEmpty(items.isEmpty(), "This folder is empty", "Move bookmarks here with ⋮ → Move to folder.", R.drawable.ic_folder, EmptyArt.FOLDER)
@@ -886,7 +749,77 @@ class BookmarksActivity : ListActivity() {
     private fun sameRow(a: Item, b: Item) = when {
         a is Item.Folder && b is Item.Folder -> a.name == b.name
         a is Item.Mark && b is Item.Mark -> a.row.id == b.row.id
-        else -> false
+        else -> a === Item.Whose && b === Item.Whose
+    }
+
+    private inner class MarkAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        private var shown: List<Item> = emptyList()
+
+        var items: List<Item>
+            get() = shown
+            set(value) {
+                shown = value
+                notifyDataSetChanged()
+            }
+
+        /** The list after a bookmark went or came back: only that row moves. */
+        fun submit(newItems: List<Item>) {
+            val old = shown
+            shown = newItems
+            ListChanges.dispatch(list, this, old.size, newItems.size, { o, n -> sameRow(old[o], newItems[n]) }, corners = false)
+        }
+
+        override fun getItemCount() = items.size
+
+        override fun getItemViewType(position: Int) = when (items[position]) {
+            is Item.Mark -> MARK
+            is Item.Folder -> FOLDER
+            Item.Whose -> WHOSE
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val ctx = parent.context
+            return when (viewType) {
+                MARK -> SiteRow(ctx, R.drawable.ic_more, ListRows.MORE_ICON, ListRows.MORE_CELL, Ui.text(ctx))
+                FOLDER -> FolderRow(ctx)
+                else -> PlainRow(ListRows.note(ctx, "Profile: ${Profiles.current().name}").apply {
+                    layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                })
+            }
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val item = items[position]) {
+                is Item.Folder -> {
+                    val h = holder as FolderRow
+                    h.name.text = item.name
+                    h.count.text = item.count.toString()
+                    h.itemView.contentDescription = "${item.name}, folder, ${if (item.count == 1) "1 bookmark" else "${item.count} bookmarks"}"
+                    h.more.contentDescription = "More for ${item.name}"
+                    h.more.setOnClickListener { folderMenu(item.name, h.more) }
+                    h.itemView.setOnClickListener { openFolder(item.name) }
+                    h.itemView.setOnLongClickListener {
+                        folderMenu(item.name, h.more)
+                        true
+                    }
+                }
+                is Item.Mark -> {
+                    val h = holder as SiteRow
+                    val r = item.row
+                    // Found by searching: which folder it's in.
+                    val where = if (query.isNotEmpty() && r.folder.isNotEmpty()) "${r.folder} · " else ""
+                    h.show(r.url, markedText(UrlUtils.readableTitle(r.title, r.url), query, Ui.accent(this@BookmarksActivity)), where + UrlUtils.siteName(r.url))
+                    h.action.contentDescription = "More"
+                    h.action.setOnClickListener { rowMenu(r, h.action) }
+                    h.itemView.setOnClickListener { openUrl(r.url) }
+                    h.itemView.setOnLongClickListener {
+                        rowMenu(r, h.action)
+                        true
+                    }
+                }
+                Item.Whose -> Unit
+            }
+        }
     }
 
     private fun delete(r: BookmarkRow) {
@@ -906,45 +839,91 @@ class BookmarksActivity : ListActivity() {
         )
     }
 
-    private fun folderMenu(name: String) {
-        Sheets.actions(
-            this, name, null,
+    /**
+     * 3.2.0: Chrome's "New folder" button. A folder with nothing in it yet waits by name
+     * (BookmarkFolders) and shows in the list, to move bookmarks into.
+     */
+    private fun newFolder() {
+        Sheets.askText(this, "New folder", "Folder name", "") { text ->
+            val name = BookmarkFolders.clean(text)
+            if (name.isEmpty()) return@askText
+            if (name in folders()) {
+                Messages.show(this, "There's already a folder called $name")
+                return@askText
+            }
+            BookmarkFolders.add(Profiles.currentId, name)
+            waiting = waiting + name
+            render(animated = true)
+            Messages.show(this, "Folder added. Move bookmarks into it with ⋮ → Move to folder")
+        }
+    }
+
+    /** 3.2.0: a folder's three dots (and holding it): Chrome's menu, opened from [anchor]. */
+    private fun folderMenu(name: String, anchor: View) {
+        ChromeMenu.show(
+            this, anchor,
             listOf(
-                Sheets.Action(R.drawable.ic_edit, "Rename", primary = true) {
+                ChromeMenu.Item(R.drawable.ic_edit, "Rename") {
                     Sheets.askText(this, "Rename folder", "Folder name", name) { text ->
-                        val n = text.trim().take(60)
+                        val n = BookmarkFolders.clean(text)
                         if (n.isEmpty() || n == name) return@askText
                         lifecycleScope.launch {
-                            withContext(Dispatchers.IO) { SwiftApp.db.renameBookmarkFolder(Profiles.currentId, name, n) }
+                            withContext(Dispatchers.IO) {
+                                SwiftApp.db.renameBookmarkFolder(Profiles.currentId, name, n)
+                                BookmarkFolders.rename(Profiles.currentId, name, n)
+                            }
                             load()
                         }
                     }
                 },
                 // The bookmarks stay, at the top of the list.
-                Sheets.Action(R.drawable.ic_close, "Remove folder (keeps its bookmarks)") {
+                ChromeMenu.Item(R.drawable.ic_close, "Remove folder") {
+                    val held = rows.any { it.folder == name }
                     lifecycleScope.launch {
-                        withContext(Dispatchers.IO) { SwiftApp.db.renameBookmarkFolder(Profiles.currentId, name, "") }
+                        withContext(Dispatchers.IO) {
+                            SwiftApp.db.renameBookmarkFolder(Profiles.currentId, name, "")
+                            BookmarkFolders.rename(Profiles.currentId, name, "")
+                        }
                         load()
-                        Messages.show(this@BookmarksActivity, "Its bookmarks are at the top of the list")
+                        Messages.show(this@BookmarksActivity, if (held) "Its bookmarks are at the top of the list" else "Folder removed")
                     }
                 },
             ),
         )
     }
 
-    private fun rowMenu(r: BookmarkRow) {
-        Sheets.actions(
-            this, UrlUtils.readableTitle(r.title, r.url), UrlUtils.siteName(r.url),
+    /** 3.2.0: a bookmark's three dots (and holding it): Chrome's menu, opened from [anchor]. */
+    private fun rowMenu(r: BookmarkRow, anchor: View) {
+        ChromeMenu.show(
+            this, anchor,
             listOf(
-                Sheets.Action(R.drawable.ic_open_new, "New tab", primary = true) { openUrl(r.url, newTab = true) },
-                Sheets.Action(R.drawable.ic_edit, "Edit", primary = true) { BookmarkEditor.edit(this, r, Profiles.currentId) { load() } },
-                Sheets.Action(R.drawable.ic_share, "Share", primary = true) { share(r.url) },
-                Sheets.Action(R.drawable.ic_copy, "Copy", primary = true) { copyText(this, r.url) },
-                Sheets.Action(R.drawable.ic_folder, "Move to folder") { BookmarkEditor.moveToFolder(this, r, Profiles.currentId) { load() } },
-                Sheets.Action(R.drawable.ic_delete, "Remove bookmark", danger = true) { delete(r) },
+                ChromeMenu.Item(R.drawable.ic_open_new, "Open in new tab") { openUrl(r.url, newTab = true) },
+                ChromeMenu.Item(R.drawable.ic_edit, "Edit") { BookmarkEditor.edit(this, r, Profiles.currentId) { load() } },
+                ChromeMenu.Item(R.drawable.ic_folder, "Move to folder") { BookmarkEditor.moveToFolder(this, r, Profiles.currentId) { load() } },
+                ChromeMenu.Item(R.drawable.ic_share, "Share") { share(r.url) },
+                ChromeMenu.Item(R.drawable.ic_copy, "Copy link") { copyText(this, r.url) },
+                ChromeMenu.Divider,
+                ChromeMenu.Item(R.drawable.ic_delete, "Remove bookmark") { delete(r) },
             ),
-            com.swiftbrowser.core.Favicons.cached(r.url), fullAddress = r.url,
         )
+    }
+
+    /** What a bookmarks file is and where to get one, then the phone's file chooser. */
+    private fun chooseImport() {
+        Dialogs.confirm(
+            this, "Import bookmarks",
+            "From a bookmarks file another browser saved: in Chrome on a computer, Bookmarks → Bookmark manager → ⋮ → Export bookmarks; " +
+                "in Firefox, Bookmarks → Manage bookmarks → Import and Backup → Export. Copy the file to your phone, then choose it.\n\n" +
+                "Or Google Takeout's .zip of your Chrome data: its bookmarks and history both come in (Settings → Storage & data → " +
+                "Bring in from Chrome).",
+            "Choose file",
+        ) {
+            try {
+                importPicker.launch(arrayOf("text/html", "application/xhtml+xml", "text/plain", "application/zip", "application/x-zip-compressed", "application/octet-stream"))
+            } catch (e: Exception) {
+                Messages.show(this, "No app to choose a file with")
+            }
+        }
     }
 
     /**
@@ -972,7 +951,10 @@ class BookmarksActivity : ListActivity() {
     }
 
     private companion object {
-        const val EXPORT = 2
+        // The list's kinds of row.
+        const val MARK = 0
+        const val FOLDER = 1
+        const val WHOSE = 2
     }
 
     /** A bookmarks file saved by Chrome, Firefox or another browser (the "Netscape" format they share). */
@@ -1096,20 +1078,53 @@ object BookmarkFile {
 }
 
 class DownloadsActivity : ListActivity() {
+    // 3.2.0: the list's first lines are rows of the list, as in Chrome (they scroll away with it):
+    // how much the downloads take, the copied magnet link's card, and the filters.
+
+    /** "Using 208.6 MB of 115.18 GB", with a hairline under it. */
+    private class Usage(val text: String)
+
+    /** The card that offers the magnet link on the clipboard. */
+    private object MagnetOffer
+
+    /** All, Videos, Torrents or Files. */
+    private object Filters
+
+    /** 3.2.0: a heading over a day's downloads ("Just now", "Today", "5 Dec 2026"). */
+    private class Heading(val text: String)
+
     private val adapter = DownloadAdapter()
     private val listener: () -> Unit = { refresh(animated = true) }
     private val hiddenIds = HashSet<Long>()
 
-    // 3.0.4: the downloads one group of rounded pieces, newest first as before (sections by state would
-    // make a row jump to another place as its download finishes), under a large title.
-    override val grouped: Boolean get() = true
+    /**
+     * 3.2.0: the downloads this screen has shown on their way since it opened: they keep their place
+     * under "Just now" as they finish (a row would jump down to its day otherwise).
+     */
+    private val watched = HashSet<Long>()
+
+    /** 3.2.0: how big the storage downloads are saved on is, for the "Using …" line (0: not known). */
+    private var storageTotal = 0L
+
+    override val barEndDp: Int get() = 8
+
+    override val searchHint: String get() = "Search your downloads"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setTitles("Downloads", Downloads.describe(Downloads.directory()))
+        bar.setTitle("Downloads")
+        // 3.2.0: Chrome's buttons: the downloads' settings (where downloads go was the line under the
+        // title: it is Settings' "Download folder" now), search, and the cross.
+        bar.addButton(R.drawable.ic_settings, "Download settings") {
+            // Settings' Downloads part alone, as the browser's own shortcuts open theirs: Back comes
+            // back here (the rest of Settings has links that only the browser's screen can open).
+            startActivity(
+                Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TOPIC, SETTINGS_TOPIC).putExtra(SettingsActivity.EXTRA_ONLY, true),
+            )
+        }
+        addSearchButton()
+        addCloseButton()
         // Search by name (2.6), like History and Bookmarks.
-        search.visibility = View.VISIBLE
-        search.hint = "Search your downloads"
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -1119,16 +1134,16 @@ class DownloadsActivity : ListActivity() {
             }
         })
         list.adapter = adapter
-        buildTop()
         // 2.9.2: a magnet link or .torrent file opened with Swift from another app.
         if (savedInstanceState == null) openTorrent(intent)
         // 3.0.6: downloads say how they're going in notifications, which Android 13+ asks about first.
         if (savedInstanceState == null) NotificationAccess.askOnce(this)
         // Finished, failed and paused downloads can be swiped off the list (the file stays).
         enableSwipe({ vh ->
-            val d = adapter.items.getOrNull(vh.bindingAdapterPosition)
+            val d = adapter.rows.getOrNull(vh.bindingAdapterPosition) as? Downloads.Item
             d != null && d.status != Downloads.RUNNING && d.status != Downloads.QUEUED && d.status != Downloads.CONVERTING
-        }) { vh -> adapter.items.getOrNull(vh.bindingAdapterPosition)?.let { removeFromList(it, deleteFile = false) } }
+        }) { vh -> (adapter.rows.getOrNull(vh.bindingAdapterPosition) as? Downloads.Item)?.let { removeFromList(it, deleteFile = false) } }
+        measureStorage()
         refresh()
         // 2.9: files deleted elsewhere leave the list.
         Downloads.dropMissing()
@@ -1137,6 +1152,8 @@ class DownloadsActivity : ListActivity() {
     override fun onStart() {
         super.onStart()
         Downloads.addListener(listener)
+        // The download folder may have been changed in Settings meanwhile.
+        measureStorage()
         refresh()
         // 2.9.2: torrents waiting for space or the night are looked at again; a copied magnet link is offered.
         com.swiftbrowser.torrent.Torrents.reschedule()
@@ -1148,25 +1165,34 @@ class DownloadsActivity : ListActivity() {
         openTorrent(intent)
     }
 
+    /** 3.2.0: searching looks through every download; the first lines (and the filters) are back when it ends. */
+    override fun onSearching(on: Boolean) = refresh()
+
+    private fun measureStorage() {
+        storageTotal = try {
+            StatFs(Downloads.directory().path).totalBytes
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
     // ------------------------------------------------------------------ 2.9.2: torrents
 
     /** All, Videos, Torrents or Files: which downloads the list shows. */
     private var filter = 0
-    private lateinit var magnetCard: LinearLayout
-    private lateinit var magnetText: TextView
     private var copiedMagnet: String? = null
 
-    /** Under the search box: the copied magnet link's card, and the filter chips. */
-    private fun buildTop() {
-        val box = search.parent as View
-        val column = box.parent as LinearLayout
-        val top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        magnetText = Ui.text(this, Ui.Type.BODY_SECONDARY, "", Ui.onAccentContainer(this), lines = 2)
-        magnetCard = LinearLayout(this).apply {
+    /** 3.2.0: the copied magnet link's card is in the list, saying [magnetName]. */
+    private var magnetOffered = false
+    private var magnetName = ""
+
+    /** The copied magnet link's card: tap it to add the torrent, or its cross for "not now". */
+    private fun magnetCard(): PlainRow {
+        val name = Ui.text(this, Ui.Type.BODY_SECONDARY, "", Ui.onAccentContainer(this), lines = 2)
+        val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-            background = Ui.ripple(this@DownloadsActivity, Ui.shape(this@DownloadsActivity, Ui.accentContainer(this@DownloadsActivity), 16), 16)
+            background = Ui.ripple(this@DownloadsActivity, Ui.shape(this@DownloadsActivity, Ui.accentContainer(this@DownloadsActivity), Ui.R_MEDIUM), Ui.R_MEDIUM)
             setPadding(Ui.dp(this@DownloadsActivity, 16), Ui.dp(this@DownloadsActivity, 10), Ui.dp(this@DownloadsActivity, 4), Ui.dp(this@DownloadsActivity, 10))
             isClickable = true
             setOnClickListener { copiedMagnet?.let { link -> TorrentSheet.magnet(this@DownloadsActivity, link) { added() } } }
@@ -1178,31 +1204,23 @@ class DownloadsActivity : ListActivity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(Ui.dp(this@DownloadsActivity, 14), 0, Ui.dp(this@DownloadsActivity, 8), 0)
                 addView(Ui.text(this@DownloadsActivity, Ui.Type.SUBTITLE, "Add the copied magnet link", Ui.onAccentContainer(this@DownloadsActivity)))
-                addView(magnetText)
+                addView(name)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(ImageButton(this@DownloadsActivity).apply {
                 setImageDrawable(Ui.icon(this@DownloadsActivity, R.drawable.ic_close, Ui.onAccentContainer(this@DownloadsActivity)))
-                background = Ui.ripple(this@DownloadsActivity, null, 20)
+                background = Ui.ripple(this@DownloadsActivity, null, 24)
                 contentDescription = "Not now"
                 setOnClickListener {
                     dismissedMagnet = copiedMagnet?.let { com.swiftbrowser.torrent.TorrentFiles.magnetHash(it) }
-                    hideMagnetCard()
+                    offerMagnet(false)
                 }
-            }, LinearLayout.LayoutParams(Ui.dp(this@DownloadsActivity, 44), Ui.dp(this@DownloadsActivity, 44)))
+            }, LinearLayout.LayoutParams(Ui.dp(this@DownloadsActivity, 48), Ui.dp(this@DownloadsActivity, 48)))
+            // At the one side margin, lined up with the rows' icons.
+            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(Ui.dp(this@DownloadsActivity, Ui.MARGIN), 0, Ui.dp(this@DownloadsActivity, Ui.MARGIN), Ui.dp(this@DownloadsActivity, Ui.M))
+            }
         }
-        top.addView(magnetCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(Ui.dp(this@DownloadsActivity, 16), Ui.dp(this@DownloadsActivity, 2), Ui.dp(this@DownloadsActivity, 16), Ui.dp(this@DownloadsActivity, 8))
-        })
-        // 3.0.5: at the one side margin, lined up with the search box and the rows.
-        val chips = Sheets.chipRow(this, FILTERS, filter, sideDp = Ui.MARGIN) { i ->
-            filter = i
-            refresh()
-            list.scrollToPosition(0)
-            showLargeTitle()
-            Motion.fadeIn(list, fromDy = 0, duration = Motion.SHORT)
-        }.apply { setPadding(0, 0, 0, Ui.dp(this@DownloadsActivity, 4)) }
-        top.addView(Palette.paint(chips), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        column.addView(top, column.indexOfChild(box) + 1)
+        return PlainRow(card, name)
     }
 
     /** A magnet link on the clipboard that isn't in the list yet: offered at the top. */
@@ -1216,25 +1234,24 @@ class DownloadsActivity : ListActivity() {
         val hash = text?.takeIf { it.startsWith("magnet:?", ignoreCase = true) }?.let { com.swiftbrowser.torrent.TorrentFiles.magnetHash(it) }
         if (hash == null || hash == dismissedMagnet || Downloads.findTorrent(hash) != null) {
             copiedMagnet = null
-            hideMagnetCard()
+            offerMagnet(false)
             return
         }
         copiedMagnet = text
-        magnetText.text = com.swiftbrowser.torrent.TorrentFiles.magnetName(text) ?: "A torrent"
-        if (magnetCard.visibility != View.VISIBLE || magnetCard.alpha < 1f) Motion.fadeIn(magnetCard, fromDy = 0, duration = Motion.SHORT)
+        magnetName = com.swiftbrowser.torrent.TorrentFiles.magnetName(text) ?: "A torrent"
+        offerMagnet(true)
     }
 
-    /** It fades where it is (it sits in the bar above the list: no height to animate). */
-    private fun hideMagnetCard() {
-        if (magnetCard.visibility == View.VISIBLE) Motion.fadeOut(magnetCard, toDy = 0)
+    /** The card comes into the list or leaves it, as rows do (3.2.0: it is one). */
+    private fun offerMagnet(on: Boolean) {
+        magnetOffered = on
+        refresh(animated = true)
     }
 
     private fun added() {
-        hideMagnetCard()
-        if (filter != 0 && filter != FILTER_TORRENTS) {
-            filter = 0
-            refresh()
-        }
+        // A torrent added while another filter is chosen shows: back to All.
+        if (filter != 0 && filter != FILTER_TORRENTS) filter = 0
+        offerMagnet(false)
         Messages.show(this, "Added to your downloads")
     }
 
@@ -1267,12 +1284,17 @@ class DownloadsActivity : ListActivity() {
         }
     }
 
+    /** A download that isn't a torrent is a video (by its kind or its name). */
+    private fun isVideoFile(d: Downloads.Item): Boolean {
+        val mime = d.mime ?: UrlUtils.mimeFromName(d.fileName) ?: ""
+        return d.kind == Downloads.KIND_HLS || mime.startsWith("video")
+    }
+
     private fun isVideo(d: Downloads.Item): Boolean {
         if (d.kind == Downloads.KIND_TORRENT) {
             return com.swiftbrowser.torrent.Torrents.mainFile(d)?.let { com.swiftbrowser.download.MediaKinds.isVideo(it.name) } == true
         }
-        val mime = d.mime ?: UrlUtils.mimeFromName(d.fileName) ?: ""
-        return d.kind == Downloads.KIND_HLS || mime.startsWith("video")
+        return isVideoFile(d)
     }
 
     private fun shown(d: Downloads.Item): Boolean = when (filter) {
@@ -1280,6 +1302,21 @@ class DownloadsActivity : ListActivity() {
         FILTER_TORRENTS -> d.kind == Downloads.KIND_TORRENT
         FILTER_FILES -> d.kind != Downloads.KIND_TORRENT && !isVideo(d)
         else -> true
+    }
+
+    /** 3.2.0: how many of the filters' kinds (torrents, videos, other files) [all] holds: with one, the filters have nothing to tell apart. */
+    private fun kinds(all: List<Downloads.Item>): Int {
+        var torrents = 0
+        var videos = 0
+        var files = 0
+        for (d in all) {
+            when {
+                d.kind == Downloads.KIND_TORRENT -> torrents = 1
+                isVideoFile(d) -> videos = 1
+                else -> files = 1
+            }
+        }
+        return torrents + videos + files
     }
 
     /** "6 min", "1 h 20 min": how long [seconds] is. */
@@ -1290,7 +1327,7 @@ class DownloadsActivity : ListActivity() {
     }
 
     private fun torrentStatus(d: Downloads.Item): String = when (d.status) {
-        Downloads.DONE -> listOf("Torrent", UrlUtils.formatBytes(d.done), dateText(d.created)).joinToString(" · ")
+        Downloads.DONE -> listOfNotNull(UrlUtils.formatBytes(d.done), "Torrent", dates.time(d.created)).joinToString(" · ")
         Downloads.QUEUED -> d.error ?: "Waiting to start…"
         Downloads.PAUSED -> "Paused · ${UrlUtils.formatBytes(d.done)}${if (d.percent >= 0) " (${d.percent}%)" else ""}"
         Downloads.FAILED -> "Didn't finish: ${(d.error ?: "something went wrong").trimEnd('.')}. Tap ↻ to try again."
@@ -1321,25 +1358,26 @@ class DownloadsActivity : ListActivity() {
         }
     }
 
-    private fun torrentMenu(d: Downloads.Item) {
+    private fun torrentMenu(d: Downloads.Item, anchor: View) {
         val done = d.status == Downloads.DONE
         val running = d.status == Downloads.RUNNING || d.status == Downloads.QUEUED
-        val actions = ArrayList<Sheets.Action>()
+        val entries = ArrayList<ChromeMenu.Entry>()
         if (done) {
             val video = isVideo(d)
-            actions += Sheets.Action(if (video) R.drawable.ic_play else R.drawable.ic_open_new, if (video) "Play" else "Open", primary = true) { openTorrentItem(d) }
-            actions += Sheets.Action(R.drawable.ic_folder, "Where", primary = true) { showInFolder(d) }
+            entries += ChromeMenu.Item(if (video) R.drawable.ic_play else R.drawable.ic_open_new, if (video) "Play" else "Open") { openTorrentItem(d) }
+            entries += ChromeMenu.Item(R.drawable.ic_folder, "Where it's saved") { showInFolder(d) }
         }
-
-        actions += Sheets.Action(R.drawable.ic_link, "Copy link", primary = true) { copyText(this, d.url) }
-        if (d.extra.optInt("files") > 1) actions += Sheets.Action(R.drawable.ic_check, "Choose the files") { TorrentSheet.chooseFiles(this, d) }
-        if (!running) actions += Sheets.Action(R.drawable.ic_close, "Remove from list (keep the files)") { removeFromList(d, deleteFile = false) }
-        actions += if (running || d.status == Downloads.PAUSED) {
-            Sheets.Action(R.drawable.ic_close, "Cancel download", danger = true) { removeFromList(d, deleteFile = true) }
+        entries += ChromeMenu.Item(R.drawable.ic_link, "Copy link") { copyText(this, d.url) }
+        if (d.extra.optInt("files") > 1) entries += ChromeMenu.Item(R.drawable.ic_check, "Choose the files") { TorrentSheet.chooseFiles(this, d) }
+        entries += ChromeMenu.Divider
+        // The files stay.
+        if (!running) entries += ChromeMenu.Item(R.drawable.ic_close, "Remove from list") { removeFromList(d, deleteFile = false) }
+        entries += if (running || d.status == Downloads.PAUSED) {
+            ChromeMenu.Item(R.drawable.ic_close, "Cancel download") { removeFromList(d, deleteFile = true) }
         } else {
-            Sheets.Action(R.drawable.ic_delete, "Delete the files", danger = true) { removeFromList(d, deleteFile = true) }
+            ChromeMenu.Item(R.drawable.ic_delete, "Delete the files") { removeFromList(d, deleteFile = true) }
         }
-        Sheets.actions(this, d.fileName, statusText(d), actions, iconRes = R.drawable.ic_torrent)
+        ChromeMenu.show(this, anchor, entries)
     }
 
     override fun onStop() {
@@ -1352,44 +1390,118 @@ class DownloadsActivity : ListActivity() {
     /**
      * What each row showed, so a progress tick redraws only the rows that changed (2.6): [drawn] what
      * needs the whole row drawn again (the word searched for is marked in its name), [drawnTicks]
-     * what a running download changes all the time, which only needs its bar and status.
+     * what a running download changes all the time, which only needs its bar and status. 3.2.0:
+     * [drawnKeys] which row it was: the list holds headings and its first lines among the downloads.
      */
+    private var drawnKeys: List<String> = emptyList()
     private var drawn: List<String> = emptyList()
     private var drawnTicks: List<String> = emptyList()
 
+    private fun keyOf(row: Any): String = when (row) {
+        is Downloads.Item -> "d${row.id}"
+        is Heading -> "h${row.text}"
+        is Usage -> "u"
+        MagnetOffer -> "m"
+        else -> "f"
+    }
+
+    private fun drawnOf(row: Any): String = when (row) {
+        is Downloads.Item -> "${row.status}|${row.fileName}|$query"
+        MagnetOffer -> magnetName
+        // The filter chosen: the chips show it (it can change without a tap: a torrent added).
+        Filters -> filter.toString()
+        else -> ""
+    }
+
+    private fun tickOf(row: Any): String = when (row) {
+        is Downloads.Item -> "${row.done}|${row.total}|${row.error}|${row.bytesPerSecond}|${row.peers}"
+        is Usage -> row.text
+        else -> ""
+    }
+
+    /**
+     * 3.2.0: the list's rows, as Chrome orders them: its first lines (not over a search's results),
+     * then the downloads under "Just now" and their days' headings, newest first as before.
+     */
+    private fun rowsOf(all: List<Downloads.Item>, items: List<Downloads.Item>): List<Any> {
+        val rows = ArrayList<Any>(items.size + 8)
+        if (!bar.searching) {
+            rows += Usage(DownloadSections.usage(all.sumOf { it.done.coerceAtLeast(0L) }, storageTotal, UrlUtils::formatBytes))
+            if (magnetOffered) rows += MagnetOffer
+            if (DownloadSections.filtersShow(kinds(all), filter != 0)) rows += Filters
+        }
+        val now = System.currentTimeMillis()
+        val (first, rest) = items.partition { DownloadSections.justNow(active(it), it.created, now, it.id in watched) }
+        if (first.isNotEmpty()) {
+            rows += Heading(DownloadSections.JUST_NOW)
+            rows.addAll(first)
+        }
+        var day = ""
+        for (d in rest) {
+            val heading = dates.downloadsHeading(d.created, now)
+            if (heading != day) {
+                day = heading
+                rows += Heading(heading)
+            }
+            rows += d
+        }
+        return rows
+    }
+
+    /** On its way, waiting or paused: not finished, and not given up. */
+    private fun active(d: Downloads.Item) = d.status != Downloads.DONE && d.status != Downloads.FAILED
+
     /** [animated]: rows came, went or came back on their own or by Undo, so only those rows move. */
     private fun refresh(animated: Boolean = false) {
-        val items = Downloads.all().filter { it.id !in hiddenIds && shown(it) && (query.isEmpty() || it.fileName.contains(query, ignoreCase = true)) }
-        val now = items.map { "${it.status}|${it.fileName}|$query" }
-        val ticks = items.map { "${it.done}|${it.total}|${it.error}|${it.bytesPerSecond}|${it.peers}" }
-        if (items.size == adapter.items.size && items.indices.all { items[it] === adapter.items[it] }) {
-            for (i in now.indices) {
+        val all = Downloads.all().filter { it.id !in hiddenIds }
+        for (d in all) if (active(d)) watched += d.id
+        // 3.2.0: a search looks through every download, whatever filter is chosen (the filters aren't on show then).
+        val items = if (bar.searching) {
+            all.filter { query.isEmpty() || it.fileName.contains(query, ignoreCase = true) }
+        } else {
+            all.filter { shown(it) }
+        }
+        val rows = rowsOf(all, items)
+        val keys = rows.map { keyOf(it) }
+        val now = rows.map { drawnOf(it) }
+        val ticks = rows.map { tickOf(it) }
+        val before = adapter.rows
+        adapter.rows = rows
+        if (keys == drawnKeys) {
+            for (i in rows.indices) {
+                val row = rows[i]
                 when {
-                    now[i] != drawn.getOrNull(i) -> adapter.notifyItemChanged(i)
-                    ticks[i] != drawnTicks.getOrNull(i) -> adapter.notifyItemChanged(i, if (items[i].status == Downloads.RUNNING) PAYLOAD_TICK else null)
+                    now[i] != drawn[i] -> adapter.notifyItemChanged(i)
+                    ticks[i] != drawnTicks[i] ->
+                        adapter.notifyItemChanged(i, if (row is Usage || (row as? Downloads.Item)?.status == Downloads.RUNNING) PAYLOAD_TICK else null)
                 }
             }
-        } else if (animated) {
+        } else if (animated && before.isNotEmpty()) {
+            val keysBefore = drawnKeys
             val rowsBefore = drawn
             val ticksBefore = drawnTicks
-            adapter.submit(items) { o, n -> rowsBefore[o] == now[n] && ticksBefore[o] == ticks[n] }
+            ListChanges.dispatch(
+                list, adapter, before.size, rows.size, { o, n -> keysBefore[o] == keys[n] },
+                { o, n -> rowsBefore[o] == now[n] && ticksBefore[o] == ticks[n] }, corners = false,
+            )
         } else {
-            adapter.items = items
+            adapter.notifyDataSetChanged()
         }
+        drawnKeys = keys
         drawn = now
         drawnTicks = ticks
         if (query.isNotEmpty()) {
             showEmpty(items.isEmpty(), "Nothing found", "No download has \"$query\" in its name.", R.drawable.ic_search)
-        } else if (filter == FILTER_TORRENTS) {
-            showEmpty(items.isEmpty(), "No torrents yet", "Tap a magnet link on a site, or open a .torrent file, and it downloads here.", R.drawable.ic_torrent, EmptyArt.DOWNLOADS)
-        } else if (filter != 0) {
-            showEmpty(items.isEmpty(), "Nothing here", "No download of this kind yet.", R.drawable.ic_download, EmptyArt.DOWNLOADS)
-        } else {
+        } else if (bar.searching || filter == 0) {
             showEmpty(
                 items.isEmpty(), "No downloads yet",
                 "Hold a link, picture or video and choose Download. On pages with videos, the download button appears next to the address.",
                 R.drawable.ic_download, EmptyArt.DOWNLOADS,
             )
+        } else if (filter == FILTER_TORRENTS) {
+            showEmpty(items.isEmpty(), "No torrents yet", "Tap a magnet link on a site, or open a .torrent file, and it downloads here.", R.drawable.ic_torrent, EmptyArt.DOWNLOADS)
+        } else {
+            showEmpty(items.isEmpty(), "Nothing here", "No download of this kind yet.", R.drawable.ic_download, EmptyArt.DOWNLOADS)
         }
     }
 
@@ -1423,81 +1535,69 @@ class DownloadsActivity : ListActivity() {
         )
     }
 
-    private inner class DownloadHolder(v: View) : RecyclerView.ViewHolder(v) {
-        val icon: ImageView = v.findViewById(R.id.dl_icon)
-        val name: TextView = v.findViewById(R.id.dl_name)
-        val progress: ProgressBar = v.findViewById<ProgressBar>(R.id.dl_progress).also { ProgressLine.apply(it) }
-        val status: TextView = v.findViewById(R.id.dl_status)
-        val action: ImageButton = v.findViewById<ImageButton>(R.id.dl_action).also { b -> (b.parent as? ViewGroup)?.let { Ui.touchArea(b, it) } }
-        val more: ImageButton = v.findViewById<ImageButton>(R.id.dl_more).also { b -> (b.parent as? ViewGroup)?.let { Ui.touchArea(b, it) } }
-
-        /** Where the status goes: full width under the buttons while a bar shows, else beside them. */
-        val body: ViewGroup = v.findViewById(R.id.dl_body)
-        val text: ViewGroup = v.findViewById(R.id.dl_text)
-
-        /** Which download this row shows now, so a bar moves only for its own. */
-        var boundId = -1L
-
-        /** Pause and play, one icon that morphs from one to the other. */
-        val playPause = PlayPauseIcon(v.context).apply { colour = Ui.accent(v.context) }
-
-        // 3.0.3: a finished video's frame in place of its icon (see showFrame), and the icon as it was.
-        val iconTint = icon.imageTintList
-        val iconBadge: android.graphics.drawable.Drawable? = icon.background
-        val iconPad = icon.paddingLeft
-        val iconScale: ImageView.ScaleType = icon.scaleType
-        val frameFill = Ui.shape(v.context, Palette.color(v.context, R.color.surface_alt), Ui.R_SMALL)
-        var frameRequest: com.swiftbrowser.download.VideoFrames.Request? = null
-        var frameFor: String? = null
-        var frame: android.graphics.Bitmap? = null
-    }
-
-    private inner class DownloadAdapter : RecyclerView.Adapter<DownloadHolder>() {
-        private var shown: List<Downloads.Item> = emptyList()
-
-        var items: List<Downloads.Item>
-            get() = shown
-            set(value) {
-                shown = value
-                notifyDataSetChanged()
-            }
-
-        /** The list after rows came or went: only those move. [sameContent]: positions in the old list and the new. */
-        fun submit(newItems: List<Downloads.Item>, sameContent: (Int, Int) -> Boolean) {
-            val old = shown
-            shown = newItems
-            ListChanges.dispatch(list, this, old.size, newItems.size, { o, n -> old[o].id == newItems[n].id }, sameContent)
-        }
+    private inner class DownloadAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        /** What the list shows; [refresh] sets it and says exactly what changed. */
+        var rows: List<Any> = emptyList()
 
         /** The bar's colour by state, made once. */
         private val barRunning by lazy { android.content.res.ColorStateList.valueOf(Ui.accent(this@DownloadsActivity)) }
         private val barPaused by lazy { android.content.res.ColorStateList.valueOf(Ui.textSecondary(this@DownloadsActivity)) }
         private val barFailed by lazy { android.content.res.ColorStateList.valueOf(Ui.danger(this@DownloadsActivity)) }
 
-        override fun getItemCount() = items.size
+        override fun getItemCount() = rows.size
 
-        /** 3.0.4: every download is in the one group. */
-        private val groupOf: (Int) -> Any? = { 0 }
+        override fun getItemViewType(position: Int) = when (rows[position]) {
+            is Downloads.Item -> FILE
+            is Heading -> HEADING
+            is Usage -> USAGE
+            MagnetOffer -> MAGNET
+            else -> FILTERS_ROW
+        }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            DownloadHolder(Palette.paint(LayoutInflater.from(parent.context).inflate(R.layout.item_download, parent, false))).also {
-                GroupedRows.prepare(it.itemView)
-                Ui.pressable(it.action, Motion.PRESS_ICON, morph = false)
-                Ui.pressable(it.more, Motion.PRESS_ICON, morph = false)
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val ctx = parent.context
+            return when (viewType) {
+                FILE -> FileRow(ctx)
+                HEADING -> PlainRow(ListRows.heading(ctx))
+                USAGE -> {
+                    val text = ListRows.note(ctx)
+                    PlainRow(ListRows.column(ctx).apply {
+                        addView(text)
+                        addView(Ui.divider(ctx))
+                        addView(ListRows.space(ctx, ListRows.AFTER_NOTE))
+                    }, text)
+                }
+                MAGNET -> magnetCard()
+                // 3.0.5: at the one side margin, lined up with the rows.
+                else -> PlainRow(Palette.paint(Sheets.chipRow(ctx, FILTER_NAMES, filter, sideDp = Ui.MARGIN) { i -> pickFilter(i) }).apply {
+                    layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                })
             }
+        }
 
-        override fun onBindViewHolder(h: DownloadHolder, position: Int, payloads: MutableList<Any>) {
-            val d = items[position]
-            if (payloads.isEmpty() || h.boundId != d.id || payloads.any { it != PAYLOAD_TICK && it != ListChanges.CORNERS }) {
-                onBindViewHolder(h, position)
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+            val row = rows[position]
+            if (holder is FileRow && row is Downloads.Item && holder.boundId == row.id && payloads.isNotEmpty() && payloads.all { it == PAYLOAD_TICK }) {
+                // Only its download moved on: just its bar and status are drawn again.
+                bindProgress(holder, row)
                 return
             }
-            if (ListChanges.CORNERS in payloads) GroupedRows.place(h.itemView, position, items.size, groupOf)
-            if (PAYLOAD_TICK in payloads) bindProgress(h, d)
+            onBindViewHolder(holder, position)
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val row = rows[position]) {
+                is Downloads.Item -> bindFile(holder as FileRow, row)
+                is Heading -> (holder as PlainRow).text?.text = row.text
+                is Usage -> (holder as PlainRow).text?.text = row.text
+                MagnetOffer -> (holder as PlainRow).text?.text = magnetName
+                // The chips show the filter chosen (it can change without a tap).
+                else -> (((holder.itemView as? ViewGroup)?.getChildAt(0) as? ViewGroup)?.getChildAt(filter) as? Chip)?.let { if (!it.isChecked) it.isChecked = true }
+            }
         }
 
         /** The bar and the status line, all a running download's progress changes. */
-        private fun bindProgress(h: DownloadHolder, d: Downloads.Item) {
+        private fun bindProgress(h: FileRow, d: Downloads.Item) {
             val pct = d.percent
             h.progress.isIndeterminate = (d.status == Downloads.RUNNING && pct < 0) || d.status == Downloads.CONVERTING
             // Moves smoothly to the new value, only for the download it already showed; unknown: empty,
@@ -1506,16 +1606,7 @@ class DownloadsActivity : ListActivity() {
             h.status.text = statusText(d)
         }
 
-        /** While a bar shows, the status has the row's full width under the buttons (a long one isn't cut); else beside them. */
-        private fun placeStatus(h: DownloadHolder, barShows: Boolean) {
-            val home = if (barShows) h.body else h.text
-            if (h.status.parent === home) return
-            (h.status.parent as ViewGroup).removeView(h.status)
-            home.addView(h.status)
-            h.status.setPaddingRelative(0, 0, if (barShows) Ui.dp(this@DownloadsActivity, Ui.S) else 0, 0)
-        }
-
-        private fun showPlayPause(h: DownloadHolder, pause: Boolean, animate: Boolean) {
+        private fun showPlayPause(h: FileRow, pause: Boolean, animate: Boolean) {
             if (h.action.drawable === h.playPause) {
                 h.playPause.show(pause, animate && h.action.isShown)
             } else {
@@ -1526,36 +1617,31 @@ class DownloadsActivity : ListActivity() {
             }
         }
 
-        private fun showRetry(h: DownloadHolder, animate: Boolean) {
+        private fun showRetry(h: FileRow, animate: Boolean) {
             // Motion.swapIcon only turns from an icon it knows of: from pause or play it is told there was one.
             if (!animate) h.action.setTag(R.id.motion_icon, null) else if (h.action.drawable === h.playPause) h.action.setTag(R.id.motion_icon, 0)
             Motion.swapIcon(h.action, R.drawable.ic_refresh)
         }
 
-        override fun onBindViewHolder(h: DownloadHolder, position: Int) {
-            val d = items[position]
-            GroupedRows.place(h.itemView, position, items.size, groupOf)
+        private fun bindFile(h: FileRow, d: Downloads.Item) {
             val mime = d.mime ?: UrlUtils.mimeFromName(d.fileName) ?: ""
             val video = d.kind == Downloads.KIND_HLS || mime.startsWith("video")
-            h.icon.setImageResource(
-                when {
-                    d.kind == Downloads.KIND_TORRENT -> R.drawable.ic_torrent
-                    video -> R.drawable.ic_movie
-                    mime.startsWith("image") -> R.drawable.ic_image
-                    mime.startsWith("audio") -> R.drawable.ic_headphones
-                    PageActions.isSavedPage(d) -> R.drawable.ic_offline
-                    // What kind of file it is (2.6), not just "a download".
-                    com.swiftbrowser.download.DocKinds.kindOf(d.fileName, d.mime) != null -> R.drawable.ic_documents
-                    d.fileName.endsWith(".zip", true) || d.fileName.endsWith(".rar", true) || d.fileName.endsWith(".7z", true) -> R.drawable.ic_folder
-                    d.fileName.endsWith(".apk", true) -> R.drawable.ic_update
-                    else -> R.drawable.ic_download
-                },
-            )
-            showFrame(h, d, video)
+            val kind = when {
+                d.kind == Downloads.KIND_TORRENT -> R.drawable.ic_torrent
+                video -> R.drawable.ic_movie
+                mime.startsWith("image") -> R.drawable.ic_image
+                mime.startsWith("audio") -> R.drawable.ic_headphones
+                PageActions.isSavedPage(d) -> R.drawable.ic_offline
+                // What kind of file it is (2.6), not just "a download".
+                com.swiftbrowser.download.DocKinds.kindOf(d.fileName, d.mime) != null -> R.drawable.ic_documents
+                d.fileName.endsWith(".zip", true) || d.fileName.endsWith(".rar", true) || d.fileName.endsWith(".7z", true) -> R.drawable.ic_folder
+                d.fileName.endsWith(".apk", true) -> R.drawable.ic_update
+                else -> R.drawable.ic_download
+            }
+            showFrame(h, d, kind, video)
             h.name.text = markedText(d.fileName, query, Ui.accent(this@DownloadsActivity))
-            val barShows = d.status != Downloads.DONE
-            h.progress.visibility = if (barShows) View.VISIBLE else View.GONE
-            placeStatus(h, barShows)
+            // While it isn't finished, Swift's thin progress line runs under its status.
+            h.placeStatus(barShows = d.status != Downloads.DONE)
             val tint = when (d.status) {
                 Downloads.PAUSED -> barPaused
                 Downloads.FAILED -> barFailed
@@ -1586,65 +1672,61 @@ class DownloadsActivity : ListActivity() {
             }
             h.itemView.setOnClickListener { if (d.status == Downloads.DONE) open(d) }
             h.itemView.setOnLongClickListener {
-                menu(d, h.frame)
+                menu(d, h.more)
                 true
             }
-            h.more.setOnClickListener { menu(d, h.frame) }
+            h.more.setOnClickListener { menu(d, h.more) }
         }
 
-        override fun onViewRecycled(holder: DownloadHolder) {
+        override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+            if (holder !is FileRow) return
             holder.frameRequest?.cancel()
             holder.frameRequest = null
             PictureLoading.stop(holder.icon)
         }
     }
 
+    /** One of the filters was tapped: the list shows its downloads, from its top (the chips stay where they are). */
+    private fun pickFilter(index: Int) {
+        filter = index
+        refresh(animated = true)
+        list.scrollToPosition(0)
+    }
+
     /**
-     * 3.0.3: a finished video download whose file is still there shows a frame of it in a rounded
-     * square, instead of the film icon. Made off the main thread by VideoFrames and kept in its memory
-     * (a missing file makes none: the icon stays); downloads running or of other kinds keep their icons.
+     * 3.0.3: a finished video download whose file is still there shows a frame of it instead of the
+     * film icon (3.2.0: in the round holder). Made off the main thread by VideoFrames and kept in its
+     * memory (a missing file makes none: the icon stays); downloads running or of other kinds keep
+     * their icons ([kind]).
      */
-    private fun showFrame(h: DownloadHolder, d: Downloads.Item, video: Boolean) {
+    private fun showFrame(h: FileRow, d: Downloads.Item, kind: Int, video: Boolean) {
         h.frameRequest?.cancel()
         h.frameRequest = null
         PictureLoading.stop(h.icon)
-        h.frame = null
-        h.icon.imageTintList = h.iconTint
-        h.icon.background = h.iconBadge
-        h.icon.clipToOutline = false
-        h.icon.setPadding(h.iconPad, h.iconPad, h.iconPad, h.iconPad)
-        h.icon.scaleType = h.iconScale
+        h.showKind(kind)
         val wanted = video && d.status == Downloads.DONE && d.kind != Downloads.KIND_TORRENT
         h.frameFor = if (wanted) d.filePath else null
         if (!wanted) return
         val key = d.filePath
         h.frameRequest = com.swiftbrowser.download.VideoFrames.load(
-            this, File(d.filePath), d.created, Ui.dp(this, 40),
+            this, File(d.filePath), d.created, Ui.dp(this, ListRows.HOLDER),
             onNone = { if (h.frameFor == key) PictureLoading.stop(h.icon) },
         ) { bmp ->
             if (h.frameFor != key) return@load
             PictureLoading.stop(h.icon)
-            h.frame = bmp
-            h.icon.imageTintList = null
-            h.icon.background = h.frameFill
-            h.icon.clipToOutline = true
-            h.icon.setPadding(0, 0, 0, 0)
-            h.icon.scaleType = ImageView.ScaleType.CENTER_CROP
-            h.icon.setImageBitmap(bmp)
+            h.showPicture(bmp)
         }
         // 3.0.11: a soft pulse while it is made (PictureLoading).
         if (h.frameRequest != null) PictureLoading.start(h.icon)
     }
 
-    /** When it was downloaded (2.6; 3.0.5: the same short date as Files and the bin). */
+    /** When it was downloaded (2.6). 3.2.0: the time alone: the heading over it says the day. */
     private val dates by lazy { ShortDates(this) }
 
-    private fun dateText(time: Long): String = dates.text(time).orEmpty()
-
     private fun statusText(d: Downloads.Item): String = if (d.kind == Downloads.KIND_TORRENT) torrentStatus(d) else when (d.status) {
-        // 3.0: with what to know about it (kept as .ts, only part of it, its sound apart).
+        // 3.0: with what to know about it (kept as .ts, only part of it, its sound apart). 3.2.0: its size first, as in Chrome.
         Downloads.DONE -> listOfNotNull(
-            com.swiftbrowser.download.DocKinds.kindOf(d.fileName, d.mime)?.label, UrlUtils.formatBytes(d.done), dateText(d.created),
+            UrlUtils.formatBytes(d.done), com.swiftbrowser.download.DocKinds.kindOf(d.fileName, d.mime)?.label, dates.time(d.created),
             d.extra.optString("note").takeIf { it.isNotEmpty() },
         ).joinToString(" · ")
         Downloads.QUEUED -> when (d.error) {
@@ -1749,44 +1831,39 @@ class DownloadsActivity : ListActivity() {
         }
     }
 
-    /** [frame] (3.0.3): the video's frame its row shows, for the sheet's picture too. */
-    private fun menu(d: Downloads.Item, frame: android.graphics.Bitmap? = null) {
+    /** 3.2.0: a download's three dots (and holding it): Chrome's menu, opened from [anchor]. */
+    private fun menu(d: Downloads.Item, anchor: View) {
         if (d.kind == Downloads.KIND_TORRENT) {
-            torrentMenu(d)
+            torrentMenu(d, anchor)
             return
         }
         val done = d.status == Downloads.DONE
         val running = d.status == Downloads.RUNNING || d.status == Downloads.QUEUED || d.status == Downloads.CONVERTING
-        val actions = ArrayList<Sheets.Action>()
+        val entries = ArrayList<ChromeMenu.Entry>()
         val media = com.swiftbrowser.download.MediaKinds.kindOf(d.fileName)
         if (done) {
-            actions += Sheets.Action(if (media != null) R.drawable.ic_play else R.drawable.ic_open_new, if (media != null) "Play" else "Open", primary = true) { open(d) }
-            actions += Sheets.Action(R.drawable.ic_share, "Share", primary = true) { shareFile(d) }
-            actions += Sheets.Action(R.drawable.ic_folder, "Where", primary = true) { showInFolder(d) }
+            entries += ChromeMenu.Item(if (media != null) R.drawable.ic_play else R.drawable.ic_open_new, if (media != null) "Play" else "Open") { open(d) }
+            entries += ChromeMenu.Item(R.drawable.ic_share, "Share") { shareFile(d) }
+            entries += ChromeMenu.Item(R.drawable.ic_folder, "Where it's saved") { showInFolder(d) }
         }
-        actions += Sheets.Action(R.drawable.ic_link, "Copy", primary = true) { copyText(this, d.url) }
+        entries += ChromeMenu.Item(R.drawable.ic_link, "Copy link") { copyText(this, d.url) }
         // 3.0: a stream that stopped part-way can be kept as it is: a video that ends early.
         if ((d.status == Downloads.FAILED || d.status == Downloads.PAUSED) && Downloads.hasPart(d)) {
-            actions += Sheets.Action(R.drawable.ic_check, "Keep what was downloaded") {
+            // (A short name: the menu's rows are one line.)
+            entries += ChromeMenu.Item(R.drawable.ic_check, "Keep what was saved") {
                 Downloads.keepPart(d.id)
                 Messages.show(this, "Saving what was downloaded…")
             }
         }
-        if (!running) actions += Sheets.Action(R.drawable.ic_close, if (done) "Remove from list (keep the file)" else "Remove from list (keep what was downloaded)") { removeFromList(d, deleteFile = false) }
-        actions += if (running) {
-            Sheets.Action(R.drawable.ic_close, "Cancel download", danger = true) { removeFromList(d, deleteFile = true) }
+        entries += ChromeMenu.Divider
+        // The file (or what was downloaded of it) stays.
+        if (!running) entries += ChromeMenu.Item(R.drawable.ic_close, "Remove from list") { removeFromList(d, deleteFile = false) }
+        entries += if (running) {
+            ChromeMenu.Item(R.drawable.ic_close, "Cancel download") { removeFromList(d, deleteFile = true) }
         } else {
-            Sheets.Action(R.drawable.ic_delete, "Delete the file", danger = true) { removeFromList(d, deleteFile = true) }
+            ChromeMenu.Item(R.drawable.ic_delete, "Delete the file") { removeFromList(d, deleteFile = true) }
         }
-        val mime = d.mime ?: UrlUtils.mimeFromName(d.fileName) ?: ""
-        val kind = when {
-            d.kind == Downloads.KIND_HLS || mime.startsWith("video") -> R.drawable.ic_movie
-            mime.startsWith("image") -> R.drawable.ic_image
-            mime.startsWith("audio") -> R.drawable.ic_headphones
-            PageActions.isSavedPage(d) -> R.drawable.ic_offline
-            else -> R.drawable.ic_download
-        }
-        Sheets.actions(this, d.fileName, statusText(d), actions, icon = frame, iconRes = kind)
+        ChromeMenu.show(this, anchor, entries)
     }
 
     /** Says where the download is. */
@@ -1801,11 +1878,21 @@ class DownloadsActivity : ListActivity() {
     }
 
     companion object {
-        private val FILTERS = listOf("All", "Videos", "Torrents", "Files")
+        private val FILTER_NAMES = listOf("All", "Videos", "Torrents", "Files")
         private const val FILTER_VIDEOS = 1
         private const val FILTER_TORRENTS = 2
         private const val FILTER_FILES = 3
         private const val MAX_TORRENT_FILE = 20 * 1024 * 1024
+
+        /** 3.2.0: the part of Settings the bar's settings button opens (SettingsActivity's topic). */
+        private const val SETTINGS_TOPIC = "DOWNLOADS"
+
+        // The list's kinds of row.
+        private const val FILE = 0
+        private const val HEADING = 1
+        private const val USAGE = 2
+        private const val MAGNET = 3
+        private const val FILTERS_ROW = 4
 
         /** A row told only that its download moved on: just its bar and status are drawn again. */
         private const val PAYLOAD_TICK = "tick"

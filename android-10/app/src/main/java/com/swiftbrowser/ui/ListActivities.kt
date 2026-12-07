@@ -742,7 +742,7 @@ class BookmarksActivity : ListActivity() {
         when {
             query.isNotEmpty() -> showEmpty(items.isEmpty(), "Nothing found", "No bookmark has \"$query\" in its name or address.", R.drawable.ic_search)
             folder.isNotEmpty() -> showEmpty(items.isEmpty(), "This folder is empty", "Move bookmarks here with ⋮ → Move to folder.", R.drawable.ic_folder, EmptyArt.FOLDER)
-            else -> showEmpty(items.isEmpty(), "No bookmarks yet", "Tap the star in the ≡ menu to keep a page here.", R.drawable.ic_star_border, EmptyArt.BOOKMARKS)
+            else -> showEmpty(items.isEmpty(), "No bookmarks yet", "Tap the star in the ⋮ menu to keep a page here.", R.drawable.ic_star_border, EmptyArt.BOOKMARKS)
         }
     }
 

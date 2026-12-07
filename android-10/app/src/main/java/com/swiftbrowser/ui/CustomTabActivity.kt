@@ -512,7 +512,7 @@ class CustomTabActivity : AppCompatActivity() {
                 marginEnd = dp(Ui.S)
             })
             addView(button(R.drawable.ic_share, "Share") { share(address()) }, buttonSize())
-            addView(button(R.drawable.ic_more, "Menu") { showMenu() }, buttonSize())
+            addView(button(R.drawable.ic_more, "Menu") { showMenu() }.also { menuButton = it }, buttonSize())
         }
         // The page's loading line, as the address bar's: in the accent, or the bar's text colour where that wouldn't show.
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -610,16 +610,20 @@ class CustomTabActivity : AppCompatActivity() {
         progress.progress = 0
     }
 
+    /** The three dots: where the menu grows from. */
+    private var menuButton: View? = null
+
+    /** 3.2.0: Chrome's menu, growing out of the three dots, as everywhere in Swift now (it was a sheet). */
     private fun showMenu() {
-        val url = address()
-        val site = UrlUtils.siteName(url)
-        val actions = listOf(
-            Sheets.Action(R.drawable.ic_open_new, "Open in Swift", primary = true) { openInSwift(address(), close = true) },
-            Sheets.Action(R.drawable.ic_copy, "Copy link", primary = true) { copyText(this, address()) },
-            Sheets.Action(R.drawable.ic_refresh, "Reload", primary = true) { reload() },
+        val anchor = menuButton ?: return
+        ChromeMenu.show(
+            this, anchor,
+            listOf(
+                ChromeMenu.Item(R.drawable.ic_open_new, "Open in Swift") { openInSwift(address(), close = true) },
+                ChromeMenu.Item(R.drawable.ic_copy, "Copy link") { copyText(this, address()) },
+                ChromeMenu.Item(R.drawable.ic_refresh, "Reload") { reload() },
+            ),
         )
-        // Its head shows the whole address when tapped: the bar only has room for the site.
-        Sheets.actions(this, page.title.trim().ifEmpty { site }, site, actions, icon = Favicons.cached(url), fullAddress = url)
     }
 
     private fun share(text: String) {

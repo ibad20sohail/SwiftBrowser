@@ -24,6 +24,16 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.2.0 (versionCode 37).
+        Item(R.drawable.ic_palette, "Looks and moves like Chrome", "The address bar, the menu (now the three dots), the tab grid, the new tab page, Settings, History, Bookmarks and Downloads are laid out as Chrome's and move as Chrome's do, in your phone's own colours (Android 12 and later).", version = 37),
+        Item(R.drawable.ic_dark, "Follows your phone's dark theme", "Swift is light or dark as your phone is. To choose yourself: Settings → Look & screen → Theme.", version = 37),
+        Item(R.drawable.ic_lock, "Lock with your fingerprint", "Lock incognito tabs, saved passwords or all of Swift with your fingerprint or screen lock (Settings → Privacy & security → Lock).", version = 37),
+        Item(R.drawable.ic_picture_in_picture, "Picture-in-picture", "A playing video carries on in a small window when you leave Swift (Settings → Videos & music).", version = 37),
+        Item(R.drawable.ic_notifications, "Site notifications", "A site can ask to notify you, and does while Swift is running. Each site's choice is in its Site controls.", version = 37),
+        Item(R.drawable.ic_open_new, "Links from other apps", "Apps that ask for it open links in a small Swift window over them, with \"Open in Swift\". Text you select in other apps has \"Search with Swift\".", version = 37),
+        Item(R.drawable.ic_globe, "Default browser", "Make Swift the browser that opens your links: Settings → Browsing & tabs → Default browser.", version = 37),
+        Item(R.drawable.ic_memory, "More tabs stay loaded", "Phones with more memory keep more tabs ready (4 on a 4 GB phone), so going back to a tab doesn't load it again.", version = 37),
+        Item(R.drawable.ic_battery, "Keeps running in the background", "Settings → Speed, data & battery → Battery asks Android to leave Swift running, so downloads and music carry on. On Xiaomi phones it also opens Autostart and the battery saver.", version = 37),
         // Swift for Android 10 (its first version: its versionCode must be 36 or more for these to show after an update).
         Item(R.drawable.ic_palette, "A new logo", "Swift's logo is a globe with an orbit around it: in your accent colour in Swift, white on dark as the app icon.", version = 36),
         Item(R.drawable.ic_key, "Google Password Manager", "Swift can save and fill your passwords with Google Password Manager on your phone (Settings → Privacy & security → Passwords), and move the passwords saved in Swift there. Never in incognito.", version = 36),

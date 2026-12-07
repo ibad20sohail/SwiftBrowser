@@ -90,8 +90,9 @@ object ChromeMenu {
     }
 
     /**
-     * Shows a menu growing out of [anchor] (a button in a top or bottom bar): its right edge near the
-     * screen's, at the top of the screen for a button in the upper half and at the bottom otherwise.
+     * Shows a menu growing out of [anchor], at the side of the screen [anchor] is on. For a button in
+     * a top or bottom bar, in that corner of the screen. 3.2.2: for anything further down a screen
+     * (the three dots of a row, a tab's card), over it, as Chrome's is: see [MenuPlace].
      */
     fun show(a: Activity, anchor: View, entries: List<Entry>, top: List<TopButton> = emptyList(), look: Look = look(a)) {
         dismiss(animate = false)
@@ -119,10 +120,29 @@ object ChromeMenu {
         private var fromStart = false
         private var back: OnBackPressedCallback? = null
 
+        /** 3.2.2: the screen under the menu, which says nothing to a screen reader while the menu is open. */
+        private val under = Underneath()
+
+        /**
+         * 3.2.2: where [anchor] rests in the window: its place among its neighbours, without what is
+         * moving it just now (a press that shrinks it, a held card settling back).
+         */
+        private fun anchorSpot(): IntArray {
+            val spot = IntArray(2)
+            val box = anchor.parent as? View
+            if (box == null) {
+                anchor.getLocationInWindow(spot)
+            } else {
+                box.getLocationInWindow(spot)
+                spot[0] += anchor.left - box.scrollX
+                spot[1] += anchor.top - box.scrollY
+            }
+            return spot
+        }
+
         fun show() {
             val insets = ViewCompat.getRootWindowInsets(host)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val spot = IntArray(2).also { anchor.getLocationInWindow(it) }
-            fromBottom = spot[1] + anchor.height / 2 > host.height / 2
+            val spot = anchorSpot()
             fromStart = spot[0] + anchor.width / 2 < host.width / 2
             // Everything outside the panel closes it; nothing behind is dimmed.
             layer = FrameLayout(a).apply {
@@ -146,28 +166,43 @@ object ChromeMenu {
                 addView(content())
             }
             val edge = Ui.dp(a, EDGE)
+            // Clear of Android's bars: only by what the screen's content doesn't keep clear of them
+            // already (Swift's screens pad themselves for the bars; the room was counted twice).
+            val at = IntArray(2).also { host.getLocationInWindow(it) }
+            val root = host.rootView
+            val clearTop = at[1] + host.paddingTop
+            val clearLeft = at[0] + host.paddingLeft
+            val clearBottom = root.height - (at[1] + host.height - host.paddingBottom)
+            val clearRight = root.width - (at[0] + host.width - host.paddingRight)
+            val androidTop = ((insets?.top ?: 0) - clearTop).coerceAtLeast(0)
+            val androidBottom = ((insets?.bottom ?: 0) - clearBottom).coerceAtLeast(0)
+            // 3.2.2: in a bar's corner or over what it was opened from (MenuPlace), which takes the
+            // panel's height: it is measured here as the layer will measure it, no taller than the room.
+            val roomTop = clearTop + androidTop
+            val roomBottom = root.height - clearBottom - androidBottom
+            panel.measure(
+                View.MeasureSpec.makeMeasureSpec(Ui.dp(a, WIDTH), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec((roomBottom - roomTop - 2 * edge).coerceAtLeast(0), View.MeasureSpec.AT_MOST),
+            )
+            val place = MenuPlace.place(spot[1], spot[1] + anchor.height, roomTop, roomBottom, panel.measuredHeight, edge, Ui.dp(a, Ui.BAR_HEIGHT))
+            fromBottom = place.fromBottom
             layer.addView(
                 panel,
                 FrameLayout.LayoutParams(
                     Ui.dp(a, WIDTH), ViewGroup.LayoutParams.WRAP_CONTENT,
-                    (if (fromBottom) Gravity.BOTTOM else Gravity.TOP) or (if (fromStart) Gravity.LEFT else Gravity.RIGHT),
+                    (if (place.corner && fromBottom) Gravity.BOTTOM else Gravity.TOP) or (if (fromStart) Gravity.LEFT else Gravity.RIGHT),
                 ).apply {
-                    // Clear of Android's bars: only by what the screen's content doesn't keep clear of them
-                    // already (Swift's screens pad themselves for the bars; the room was counted twice).
-                    val at = IntArray(2).also { host.getLocationInWindow(it) }
-                    val root = host.rootView
-                    val clearTop = at[1] + host.paddingTop
-                    val clearLeft = at[0] + host.paddingLeft
-                    val clearBottom = root.height - (at[1] + host.height - host.paddingBottom)
-                    val clearRight = root.width - (at[0] + host.width - host.paddingRight)
-                    topMargin = ((insets?.top ?: 0) - clearTop).coerceAtLeast(0) + edge
-                    bottomMargin = ((insets?.bottom ?: 0) - clearBottom).coerceAtLeast(0) + edge
+                    // Over what it was opened from, its top is so far down the layer (which starts at clearTop).
+                    topMargin = if (place.corner) androidTop + edge else place.top - clearTop
+                    bottomMargin = androidBottom + edge
                     leftMargin = ((insets?.left ?: 0) - clearLeft).coerceAtLeast(0) + edge
                     rightMargin = ((insets?.right ?: 0) - clearRight).coerceAtLeast(0) + edge
                 },
             )
             host.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             open = true
+            // 3.2.2: a screen reader finds the menu alone, not the screen behind it.
+            under.hide((0 until host.childCount).map { host.getChildAt(it) }.filter { it !== layer })
             // Its screen went away with the menu open (closed, or made again in a new look): it is not showing any more.
             layer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) {}
@@ -176,8 +211,16 @@ object ChromeMenu {
                     open = false
                     back?.remove()
                     back = null
+                    under.restore()
                 }
             })
+            // 3.2.2: the screen was turned (or its window resized) under a menu placed over something:
+            // that is somewhere else now, so the menu goes. A bar's menu keeps to its corner by itself.
+            if (!place.corner) {
+                layer.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                    if (oldRight > oldLeft && right - left != oldRight - oldLeft) layer.post { close(false) }
+                }
+            }
             (a as? ComponentActivity)?.let { owner ->
                 back = object : OnBackPressedCallback(true) {
                     override fun handleOnBackPressed() = close(true)
@@ -201,6 +244,8 @@ object ChromeMenu {
             back?.remove()
             back = null
             layer.isClickable = false
+            // 3.2.2: the screen behind is a screen reader's again as soon as the menu starts to go.
+            under.restore()
             val gone = Runnable { (layer.parent as? ViewGroup)?.removeView(layer) }
             if (animate && Motion.enabled(a)) {
                 Motion.anim(panel, CLOSE_MS, Motion.exit).alpha(0f).withLayer().withEndAction(gone).start()

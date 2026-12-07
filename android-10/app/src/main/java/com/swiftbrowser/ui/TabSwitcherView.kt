@@ -350,6 +350,23 @@ class TabSwitcherView @JvmOverloads constructor(
     private fun homePicture(tab: Tab): Bitmap? =
         homeShot?.takeIf { it.incognito == tab.incognito && (tab.incognito || it.profile == tab.profileId) }?.picture
 
+    /** 3.2.2: what the open grid lies over (the address bar, the page), which says nothing to a screen reader meanwhile. */
+    private val under = Underneath()
+
+    /**
+     * 3.2.2: while the grid is open, TalkBack doesn't find the address bar's buttons and the page
+     * underneath it: everything in the screen that was put there before the grid (what comes over
+     * the grid, a message, stays). [covers] false: they are as they were again.
+     */
+    private fun coverUnder(covers: Boolean) {
+        val box = parent as? ViewGroup
+        if (!covers || box == null) {
+            under.restore()
+            return
+        }
+        under.hide((0 until box.indexOfChild(this)).map { box.getChildAt(it) })
+    }
+
     /**
      * Opens the grid. [page] is where the open tab's page is on the screen (in this view's
      * coordinates): its picture shrinks from there into its card. 3.2.1: as soon as that picture is
@@ -369,6 +386,7 @@ class TabSwitcherView @JvmOverloads constructor(
         applyPage()
         refresh(scrollToCurrent = true)
         visibility = View.VISIBLE
+        coverUnder(true)
         // 3.2.1: locked incognito tabs ask before their side shows (AppLock): it is told which side is up.
         AppLock.browserChanged(context)
         val tab = TabManager.current
@@ -548,6 +566,8 @@ class TabSwitcherView @JvmOverloads constructor(
         runs++
         closing = true
         listener?.onSwitcherCovers(false)
+        // 3.2.2: the page and the address bar are a screen reader's again from the moment the grid starts to go.
+        coverUnder(false)
         hideKeyboard()
         ChromeMenu.dismiss(animate = false)
         // A pane's colour still on its way to another's: there at once (one colour leaves the screen).
@@ -679,6 +699,8 @@ class TabSwitcherView @JvmOverloads constructor(
     private fun hideNow() {
         animate().cancel()
         visibility = View.GONE
+        // 3.2.2: however it went.
+        coverUnder(false)
         alpha = 1f
         putMoverAway()
         hiddenBox?.alpha = 1f
@@ -841,11 +863,19 @@ class TabSwitcherView @JvmOverloads constructor(
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = busy() || super.onInterceptTouchEvent(ev)
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // 3.2.2: back in a window while open: what is under it is hidden from a screen reader again.
+        if (isOpen) coverUnder(true)
+    }
+
     override fun onDetachedFromWindow() {
         // Its screen is going (closed, or made again in another look): nothing moves on without it.
         stopMotion(keep = true)
         removeCallbacks(openAnyway)
         backgroundAnim?.cancel()
+        // 3.2.2: nothing stays hidden from a screen reader for a grid that is no longer there.
+        coverUnder(false)
         super.onDetachedFromWindow()
     }
 
@@ -1457,20 +1487,27 @@ class TabSwitcherView @JvmOverloads constructor(
         return true
     }
 
-    /** Menu for a card that was held and let go without moving it (a dialog: it keeps full screen). */
-    private fun cardMenu(@Suppress("UNUSED_PARAMETER") anchor: View, item: Item) {
+    /**
+     * Menu for a card that was held and let go without moving it. 3.2.2: Chrome's popup menu at the
+     * card (it was a sheet from the bottom of the screen), over [card], or over the cards' place
+     * should the card have left the screen meanwhile.
+     */
+    private fun cardMenu(card: View, item: Item) {
         val activity = context as? MainActivity ?: return
+        // The grid is on its way out (a tab was chosen as the card was let go): no menu over the page.
+        if (!isOpen) return
+        val anchor = card.takeIf { it.isAttachedToWindow } ?: grid
         when (item) {
-            // 3.0.4: the same menu as holding a tab in the group strip (with pinning and muting).
-            is Item.TabCard -> TabMenu.show(activity, item.tab, item.title, inGrid = true) { redrawCard(item.tab) }
+            // 3.0.4: the same choices as holding a tab in the group strip (with pinning and muting).
+            is Item.TabCard -> TabMenu.showAt(activity, anchor, item.tab) { redrawCard(item.tab) }
             is Item.GroupCard -> {
                 val group = item.group
-                val actions = listOf(
-                    Sheets.Action(R.drawable.ic_edit, "Rename group") { Sheets.renameGroup(activity, group) },
-                    Sheets.Action(R.drawable.ic_layers, "Ungroup (the tabs stay open)") { TabManager.ungroup(group) },
-                    Sheets.Action(R.drawable.ic_close, "Close group", danger = true) { TabManager.closeGroup(group) },
+                val entries = listOf(
+                    ChromeMenu.Item(R.drawable.ic_edit, "Rename group") { Sheets.renameGroup(activity, group) },
+                    ChromeMenu.Item(R.drawable.ic_layers, "Ungroup (the tabs stay open)") { TabManager.ungroup(group) },
+                    ChromeMenu.Item(R.drawable.ic_close, "Close group") { TabManager.closeGroup(group) },
                 )
-                Sheets.actions(activity, item.title, null, actions, iconRes = R.drawable.ic_layers)
+                ChromeMenu.show(activity, anchor, entries, look = if (showingIncognito) ChromeMenu.incognito(activity) else ChromeMenu.look(activity))
             }
             is Item.Banner -> return
         }

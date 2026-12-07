@@ -24,12 +24,18 @@ class MenuRowsTest {
 
     private fun actions(s: State) = MenuRows.rows(s).map { it?.action }
 
-    private fun row(s: State, a: Action) = MenuRows.rows(s).filterNotNull().first { it.action == a }
+    /** 3.2.2: the rows behind "More tools". */
+    private fun moreActions(s: State) = MenuRows.more(s).map { it?.action }
+
+    /** Every row there is: the menu's, then those behind "More tools". */
+    private fun all(s: State) = (MenuRows.rows(s) + MenuRows.more(s)).filterNotNull()
+
+    private fun row(s: State, a: Action) = all(s).first { it.action == a }
 
     private fun button(s: State, a: Action) = MenuRows.buttons(s).first { it.action == a }
 
     /** The rows that can't be used. */
-    private fun dimmed(s: State) = MenuRows.rows(s).filterNotNull().filter { !it.enabled }.map { it.action }
+    private fun dimmed(s: State) = all(s).filter { !it.enabled }.map { it.action }
 
     /** What needs a website's page: dimmed on the new tab page. */
     private val needAPage = listOf(
@@ -47,7 +53,7 @@ class MenuRowsTest {
     }
 
     @Test
-    fun theRowsAreChromesThenSwiftsOwnThenSettings() {
+    fun theRowsAreChromesThenSwiftsThreeAndMoreToolsThenSettings() {
         assertEquals(
             listOf(
                 // Chrome's groups, a hairline (null) between them.
@@ -56,16 +62,35 @@ class MenuRowsTest {
                 Action.DOWNLOADS, Action.BOOKMARKS, Action.RECENT_TABS, null,
                 Action.ZOOM, null,
                 Action.SHARE, Action.FIND, Action.TRANSLATE, Action.LISTEN, Action.READER, Action.HOME_SCREEN, Action.DESKTOP, null,
-                // Swift's own, the most used first.
-                Action.AD_BLOCKING, Action.LITE, Action.VPN, Action.DARK, Action.FULL_SCREEN, null,
-                Action.SAVE, Action.HIDE_AD, Action.COPY, Action.PAGE_QR, Action.SCAN, null,
-                Action.SPEED, Action.SLEEP, null,
-                Action.CLOSE_ALL, Action.QUIT, null,
+                // Swift's own three, the most used first, and the way to the rest.
+                Action.AD_BLOCKING, Action.LITE, Action.VPN, Action.MORE, null,
                 // And Chrome's last two.
                 Action.SETTINGS, Action.HELP,
             ),
             actions(page),
         )
+    }
+
+    @Test
+    fun moreToolsHoldsTheRestOfSwiftsOwn() {
+        assertEquals(
+            listOf(
+                Action.DARK, Action.FULL_SCREEN, null,
+                Action.SAVE, Action.HIDE_AD, Action.COPY, Action.PAGE_QR, Action.SCAN, null,
+                Action.SPEED, Action.SLEEP, null,
+                Action.CLOSE_ALL, Action.QUIT,
+            ),
+            moreActions(page),
+        )
+        // The row that opens it is never dimmed and has no box.
+        for (s in listOf(page, newTab, homeOverPage)) {
+            assertEquals("More tools", row(s, Action.MORE).label)
+            assertTrue(row(s, Action.MORE).enabled)
+            assertNull(row(s, Action.MORE).checked)
+        }
+        // 3.2.2: the menu itself is no longer than Chrome's by more than Swift's four rows.
+        assertEquals(23, MenuRows.rows(page).filterNotNull().size)
+        assertEquals(11, MenuRows.more(page).filterNotNull().size)
     }
 
     @Test
@@ -114,19 +139,22 @@ class MenuRowsTest {
             State(address = Address.READER, live = true), State(address = Address.OTHER, live = true), page.copy(incognito = true),
         )
         for (s in states) {
-            val rows = MenuRows.rows(s)
-            assertNotNull(rows.first())
-            assertNotNull(rows.last())
-            for (i in 1 until rows.size) assertFalse("two hairlines in a row at $i", rows[i] == null && rows[i - 1] == null)
-            // Chrome's menu has six groups; Swift's own things are four more, before its last one.
-            assertEquals(9, rows.count { it == null })
+            for (rows in listOf(MenuRows.rows(s), MenuRows.more(s))) {
+                assertNotNull(rows.first())
+                assertNotNull(rows.last())
+                for (i in 1 until rows.size) assertFalse("two hairlines in a row at $i", rows[i] == null && rows[i - 1] == null)
+            }
+            // Chrome's menu has six groups; Swift's own three and "More tools" are one more, before its last one.
+            assertEquals(6, MenuRows.rows(s).count { it == null })
+            // 3.2.2: "More tools" has four groups.
+            assertEquals(3, MenuRows.more(s).count { it == null })
         }
     }
 
     @Test
     fun everyRowIsThereOnceWithAnIconAndAName() {
         for (s in listOf(page, newTab, page.copy(sound = true, unfiltered = true))) {
-            val rows = MenuRows.rows(s).filterNotNull()
+            val rows = all(s)
             assertEquals(rows.size, rows.map { it.action }.toSet().size)
             for (r in rows) {
                 assertTrue(r.action.name, r.icon != 0)
@@ -153,7 +181,7 @@ class MenuRowsTest {
         // What isn't about a page stays.
         for (a in listOf(
             Action.NEW_TAB, Action.INCOGNITO_TAB, Action.GROUP, Action.HISTORY, Action.CLEAR_DATA, Action.DOWNLOADS, Action.BOOKMARKS,
-            Action.RECENT_TABS, Action.AD_BLOCKING, Action.LITE, Action.VPN, Action.DARK, Action.FULL_SCREEN, Action.SCAN, Action.SPEED,
+            Action.RECENT_TABS, Action.AD_BLOCKING, Action.LITE, Action.VPN, Action.MORE, Action.DARK, Action.FULL_SCREEN, Action.SCAN, Action.SPEED,
             Action.SLEEP, Action.CLOSE_ALL, Action.QUIT, Action.SETTINGS, Action.HELP,
         )) {
             assertTrue(a.name, row(newTab, a).enabled)
@@ -165,6 +193,7 @@ class MenuRowsTest {
         // Nothing of the page underneath is offered, as in the address bar.
         assertEquals(needAPage, dimmed(homeOverPage))
         assertEquals(actions(newTab), actions(homeOverPage))
+        assertEquals(moreActions(newTab), moreActions(homeOverPage))
         assertFalse(button(homeOverPage, Action.FORWARD).enabled)
         assertFalse(button(homeOverPage, Action.DOWNLOAD).enabled)
         val refresh = button(homeOverPage, Action.REFRESH)
@@ -259,7 +288,7 @@ class MenuRowsTest {
 
     @Test
     fun whatIsOnHasItsBoxTicked() {
-        val boxes = MenuRows.rows(page).filterNotNull().filter { it.checked != null }.map { it.action }
+        val boxes = all(page).filter { it.checked != null }.map { it.action }
         assertEquals(listOf(Action.DESKTOP, Action.AD_BLOCKING, Action.LITE, Action.VPN, Action.DARK, Action.FULL_SCREEN, Action.SLEEP), boxes)
         // Ad blocking is on unless it was turned off; the rest is off until turned on.
         assertEquals(true, row(page, Action.AD_BLOCKING).checked)
@@ -269,7 +298,7 @@ class MenuRowsTest {
         for (a in boxes - Action.AD_BLOCKING) assertEquals(a.name, true, row(on, a).checked)
         // A row without a switch has no box, and no row changes its name with its switch.
         assertNull(row(on, Action.SETTINGS).checked)
-        assertEquals(MenuRows.rows(page).map { it?.label }, MenuRows.rows(on).map { it?.label })
+        assertEquals(all(page).map { it.label }, all(on).map { it.label })
     }
 
     @Test
@@ -288,10 +317,11 @@ class MenuRowsTest {
 
     @Test
     fun muteShowsOnlyWhileTheTabHasSound() {
-        assertFalse(Action.MUTE in actions(page))
+        assertFalse(Action.MUTE in moreActions(page))
         val playing = page.copy(sound = true)
-        // First of the rows about what plays.
-        assertEquals(actions(playing).indexOf(Action.SPEED) - 1, actions(playing).indexOf(Action.MUTE))
+        // First of the rows about what plays, behind "More tools".
+        assertEquals(moreActions(playing).indexOf(Action.SPEED) - 1, moreActions(playing).indexOf(Action.MUTE))
+        assertFalse(Action.MUTE in actions(playing))
         assertEquals(false, row(playing, Action.MUTE).checked)
         assertEquals(true, row(playing.copy(muted = true), Action.MUTE).checked)
     }

@@ -24,6 +24,13 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.2.2 (versionCode 39).
+        Item(R.drawable.ic_ai_mode, "AI Mode on the new tab page", "The button under the search box opens Google's AI Mode, as Chrome's does. Bookmarks are in the ⋮ menu.", version = 39),
+        Item(R.drawable.ic_more, "A shorter menu", "The ⋮ menu keeps what you use most. Dark mode, Full screen, Save offline, QR codes, Sleep timer and Quit are under More tools.", version = 39),
+        Item(R.drawable.ic_palette, "Your phone's colours", "Swift now takes its colours from your phone, as Chrome does; colours chosen in an older Swift made it look grey. To choose your own again: Settings → Look & screen.", version = 39),
+        Item(R.drawable.ic_tab, "Tabs open at once", "The tab button opens your tabs without a pause. Holding a tab opens its menu right at the tab.", version = 39),
+        Item(R.drawable.ic_picture_in_picture, "Buttons on the small window", "A video in picture-in-picture has play and pause, and next and previous when the site offers them.", version = 39),
+        Item(R.drawable.ic_check, "Smaller fixes", "A new app icon. Downloads asks about notifications at your first download, not when you open it. Small menus open where you tapped, and \"Delete browsing data\" has one name everywhere.", version = 39),
         // 3.2.1 (versionCode 38).
         Item(R.drawable.ic_palette, "Looks and moves like Chrome", "The address bar, the menu (now the three dots), the tab grid, the new tab page, Settings, History, Bookmarks and Downloads are laid out as Chrome's and move as Chrome's do, in your phone's own colours (Android 12 and later).", version = 38),
         Item(R.drawable.ic_dark, "Follows your phone's dark theme", "Swift is light or dark as your phone is. To choose yourself: Settings → Look & screen → Theme.", version = 38),

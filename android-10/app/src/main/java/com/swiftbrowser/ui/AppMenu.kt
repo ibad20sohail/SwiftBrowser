@@ -21,8 +21,11 @@ import java.lang.ref.WeakReference
 /**
  * 3.2.1: what the main menu holds, as Chrome's does: five round buttons across its top (back, forward,
  * bookmark, download, refresh), Chrome's rows in Chrome's order with its hairlines between the groups,
- * then Swift's own things (ad blocking, Lite mode, the VPN and the rest of what the old menu's tiles
- * did), then Settings and help. A row with nothing to work on is dimmed; what is on has its box ticked.
+ * then Swift's own three (ad blocking, Lite mode, the VPN) and "More tools", then Settings and help.
+ * A row with nothing to work on is dimmed; what is on has its box ticked.
+ *
+ * 3.2.2: the rest of Swift's own things (what the old menu's tiles did) is a second, short menu behind
+ * "More tools" ([more]): all in one list, the menu had 34 rows, twice Chrome's, and read as clutter.
  *
  * Decided from a few plain facts about the tab on screen ([State]), with no Android in it, so the PC's
  * tests can check the order, the hairlines and what the new tab page dims.
@@ -36,7 +39,8 @@ object MenuRows {
         DOWNLOADS, BOOKMARKS, RECENT_TABS,
         ZOOM,
         SHARE, FIND, TRANSLATE, LISTEN, READER, HOME_SCREEN, DESKTOP,
-        RELOAD_TO_BLOCK, AD_BLOCKING, LITE, VPN, DARK, FULL_SCREEN,
+        RELOAD_TO_BLOCK, AD_BLOCKING, LITE, VPN, MORE,
+        DARK, FULL_SCREEN,
         SAVE, HIDE_AD, COPY, PAGE_QR, SCAN,
         MUTE, SPEED, SLEEP,
         CLOSE_ALL, QUIT,
@@ -149,7 +153,7 @@ object MenuRows {
         add(Row(Action.HOME_SCREEN, R.drawable.ic_home_add, "Add to Home screen", enabled = s.web))
         add(Row(Action.DESKTOP, R.drawable.ic_desktop, "Desktop site", enabled = !s.home, checked = s.desktop))
         add(DIVIDER)
-        // Swift's own, the most used first. What is on or off has a tick box; its row opens its levels.
+        // Swift's own three, the most used first. What is on or off has a tick box; its row opens its levels.
         if (s.web && s.unfiltered) {
             add(Row(Action.RELOAD_TO_BLOCK, R.drawable.ic_shield, "Reload to block ads"))
         } else {
@@ -157,6 +161,18 @@ object MenuRows {
         }
         add(Row(Action.LITE, R.drawable.ic_lite, "Lite mode", checked = s.lite))
         add(Row(Action.VPN, R.drawable.ic_vpn, "VPN", checked = s.vpn))
+        // 3.2.2: everything else of Swift's own, in a menu of its own ([more]).
+        add(Row(Action.MORE, R.drawable.ic_more_tools, "More tools"))
+        add(DIVIDER)
+        add(Row(Action.SETTINGS, R.drawable.ic_settings, "Settings"))
+        add(Row(Action.HELP, R.drawable.ic_help, "Help and feedback"))
+    }
+
+    /**
+     * 3.2.2: the rows of the menu "More tools" opens, [DIVIDER] between their groups: the look, what
+     * can be done with the page, what plays, and leaving.
+     */
+    fun more(s: State): List<Row?> = buildList {
         add(Row(Action.DARK, R.drawable.ic_dark, "Dark mode", checked = s.dark))
         add(Row(Action.FULL_SCREEN, R.drawable.ic_fullscreen, "Full screen", checked = s.fullScreen))
         add(DIVIDER)
@@ -174,9 +190,6 @@ object MenuRows {
         add(DIVIDER)
         add(Row(Action.CLOSE_ALL, R.drawable.ic_close, if (s.incognito) "Close Incognito tabs" else "Close all tabs"))
         add(Row(Action.QUIT, R.drawable.ic_quit, "Quit"))
-        add(DIVIDER)
-        add(Row(Action.SETTINGS, R.drawable.ic_settings, "Settings"))
-        add(Row(Action.HELP, R.drawable.ic_help, "Help and feedback"))
     }
 }
 
@@ -191,21 +204,34 @@ object AppMenu {
     /** The tab the menu last opened on. */
     private var openedOn: WeakReference<Tab>? = null
 
+    /** The button the menu last opened from: "More tools" opens its menu from there too. */
+    private var openedFrom: WeakReference<View>? = null
+
     /** Shows the menu for the tab on screen, growing out of [anchor] (the menu button). */
     fun show(a: MainActivity, anchor: View) {
         val tab = TabManager.current ?: return
         openedOn = WeakReference(tab)
+        openedFrom = WeakReference(anchor)
         val state = state(a, tab)
-        val entries = MenuRows.rows(state).map { row ->
-            if (row == null) ChromeMenu.Divider
-            else ChromeMenu.Item(row.icon, row.label, row.enabled, row.checked) { run(a, tab, row.action) }
-        }
         val top = MenuRows.buttons(state).map { b ->
             ChromeMenu.TopButton(b.icon, b.label, b.enabled, b.active) { run(a, tab, b.action) }
         }
-        // An incognito tab's menu is dark grey in the light look too, as its address bar is.
-        ChromeMenu.show(a, anchor, entries, top, if (tab.incognito) ChromeMenu.incognito(a) else ChromeMenu.look(a))
+        ChromeMenu.show(a, anchor, entries(a, tab, MenuRows.rows(state)), top, look(a, tab))
     }
+
+    /** 3.2.2: the menu behind "More tools", in the main menu's place, read from the tab as it opens. */
+    private fun showMore(a: MainActivity, tab: Tab) {
+        val anchor = openedFrom?.get()?.takeIf { it.isAttachedToWindow } ?: return
+        ChromeMenu.show(a, anchor, entries(a, tab, MenuRows.more(state(a, tab))), look = look(a, tab))
+    }
+
+    private fun entries(a: MainActivity, tab: Tab, rows: List<MenuRows.Row?>): List<ChromeMenu.Entry> = rows.map { row ->
+        if (row == null) ChromeMenu.Divider
+        else ChromeMenu.Item(row.icon, row.label, row.enabled, row.checked) { run(a, tab, row.action) }
+    }
+
+    /** An incognito tab's menu is dark grey in the light look too, as its address bar is. */
+    private fun look(a: MainActivity, tab: Tab) = if (tab.incognito) ChromeMenu.incognito(a) else ChromeMenu.look(a)
 
     /**
      * [tab] is on show: a menu opened on another tab closes, as it was about that one (a link another
@@ -306,6 +332,7 @@ object AppMenu {
             MenuRows.Action.AD_BLOCKING -> Sheets.shield(a)
             MenuRows.Action.LITE -> Sheets.lite(a)
             MenuRows.Action.VPN -> a.showVpnSheet()
+            MenuRows.Action.MORE -> showMore(a, tab)
             // The screen is made again in the other look, under a picture of this one that fades away
             // (ThemeFade): taken once the menu has gone, or the menu would stay on show in that picture.
             MenuRows.Action.DARK -> afterMenuGone(a) { Sheets.setDarkMode(!prefs.darkMode) }

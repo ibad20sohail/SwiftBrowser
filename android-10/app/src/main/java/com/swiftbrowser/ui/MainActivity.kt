@@ -4983,27 +4983,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     // ------------------------------------------------------------------ 3.0.3: the tab button and the menu's ring
 
-    private val openGridAfterTap = Runnable { openTabSwitcher() }
-    private var tabsTappedAt = 0L
-
     /**
-     * A tap on the tab button opens the grid; two in a row go back to the tab you were on before (and
-     * again, back here). With such a tab, a single tap waits a moment to see whether a second follows.
+     * A tap on the tab button opens the grid, at once. 3.2.2: two taps in a row no longer go back to the
+     * tab before: every single tap had to wait 300 ms to see whether a second one followed, and the
+     * grid felt slow to open.
      */
-    private fun tabsTapped() {
-        val now = SystemClock.uptimeMillis()
-        val back = TabManager.previousTab()
-        if (back != null && now - tabsTappedAt < TAB_DOUBLE_TAP_MS) {
-            handler.removeCallbacks(openGridAfterTap)
-            tabsTappedAt = 0L
-            Haptics.tick(tabsBtn)
-            TabManager.select(back)
-            return
-        }
-        tabsTappedAt = now
-        handler.removeCallbacks(openGridAfterTap)
-        if (back == null) openTabSwitcher() else handler.postDelayed(openGridAfterTap, TAB_DOUBLE_TAP_MS)
-    }
+    private fun tabsTapped() = openTabSwitcher()
 
     private val downloadRing by lazy { ProgressRing(this).also { it.setColour(barAccent()) } }
     private val downloadRingListener: () -> Unit = { showDownloadRing() }
@@ -5220,7 +5205,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     companion object {
         /** 3.0.3: how long a tap on the tab button waits for a second one (Android's own double-tap time). */
-        private const val TAB_DOUBLE_TAP_MS = 300L
 
 
         /** 3.0.4: the group strip's height (dp). */

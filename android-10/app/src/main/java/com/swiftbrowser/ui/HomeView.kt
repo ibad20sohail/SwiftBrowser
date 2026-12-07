@@ -239,10 +239,11 @@ class HomeView @JvmOverloads constructor(
             topMargin = dp(HomeMeasures.SEARCH_ABOVE)
         })
 
-        // The two round buttons. Chrome's are "AI Mode" and "Incognito"; Swift has no AI: Bookmarks takes its place.
+        // The two round buttons, as Chrome's: "AI Mode" and "Incognito". 3.2.2: AI Mode opens Google's AI
+        // Mode in this tab, as Chrome's button does (Bookmarks stood here; it is in the ⋮ menu).
         quick.orientation = LinearLayout.HORIZONTAL
         quick.addView(
-            quickButton(R.drawable.ic_star_border, "Bookmarks", "Bookmarks") { HomeActions.bookmarks(context) },
+            quickButton(R.drawable.ic_ai_mode, "AI Mode", "AI Mode: ask Google's AI") { listener?.onTileClicked(HomeActions.AI_MODE) },
             LinearLayout.LayoutParams(0, dp(HomeMeasures.PILL_HEIGHT), 1f),
         )
         quick.addView(

@@ -26,9 +26,11 @@ internal object HomeActions {
         return null
     }
 
-    fun bookmarks(ctx: Context) {
-        browser(ctx)?.openList(BookmarksActivity::class.java)
-    }
+    /**
+     * 3.2.2: Google's AI Mode, the page Chrome's "AI Mode" button opens (its search page with "udm=50").
+     * It is a page of Google's like any other: Swift itself has no AI in it.
+     */
+    const val AI_MODE = "https://www.google.com/search?udm=50"
 
     fun incognitoTab() {
         TabManager.newTab(incognito = true)

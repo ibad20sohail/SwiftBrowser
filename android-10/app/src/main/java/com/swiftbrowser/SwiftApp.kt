@@ -135,8 +135,14 @@ class SwiftApp : Application() {
     private fun migratePrefs() {
         val sp = prefs.sp
         val version = sp.getInt("prefs_version", 1)
-        if (version >= 5) return
+        if (version >= 6) return
         sp.edit {
+            // 3.2.2: Swift's colours are the phone's own, as Chrome's are. Once, colours chosen before go
+            // (an accent and backgrounds from an older Swift made it look grey next to Chrome); any
+            // of them can be chosen again in Settings → Look & screen.
+            remove(Prefs.ACCENT)
+            remove(Prefs.LIGHT_BG)
+            remove(Prefs.DARK_BG)
             if (version < 4) {
                 // 1.0 kept 3 pages in memory; 2 suits a 2 GB phone better.
                 if (version < 2) remove(Prefs.MAX_LIVE_TABS)
@@ -152,7 +158,7 @@ class SwiftApp : Application() {
             }
             // 3.0.3: the shortcuts come first again; 3.0.2's first order goes (any other chosen order stays).
             if (sp.getString(Prefs.HOME_ORDER, null) == com.swiftbrowser.core.HomeOrder.OLD_DEFAULT) remove(Prefs.HOME_ORDER)
-            putInt("prefs_version", 5)
+            putInt("prefs_version", 6)
         }
     }
 

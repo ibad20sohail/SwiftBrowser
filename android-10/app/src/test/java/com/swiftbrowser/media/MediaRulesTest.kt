@@ -3,6 +3,7 @@ package com.swiftbrowser.media
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mozilla.geckoview.MediaSession.Feature
 
 class MediaRulesTest {
     @Test
@@ -28,5 +29,23 @@ class MediaRulesTest {
         assertFalse(MediaRules.acceptable("https://example.com/a b.mp4"))
         assertFalse(MediaRules.acceptable("https://example.com/a.mp4\nX-Header: 1"))
         assertFalse(MediaRules.acceptable("https://example.com/" + "a".repeat(MediaRules.MAX_URL)))
+    }
+
+    @Test
+    fun aPageWithAPlaylistHasTracksToGoTo() {
+        val plain = Feature.PLAY or Feature.PAUSE or Feature.STOP or Feature.SEEK_TO or Feature.SEEK_FORWARD or Feature.SEEK_BACKWARD
+        // A single video: nothing to go to.
+        assertFalse(MediaRules.hasNext(plain))
+        assertFalse(MediaRules.hasPrevious(plain))
+        // The first of a list has a next one only, the last a previous one only.
+        assertTrue(MediaRules.hasNext(plain or Feature.NEXT_TRACK))
+        assertFalse(MediaRules.hasPrevious(plain or Feature.NEXT_TRACK))
+        assertTrue(MediaRules.hasPrevious(plain or Feature.PREVIOUS_TRACK))
+        assertFalse(MediaRules.hasNext(plain or Feature.PREVIOUS_TRACK))
+        assertTrue(MediaRules.hasNext(plain or Feature.NEXT_TRACK or Feature.PREVIOUS_TRACK))
+        assertTrue(MediaRules.hasPrevious(plain or Feature.NEXT_TRACK or Feature.PREVIOUS_TRACK))
+        // A page that has said nothing (or is gone).
+        assertFalse(MediaRules.hasNext(0L))
+        assertFalse(MediaRules.hasPrevious(0L))
     }
 }

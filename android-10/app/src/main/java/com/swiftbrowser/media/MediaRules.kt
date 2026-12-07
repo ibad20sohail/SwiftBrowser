@@ -17,4 +17,14 @@ object MediaRules {
         if (host.isEmpty() || host.startsWith(':')) return false
         return url.none { it.isWhitespace() || it.code < 0x20 || it.code == 0x7f }
     }
+
+    /**
+     * 3.2.2: whether a page that says it can do [features] (the engine's MediaSession.Feature flags)
+     * has a next track to go to, or a previous one: the playback notification's Next and Previous
+     * go to it then (they skip ten seconds otherwise), and picture-in-picture's small window shows
+     * those buttons.
+     */
+    fun hasNext(features: Long): Boolean = features and org.mozilla.geckoview.MediaSession.Feature.NEXT_TRACK != 0L
+
+    fun hasPrevious(features: Long): Boolean = features and org.mozilla.geckoview.MediaSession.Feature.PREVIOUS_TRACK != 0L
 }

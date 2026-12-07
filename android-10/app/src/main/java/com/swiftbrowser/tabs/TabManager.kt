@@ -472,6 +472,8 @@ object TabManager {
         tab.loading = false
         tab.playing = false
         tab.mediaSession = null
+        // 3.2.2: nor does a page that is gone offer anything to go to.
+        tab.mediaFeatures = 0
         tab.uboAction = null
         Helper.detachTab(tab)
         SwiftApp.instance?.let { Playback.onMediaGone(it, tab) }

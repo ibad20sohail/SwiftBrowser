@@ -141,6 +141,14 @@ class Tab(
     var mediaSession: MediaSession? = null
     var playing = false
 
+    /**
+     * 3.2.2: what the tab's page last said it can do (MediaSession.Feature flags), such as going to
+     * the next track of a playlist. A page says so when that changes, which may be before the tab
+     * first plays, and not again each time it plays: kept here until the page goes
+     * (Playback.onFeatures), whichever tab is the playing one meanwhile.
+     */
+    var mediaFeatures = 0L
+
     /** A video (not just sound) has played on the page since it loaded: the screen stays on while it plays. */
     var videoPlaying = false
 

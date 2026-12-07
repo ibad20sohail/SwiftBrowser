@@ -1,5 +1,7 @@
 package com.swiftbrowser.ui
 
+import com.swiftbrowser.R
+
 /**
  * 3.2.1: picture-in-picture's decisions, as plain code tested on the PC (PipRulesTest):
  * [PictureInPicture] does what they say.
@@ -71,6 +73,30 @@ object PipRules {
         width == 0 && height == 0 -> Picture.NONE
         width in 1..MAX_SIDE && height in 1..MAX_SIDE -> Picture.SIZE
         else -> null
+    }
+
+    /** 3.2.2: a button on the small window, with the playback notification's picture and word for it. */
+    enum class Button(val icon: Int, val title: String) {
+        PREVIOUS(R.drawable.ic_fast_rewind, "Previous"),
+        PLAY(R.drawable.ic_play, "Play"),
+        PAUSE(R.drawable.ic_pause, "Pause"),
+        NEXT(R.drawable.ic_fast_forward, "Next"),
+    }
+
+    /**
+     * 3.2.2: the small window's buttons, in their order. Pause while the video plays ([playing]), Play
+     * while it is paused or has ended: always there. Before it Previous and after it Next, each only
+     * when the page offers one to go to ([previous], [next]). Android shows [max] buttons at most:
+     * when not all of them fit, Play or Pause is the one kept.
+     */
+    fun buttons(playing: Boolean, previous: Boolean, next: Boolean, max: Int): List<Button> {
+        val playPause = if (playing) Button.PAUSE else Button.PLAY
+        val all = listOfNotNull(Button.PREVIOUS.takeIf { previous }, playPause, Button.NEXT.takeIf { next })
+        return when {
+            max <= 0 -> emptyList()
+            all.size <= max -> all
+            else -> listOf(playPause)
+        }
     }
 
     /** What the small window's going was. */

@@ -452,6 +452,22 @@ object Playback {
     var position: org.mozilla.geckoview.MediaSession.PositionState? = null
         private set
 
+    /**
+     * 3.2.2: what a tab that isn't the playing one last said its page can do. A page may say so as
+     * it loads or as its media comes up, before the tab first plays, and doesn't say it again when it
+     * does: it is taken up then ([onPlayingChanged]), and forgotten when the tab's media goes.
+     */
+    private var said: Pair<Tab, Long>? = null
+
+    /**
+     * 3.2.2: [t]'s page has a previous or a next track to go to (a playlist), as far as the page
+     * says: what [previous] and [next] go by, and which buttons picture-in-picture's small window
+     * shows (PictureInPicture).
+     */
+    fun offersPrevious(t: Tab): Boolean = tab === t && features and org.mozilla.geckoview.MediaSession.Feature.PREVIOUS_TRACK != 0L
+
+    fun offersNext(t: Tab): Boolean = tab === t && features and org.mozilla.geckoview.MediaSession.Feature.NEXT_TRACK != 0L
+
     /** The user closed the notification: it comes back when something plays again. */
     private var dismissed = false
 
@@ -487,11 +503,14 @@ object Playback {
                 artist = null
                 art = null
                 lastArt = null
-                features = 0
+                // 3.2.2: what its page said before it played counts from now.
+                features = said?.takeIf { it.first === t }?.second ?: 0
                 position = null
             }
             tab = t
             dismissed = false
+            if (said?.first === t) said = null
+            com.swiftbrowser.ui.PictureInPicture.onTracksChanged(t)
         }
         if (tab === t) PlaybackService.sync(ctx)
     }
@@ -510,7 +529,13 @@ object Playback {
     }
 
     fun onFeatures(t: Tab, f: Long) {
-        if (tab === t) features = f
+        if (tab !== t) {
+            said = t to f
+            return
+        }
+        features = f
+        // 3.2.2: the small window's Previous and Next come and go with what the page offers.
+        com.swiftbrowser.ui.PictureInPicture.onTracksChanged(t)
     }
 
     fun onPosition(ctx: Context, t: Tab, p: org.mozilla.geckoview.MediaSession.PositionState) {
@@ -523,17 +548,18 @@ object Playback {
     fun next() {
         val t = tab ?: return
         val s = t.mediaSession ?: return
-        if (features and org.mozilla.geckoview.MediaSession.Feature.NEXT_TRACK != 0L) s.nextTrack() else Helper.seekPlaying(t, 10.0)
+        if (offersNext(t)) s.nextTrack() else Helper.seekPlaying(t, 10.0)
     }
 
     fun previous() {
         val t = tab ?: return
         val s = t.mediaSession ?: return
-        if (features and org.mozilla.geckoview.MediaSession.Feature.PREVIOUS_TRACK != 0L) s.previousTrack() else Helper.seekPlaying(t, -10.0)
+        if (offersPrevious(t)) s.previousTrack() else Helper.seekPlaying(t, -10.0)
     }
 
     /** The tab's media went away (page changed, tab closed or put to sleep). */
     fun onMediaGone(ctx: Context, t: Tab) {
+        if (said?.first === t) said = null
         if (tab !== t) return
         tab = null
         title = null
@@ -543,6 +569,7 @@ object Playback {
         features = 0
         position = null
         PlaybackService.sync(ctx)
+        com.swiftbrowser.ui.PictureInPicture.onTracksChanged(t)
     }
 
     fun dismiss() {

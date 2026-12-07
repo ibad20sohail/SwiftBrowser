@@ -497,12 +497,11 @@ object Sheets {
         val levels = com.swiftbrowser.core.LiteLevel.entries
         col.addView(label(a, "All sites"))
         val globalDesc = note(a, startAll.summary)
-        col.addView(Segmented(a, levels.map { it.label }, levels.indexOf(startAll)) { i ->
+        // 3.2.2: the same ticked chips as "This site" under it (it was a pill-shaped bar: two looks
+        // for one kind of choice, a few centimetres apart).
+        col.addView(chipRow(a, levels.map { it.label }, levels.indexOf(startAll)) { i ->
             PageActions.setLiteLevel(levels[i])
             Motion.swapText(globalDesc, levels[i].summary)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(44)).apply {
-            marginStart = a.dp(24)
-            marginEnd = a.dp(24)
         })
         col.addView(globalDesc)
         if (com.swiftbrowser.engine.Power.saving) col.addView(note(a, "Saving battery: at least Medium until your phone charges."))
@@ -585,12 +584,12 @@ object Sheets {
         val levels = AdLevel.entries
         col.addView(label(a, "All sites"))
         val globalDesc = note(a, AdBlock.global.summary)
-        col.addView(Segmented(a, levels.map { it.label }, levels.indexOf(AdBlock.global)) { i ->
+        // 3.2.2: the same ticked chips as "This site" under it (it was a pill-shaped bar: two looks
+        // for one kind of choice). A tap on the one already chosen sends nothing to uBlock Origin again.
+        col.addView(chipRow(a, levels.map { it.label }, levels.indexOf(AdBlock.global)) { i ->
+            if (levels[i] == AdBlock.global) return@chipRow
             AdBlock.setGlobal(levels[i])
             Motion.swapText(globalDesc, levels[i].summary)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(44)).apply {
-            marginStart = a.dp(24)
-            marginEnd = a.dp(24)
         })
         col.addView(globalDesc)
 

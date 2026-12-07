@@ -17,9 +17,10 @@ import com.swiftbrowser.download.Downloads
 import com.swiftbrowser.tabs.TabManager
 
 /**
- * Clear browsing data (2.6): for the last hour, day, week, four weeks or all time (2.8: or chosen
+ * Delete browsing data (2.6): for the last hour, day, week, four weeks or all time (2.8: or chosen
  * dates), and what — each with what it means and (2.8) how much it takes away. The same list sets
- * what Quit clears.
+ * what Quit deletes. 3.2.2: "Delete" in every text of it, as the menus that open it say (Chrome's
+ * word); it was "Clear browsing data" with a "Clear" button under menus saying "Delete".
  */
 object ClearData {
     private const val PREF_RANGE = "clear_range"
@@ -40,7 +41,7 @@ object ClearData {
         val names = listOfNotNull(if (TABS in c) "Open tabs" else null) +
             Clearing.What.entries.filter { it.name in c }.map { it.label }
         // 3.2.1: "Menu" in words, not the old menu button's ≡ sign: the menu is Chrome's now, whatever its button shows.
-        return if (names.isEmpty()) "Menu → Quit closes Swift and clears nothing" else "Menu → Quit also clears: " + names.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }
+        return if (names.isEmpty()) "Menu → Quit closes Swift and deletes nothing" else "Menu → Quit also deletes: " + names.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }
     }
 
     /** 2.8: the days chosen last ("20261012-20261020"), kept like the other choices. */
@@ -60,7 +61,7 @@ object ClearData {
      * Asks for a time and what, then clears it. [preset] overrides what was ticked last time. A sheet
      * the height of the screen, so every choice can be seen. 2.8: or chosen dates; each row shows
      * how much it takes away (worked out off the main thread, again when the time changes), the
-     * Clear button their total, and the downloaded files of that time can go too.
+     * Delete button their total, and the downloaded files of that time can go too.
      */
     fun show(a: Activity, preset: Set<Clearing.What>? = null, done: (() -> Unit)? = null) {
         val prefs = SwiftApp.prefs
@@ -78,7 +79,7 @@ object ClearData {
         }
 
         val col = Sheets.column(a)
-        col.addView(Sheets.header(a, "Clear browsing data", if (Profiles.all().size > 1) "Profile: ${profile.name}" else null))
+        col.addView(Sheets.header(a, "Delete browsing data", if (Profiles.all().size > 1) "Profile: ${profile.name}" else null))
         // A normal gap above the time (2.8: the chips looked cut off right under the header).
         col.addView(Sheets.label(a, "Time"))
         val chooseLabel = "Choose dates…"
@@ -136,7 +137,7 @@ object ClearData {
         }
 
         fun showTotal() {
-            Motion.swapText(clearButton, total()?.let { "Clear $it" } ?: "Clear")
+            Motion.swapText(clearButton, total()?.let { "Delete $it" } ?: "Delete")
         }
 
         fun showSize(w: Clearing.What) {
@@ -191,10 +192,10 @@ object ClearData {
         }
 
         lateinit var sheet: com.google.android.material.bottomsheet.BottomSheetDialog
-        clearButton = Sheets.wideButton(a, "Clear", danger = true) {
+        clearButton = Sheets.wideButton(a, "Delete", danger = true) {
             val what = ticked.mapNotNull { n -> Clearing.What.entries.firstOrNull { it.name == n } }.toSet()
             if (what.isEmpty()) {
-                Messages.show(a, "Tick what to clear")
+                Messages.show(a, "Tick what to delete")
                 return@wideButton
             }
             val span = span()
@@ -217,7 +218,7 @@ object ClearData {
                         else -> ": " + Clearing.Range.entries[chosen].label.lowercase()
                     }
                     val n = f?.ids?.size ?: 0
-                    Messages.show(a, "Cleared$time" + (freed?.let { " · $it freed" } ?: "") + if (n == 1) ". 1 file deleted" else if (n > 1) ". ${number(n)} files deleted" else "")
+                    Messages.show(a, "Deleted$time" + (freed?.let { " · $it freed" } ?: "") + if (n == 1) ". 1 file deleted" else if (n > 1) ". ${number(n)} files deleted" else "")
                     done?.invoke()
                 }
             }
@@ -225,12 +226,12 @@ object ClearData {
             when {
                 // 3.0: everything goes only after a question (it took one tap, also from History's Clear).
                 span.isAll -> Dialogs.confirm(
-                    a, "Clear everything from all time?",
+                    a, "Delete everything from all time?",
                     "All of it goes: " + what.sortedBy { it.ordinal }.joinToString(", ") { it.label.lowercase() } +
                         (if (profiles > 1) ", in the profile ${profile.name}" else "") +
                         (if (n > 0) "; and ${if (n == 1) "1 downloaded file" else "${number(n)} downloaded files"}" else "") +
                         ". This can't be undone.",
-                    "Clear everything", danger = true,
+                    "Delete everything", danger = true,
                 ) { go() }
                 // Files can't come back: asked first.
                 n > 0 -> Dialogs.confirm(
@@ -307,7 +308,7 @@ object ClearData {
     fun chooseForQuit(a: Activity, done: () -> Unit) {
         val ticked = quitChoices().toMutableSet()
         val col = Sheets.column(a)
-        col.addView(Sheets.header(a, "When you quit", "Menu → Quit closes Swift and clears what is ticked, all of it."))
+        col.addView(Sheets.header(a, "When you quit", "Menu → Quit closes Swift and deletes what is ticked, all of it."))
         val list = column(a)
         list.addView(row(a, "Open tabs", "They close and don't come back", TABS in ticked) { on -> if (on) ticked += TABS else ticked -= TABS })
         for (w in Clearing.What.entries) {
@@ -364,7 +365,7 @@ object ClearData {
         setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 24), 0)
     }
 
-    /** 2.8: a row of Clear browsing data: its tick, its name with what it takes away on the right (in grey), and what it means. */
+    /** 2.8: a row of Delete browsing data: its tick, its name with what it takes away on the right (in grey), and what it means. */
     private class SizedRow(val view: View, val box: CheckBox, private val hint: TextView, private val size: TextView, private val title: String) {
         fun setSize(text: String) {
             Motion.swapText(size, text)

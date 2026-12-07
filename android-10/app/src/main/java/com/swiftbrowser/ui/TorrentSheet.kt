@@ -176,6 +176,9 @@ object TorrentSheet {
             added != null -> added(item)
             else -> Messages.show(a, "Added to your downloads")
         }
+        // 3.2.2: a torrent added is a download started: how it is going is a notification, which
+        // Android 13+ asks about first (once; it was asked when the Downloads screen opened).
+        if (item != null) NotificationAccess.askOnce(a)
     }
 
     private fun already(a: Activity) {

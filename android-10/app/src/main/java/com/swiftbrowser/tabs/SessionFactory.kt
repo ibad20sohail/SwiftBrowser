@@ -149,9 +149,17 @@ class TabDelegates(private val tab: Tab) :
 
     // ------------------------------------------------------------------ navigation
 
+    /** 3.2.2: whether an address the engine reports is another page's (see onLocationChange). */
+    private val pageChange = TabRules.PageChange()
+
     override fun onLocationChange(
         session: GeckoSession, url: String?, perms: MutableList<ContentPermission>, hasUserGesture: Boolean,
     ) {
+        // 3.2.2: another page took the tab over: what the page before offered (a next track of its
+        // playlist) is over, and this one says its own. Not at the start of a load: one that turns
+        // into a download, is stopped or has no page leaves the page there, still playing, and the
+        // engine doesn't say again what that page offers.
+        if (pageChange.onAddress()) Playback.onFeatures(tab, 0)
         if (url == null) return
         // 3.2.1: what the engine remembers about notifications for this page follows Site settings.
         SiteNotifications.keepInStep(perms)
@@ -294,8 +302,8 @@ class TabDelegates(private val tab: Tab) :
         tab.progress = 5
         tab.media.clear()
         tab.videoPlaying = false
-        // 3.2.2: what the page before offered (a next track) isn't the new page's: it says its own.
-        Playback.onFeatures(tab, 0)
+        // 3.2.2: see onLocationChange.
+        pageChange.onPageStart()
         // 3.0.13: a new page starts its frozen-script count again (see onSlowScript).
         slowNotices = 0
         // 3.0.4: the last page's colour stays in the address bar until this one says its own.
@@ -317,6 +325,7 @@ class TabDelegates(private val tab: Tab) :
         }
         loadErrorNote = null
         pageStartedAt = 0L
+        pageChange.onPageStop()
         tab.loading = false
         tab.progress = 100
         changed()

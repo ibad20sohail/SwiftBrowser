@@ -96,6 +96,7 @@ object Helper {
     /** A frame of [tab]'s page is gone (or no longer answers): 3.2.1: no video plays in it any more either. */
     private fun dropPort(tab: Tab, port: WebExtension.Port) {
         tab.helperPorts.remove(port)
+        if (tab.lastVideoFrame === port) tab.lastVideoFrame = null
         if (tab.videoFrames.remove(port) != null) com.swiftbrowser.ui.PictureInPicture.onVideoChanged(tab)
     }
 
@@ -105,7 +106,11 @@ object Helper {
      */
     private fun setFrameVideo(tab: Tab, port: WebExtension.Port, width: Int, height: Int) {
         val changed = when (com.swiftbrowser.ui.PipRules.picture(width, height)) {
-            com.swiftbrowser.ui.PipRules.Picture.SIZE -> tab.videoFrames.put(port, width to height) != (width to height)
+            com.swiftbrowser.ui.PipRules.Picture.SIZE -> {
+                // 3.2.2: and this is the frame to play it again once it has ended (playAgain).
+                tab.lastVideoFrame = port
+                tab.videoFrames.put(port, width to height) != (width to height)
+            }
             com.swiftbrowser.ui.PipRules.Picture.NONE -> tab.videoFrames.remove(port) != null
             null -> false
         }
@@ -177,6 +182,7 @@ object Helper {
         tab.helperPorts.clear()
         // 3.2.1: nor does any video play in a page that is gone.
         tab.videoFrames.clear()
+        tab.lastVideoFrame = null
         tabsByExtId.entries.removeAll { it.value === tab }
         mediaErrors.remove(tab.id)
     }
@@ -556,8 +562,21 @@ object Helper {
      * itself (content.js): the one it pinned, or with nothing pinned (a page in full screen itself
      * isn't, nor one that left full screen as its video ended) the one in full screen or the one
      * that played. [tab]: the one showing in the small window (PictureInPicture).
+     *
+     * Only the frame that last said a video plays in it is told ("here"), so that another frame of
+     * the page with a stopped video of its own doesn't start that too. When no such frame is known,
+     * all are told, and then a frame plays only what it has pinned or in full screen.
      */
     fun playAgain(tab: Tab) {
+        val frame = tab.lastVideoFrame
+        if (frame != null) {
+            try {
+                frame.postMessage(JSONObject().put("type", "pip-play").put("here", true))
+                return
+            } catch (_: Exception) {
+                dropPort(tab, frame)
+            }
+        }
         postToFrames(tab, JSONObject().put("type", "pip-play"))
     }
 

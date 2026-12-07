@@ -236,4 +236,49 @@ class TabRulesTest {
         assertNull(TabRules.frozenTab("", pages))
         assertNull(TabRules.frozenTab("https://youtube.com/x.js", pages + (4L to "https://youtube.com/")))
     }
+
+    @Test
+    fun aLoadThatShowsItsPageIsAnotherPage() {
+        val change = TabRules.PageChange()
+        change.onPageStart()
+        assertTrue(change.onAddress())
+        // The new page moves within itself while it still loads (a site's own address changes): the same page.
+        assertFalse(change.onAddress())
+        change.onPageStop()
+        // And after: a #place, a site that swaps its content.
+        assertFalse(change.onAddress())
+        // The same address loaded again is a new page too.
+        change.onPageStart()
+        assertTrue(change.onAddress())
+    }
+
+    @Test
+    fun aLoadThatShowsNoPageLeavesThePageThere() {
+        val change = TabRules.PageChange()
+        // A link that turns into a download, a load the user stops, an answer without a page.
+        change.onPageStart()
+        change.onPageStop()
+        // The page that stayed moves within itself later.
+        assertFalse(change.onAddress())
+        // Several of them, then a real one.
+        change.onPageStart()
+        change.onPageStop()
+        change.onPageStart()
+        change.onPageStop()
+        assertFalse(change.onAddress())
+        change.onPageStart()
+        assertTrue(change.onAddress())
+    }
+
+    @Test
+    fun aPageMovingWithinItselfIsTheSamePage() {
+        val change = TabRules.PageChange()
+        assertFalse(change.onAddress())
+        assertFalse(change.onAddress())
+        // A load that starts over before the one before showed anything: one new page.
+        change.onPageStart()
+        change.onPageStart()
+        assertTrue(change.onAddress())
+        assertFalse(change.onAddress())
+    }
 }

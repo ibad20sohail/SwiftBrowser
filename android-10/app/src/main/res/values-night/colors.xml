@@ -84,6 +84,7 @@
          the menu (and the tab grid's switch), what is behind and in the address bar's suggestions, and
          the new tab page's two round buttons. -->
     <color name="home_card_bg">@color/m3_surface_container</color>
+    <!-- 3.2.2: also the round holder behind the icons of History, Bookmarks and Downloads (ListRows.HOLDER_FILL). -->
     <color name="menu_button_bg">@color/m3_surface_container</color>
     <color name="suggest_bg">@color/m3_surface_container_high</color>
     <color name="suggest_card_bg">@color/m3_surface_container_low</color>

@@ -75,9 +75,18 @@ object ListRows {
         layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
+    /**
+     * 3.2.2: the round holder's colour: Material's "surface container" in both looks, the pale grey
+     * circle Chrome has behind each icon (the menu's round buttons have it too). It was the
+     * suggestions' card colour, which in the light look is the page's own: the icons seemed to stand
+     * there without a holder. This one shows on the page, a card and a sheet, light and dark
+     * (ListHolderColourTest), and in the dark look is within a shade of what it was.
+     */
+    val HOLDER_FILL = R.color.menu_button_bg
+
     /** The round holder, with room for an icon [iconDp] big. */
     fun holder(ctx: Context, iconDp: Int): ImageView = ImageView(ctx).apply {
-        background = Ui.circle(Ui.color(ctx, R.color.suggest_card_bg))
+        background = Ui.circle(Ui.color(ctx, HOLDER_FILL))
         val p = Ui.dp(ctx, HOLDER - iconDp) / 2
         setPadding(p, p, p, p)
         scaleType = ImageView.ScaleType.FIT_CENTER

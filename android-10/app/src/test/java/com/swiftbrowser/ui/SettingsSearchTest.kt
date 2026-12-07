@@ -10,9 +10,10 @@ class SettingsSearchTest {
     private val cookiePopups = SettingsSearch.Entry("Hide cookie pop-ups", "Hides \"Accept cookies\" notices on most sites", "cookies consent gdpr accept notices banner", "Ad blocking")
     private val vpn = SettingsSearch.Entry("VPN", "", "vpn proton wireguard country ip hide location change country", "VPN")
     private val skip = SettingsSearch.Entry("Double-tap to skip", "In full screen: double-tap a side to skip 10 seconds", "seek forward back 10 seconds hold speed 2x", "Video & downloads")
+    // 3.2.2: "Delete browsing data" (it was "Clear…"); "clear" is among its keywords, so it still finds it.
     private val clearData = SettingsSearch.Entry(
-        "Clear browsing data", "The last hour, day, week, days you choose or all of it: history, cookies, the cache and more",
-        "history cookies cache delete last hour day week time", "Storage & data",
+        "Delete browsing data", "The last hour, day, week, days you choose or all of it: history, cookies, the cache and more",
+        "history cookies cache clear delete last hour day week time", "Storage & data",
     )
     private val askDownloads = SettingsSearch.Entry("Ask before downloading", "Sites can't start a download without asking you", "confirm download", "Video & downloads")
     private val lite = SettingsSearch.Entry("Lite mode", "Plainer sites that scroll the smoothest", "smooth scrolling fast animations shadows blur", "Speed & memory")
@@ -37,6 +38,11 @@ class SettingsSearchTest {
         assertTrue(finds("clear cookies", clearData))
         assertTrue(finds("delete history", clearData))
         assertTrue(finds("cookies clear", clearData))
+        // 3.2.2: by its new name and its old one.
+        assertTrue(finds("delete browsing data", clearData))
+        assertTrue(finds("clear browsing data", clearData))
+        assertTrue(finds("clear", clearData))
+        assertTrue(finds("delete", clearData))
         assertFalse(finds("clear cookies", cookiePopups))
         assertFalse(finds("clear vpn", vpn))
     }

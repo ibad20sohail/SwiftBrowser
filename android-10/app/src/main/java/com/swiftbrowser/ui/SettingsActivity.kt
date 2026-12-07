@@ -568,7 +568,7 @@ class SettingsActivity : AppCompatActivity() {
         ).joinToString(" · ")
 
         Topic.VPN -> VpnUi.label().let { if (com.swiftbrowser.vpn.Vpn.locations().isEmpty()) "Change your country for free (Proton VPN)" else it }
-        Topic.STORAGE -> (usage?.let { "Swift uses ${UrlUtils.formatBytes(it.total)} · " } ?: "") + "Clear data · Back up"
+        Topic.STORAGE -> (usage?.let { "Swift uses ${UrlUtils.formatBytes(it.total)} · " } ?: "") + "Delete data · Back up"
         Topic.ABOUT -> "Swift ${BuildConfig.VERSION_NAME} · Updates · Problem report · Licences"
     }
 
@@ -1174,10 +1174,11 @@ class SettingsActivity : AppCompatActivity() {
             custom { storageBreakdown(refresh) }
             footer { storageNote() }
         }
-        def(Topic.STORAGE, "Clear data", "Clear browsing data", "history cookies cache delete last hour day week time") {
-            action(R.drawable.ic_delete, "Clear browsing data", { "The last hour, day, week, days you choose or all of it: history, cookies, the cache and more" }) { clearData() }
+        // 3.2.2: "Delete", as the menus and the sheet say ("clear" still finds it in the search).
+        def(Topic.STORAGE, "Delete data", "Delete browsing data", "history cookies cache clear delete last hour day week time") {
+            action(R.drawable.ic_delete, "Delete browsing data", { "The last hour, day, week, days you choose or all of it: history, cookies, the cache and more" }) { clearData() }
         }
-        def(Topic.STORAGE, "Clear data", "When you quit", "quit exit close clear on exit") {
+        def(Topic.STORAGE, "Delete data", "When you quit", "quit exit close clear delete on exit") {
             action(R.drawable.ic_quit, "When you quit", { ClearData.quitSummary() }) { ClearData.chooseForQuit(this@SettingsActivity) { refreshAll() } }
         }
         def(Topic.STORAGE, "Free up space", "Clear the cache", "cache files space pictures") {
@@ -2605,6 +2606,8 @@ class SettingsActivity : AppCompatActivity() {
                         .setPositiveButton("Download") { _, _ ->
                             val item = Downloads.startUrl(Profiles.currentId, r.apkUrl, r.apkName, "application/vnd.android.package-archive", emptyMap(), null)
                             Updates.downloadId = item.id
+                            // 3.2.2: a download starting here asks about notifications too (Android 13+, once).
+                            NotificationAccess.askOnce(this)
                             snack("Downloading Swift ${r.version}… Android asks to install it when it's done.")
                         }
                         .setNegativeButton("Later", null)

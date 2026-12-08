@@ -281,7 +281,9 @@ object AppMenu {
     private fun entries(a: MainActivity, tab: Tab, rows: List<MenuRows.Row?>): List<ChromeMenu.Entry> = rows.map { row ->
         if (row == null) ChromeMenu.Divider
         // 3.2.3: Desktop site flips in place, the menu staying open over the page as it switches.
-        else ChromeMenu.Item(row.icon, row.label, row.enabled, row.checked, toggles = row.action == MenuRows.Action.DESKTOP) { run(a, tab, row.action) }
+        else ChromeMenu.Item(row.icon, row.label, row.enabled, row.checked, toggles = row.action == MenuRows.Action.DESKTOP,
+            opensSheet = row.action == MenuRows.Action.SLEEP,
+        ) { run(a, tab, row.action) }
     }
 
     /** An incognito tab's menu is dark grey in the light look too, as its address bar is. */

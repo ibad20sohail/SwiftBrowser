@@ -45,6 +45,8 @@ object ChromeMenu {
         val enabled: Boolean = true,
         val checked: Boolean? = null,
         val toggles: Boolean = false,
+        /** 3.2.4: the row's tick box only shows a state and the row opens a sheet (Sleep timer): no switch's tick is felt. */
+        val opensSheet: Boolean = false,
         /** 3.2.4: a page's address: its site's icon shows in place of [icon] when Swift has one. */
         val page: String? = null,
         val onClick: () -> Unit,
@@ -380,7 +382,7 @@ object ChromeMenu {
             } else {
                 setOnClickListener {
                     // 3.2.4: a tick box row flips its setting as the menu goes: felt as a switch is.
-                    if (start != null && open) Haptics.toggle(this, !start)
+                    if (start != null && !item.opensSheet && open) Haptics.toggle(this, !start)
                     pick(item.onClick)
                 }
             }

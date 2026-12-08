@@ -2738,7 +2738,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val actions = listOf(
             Sheets.Action(R.drawable.ic_add, "New tab", primary = true) { TabManager.newTab(incognito = false) },
             Sheets.Action(R.drawable.ic_incognito, "Incognito tab", primary = true) { TabManager.newTab(incognito = true) },
-            Sheets.Action(R.drawable.ic_reopen, "Recent tabs", primary = true) { Sheets.recentlyClosed(this) },
+            Sheets.Action(R.drawable.ic_reopen, "Recent tabs", primary = true) { openList(RecentTabsActivity::class.java) },
             Sheets.Action(R.drawable.ic_close, "Close tab", primary = true, danger = true) { TabManager.close(tab, undoable = true) },
         )
         Sheets.actions(this, "Tabs", "${TabManager.tabs.count { it.incognito == tab.incognito }} open", actions)

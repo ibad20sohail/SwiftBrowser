@@ -2,10 +2,12 @@
     android:width="24dp"
     android:height="24dp"
     android:tint="?attr/colorControlNormal"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- 3.2.2: Material Icons "build", for the menu's "More tools". -->
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M22.7,19l-9.1,-9.1c0.9,-2.3 0.4,-5 -1.5,-6.9 -2,-2 -5,-2.4 -7.4,-1.3L9,6 6,9 1.6,4.7C0.4,7.1 0.9,10.1 2.9,12.1c1.9,1.9 4.6,2.4 6.9,1.5l9.1,9.1c0.4,0.4 1,0.4 1.4,0l2.3,-2.3c0.5,-0.4 0.5,-1.1 0.1,-1.4z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <!-- 3.2.3: Material Symbols Rounded "build", outlined, for the menu's "More tools" (it was Material Icons' own, drawn unlike Swift's other icons). -->
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M269.5,-764Q254,-779.5 273.1,-790.4A236,236 0 0,1 610.4,-528.8Q603.3,-503.7 621.7,-485.4L807.1,-300A104,104 0 0,1 660,-152.9L474.6,-338.3Q456.3,-356.7 431.2,-349.6A236,236 0 0,1 169.6,-686.9Q180.5,-706 196,-690.5L314.9,-571.5Q322,-564.4 329.1,-571.5L388.5,-630.9Q395.6,-638 388.5,-645.1ZM513.8,-488.6A162,162 0 0,0 529.3,-643Q521.4,-659.1 508.6,-646.4L313.6,-451.4Q300.9,-438.6 317,-430.7A162,162 0 0,0 471.4,-446.2L712.3,-205.2A30,30 0 0,0 754.8,-247.7Z" />
+    </group>
 </vector>

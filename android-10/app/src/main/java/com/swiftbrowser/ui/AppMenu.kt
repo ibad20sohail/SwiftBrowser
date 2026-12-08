@@ -308,7 +308,7 @@ object AppMenu {
             MenuRows.Action.SITE -> UrlUtils.site(tab.url)?.let { Sheets.siteSettings(a, it, tab) }
             MenuRows.Action.DOWNLOADS -> a.openDownloads()
             MenuRows.Action.BOOKMARKS -> a.openList(BookmarksActivity::class.java)
-            MenuRows.Action.RECENT_TABS -> Sheets.recentlyClosed(a)
+            MenuRows.Action.RECENT_TABS -> a.openList(RecentTabsActivity::class.java)
             MenuRows.Action.ZOOM -> Sheets.textSize(a, tab)
             MenuRows.Action.SHARE -> a.share(tab.url)
             MenuRows.Action.FIND -> a.openFind()

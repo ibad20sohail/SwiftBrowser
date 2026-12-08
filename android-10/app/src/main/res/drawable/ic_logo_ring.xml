@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.2.3: Swift's logo in the app: the app icon's ring and dot on nothing (no circle behind it), always in
+     its own violet, coral and teal: the accent colour doesn't change it (Ui.logo). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="60"
+    android:viewportHeight="60">
+    <group android:translateX="-24" android:translateY="-24">
+        <path android:strokeColor="#FF6750D8" android:strokeWidth="10.5" android:strokeLineCap="round" android:pathData="M38.57,35.61 A24.0,24.0 0 0,1 77.48,49.01" />
+        <path android:strokeColor="#FFFF7A59" android:strokeWidth="10.5" android:strokeLineCap="round" android:pathData="M76.25,62.99 A24.0,24.0 0 0,1 48.19,77.29" />
+        <path android:strokeColor="#FF12B3A8" android:strokeWidth="10.5" android:strokeLineCap="round" android:pathData="M36.16,70.06 A24.0,24.0 0 0,1 30.93,47.38" />
+        <path android:fillColor="#FF6750D8" android:pathData="M54.0,54.0 m-10.5,0 a10.5,10.5 0 1,0 21.0,0 a10.5,10.5 0 1,0 -21.0,0" />
+    </group>
+</vector>

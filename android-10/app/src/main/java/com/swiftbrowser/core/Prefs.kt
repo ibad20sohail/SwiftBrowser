@@ -158,7 +158,7 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit { putInt(DARK_BG_CUSTOM, v) }
 
     var adLevel: AdLevel
-        get() = AdLevel.fromKey(sp.getString(AD_LEVEL, AdLevel.HIGH.key))
+        get() = AdLevel.fromKey(sp.getString(AD_LEVEL, AdLevel.BALANCED.key))
         set(v) = sp.edit { putString(AD_LEVEL, v.key) }
 
 

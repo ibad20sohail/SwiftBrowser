@@ -612,32 +612,11 @@ object Ui {
         }
 
     /**
-     * Swift's logo in the accent colour (2.3): the white mark (Swift for Android 10: logo 2B's globe
-     * and orbit) on a circle (2.8, round like the app icon) with a soft diagonal gradient of the accent.
-     * Blue (the default) is exactly the blue of Android's start screen (splash_logo), so nothing changes
-     * colour when Swift starts.
+     * Swift's logo. 3.2.3: the app icon's ring and dot, in their own colours on nothing: no longer a
+     * circle in the accent colour with a white mark (2.3), so the logo is the same wherever it shows
+     * and whatever colours are chosen, as Android's start screen draws it (splash_logo).
      */
-    fun logo(ctx: Context): Drawable {
-        val accent = Looks.accent
-        val colors = if (accent == Accent.PHONE) {
-            // 3.2.1: the phone's own accent: the two colours Android's start screen draws the logo in too (splash_logo).
-            intArrayOf(ContextCompat.getColor(ctx, R.color.logo_start), ContextCompat.getColor(ctx, R.color.logo_end))
-        } else if (accent == Accent.BLUE) {
-            intArrayOf(0xFF5A97FF.toInt(), 0xFF1542C2.toInt())
-        } else {
-            // A very light colour of your own is deepened a little, so the white mark stays clear.
-            var seed = accent.seedColor or 0xFF000000.toInt()
-            var i = 0
-            while (Color.luminance(seed) > 0.3f && i++ < 20) seed = Tones.mix(seed, Color.BLACK, 0.08)
-            intArrayOf(Tones.mix(seed, Color.WHITE, 0.24), Tones.mix(seed, Color.BLACK, 0.22))
-        }
-        val size = dp(ctx, 48)
-        val circle = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
-            shape = GradientDrawable.OVAL
-            setSize(size, size)
-        }
-        return android.graphics.drawable.LayerDrawable(arrayOf(circle, ContextCompat.getDrawable(ctx, R.drawable.ic_logo_mark)!!))
-    }
+    fun logo(ctx: Context): Drawable = ContextCompat.getDrawable(ctx, R.drawable.ic_logo_ring)!!.mutate()
 
     fun circle(fill: Int): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.OVAL

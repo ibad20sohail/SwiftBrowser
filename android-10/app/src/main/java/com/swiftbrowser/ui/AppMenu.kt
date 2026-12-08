@@ -6,16 +6,12 @@ import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.adblock.AdBlock
 import com.swiftbrowser.adblock.AdLevel
 import com.swiftbrowser.core.L
-import com.swiftbrowser.core.LiteLevel
-import com.swiftbrowser.core.SiteSettings
 import com.swiftbrowser.core.UrlUtils
-import com.swiftbrowser.engine.Power
 import com.swiftbrowser.media.Helper
 import com.swiftbrowser.media.SleepTimer
 import com.swiftbrowser.tabs.Tab
 import com.swiftbrowser.tabs.TabManager
 import com.swiftbrowser.tabs.TabRules
-import com.swiftbrowser.vpn.Vpn
 import java.lang.ref.WeakReference
 
 /**
@@ -35,16 +31,16 @@ object MenuRows {
     enum class Action {
         BACK, FORWARD, BOOKMARK, DOWNLOAD, REFRESH, STOP,
         NEW_TAB, INCOGNITO_TAB, GROUP,
-        HISTORY, CLEAR_DATA, SITE,
+        HISTORY, SITE,
         DOWNLOADS, BOOKMARKS, RECENT_TABS,
         ZOOM,
-        SHARE, FIND, TRANSLATE, LISTEN, READER, HOME_SCREEN, DESKTOP,
-        RELOAD_TO_BLOCK, AD_BLOCKING, LITE, VPN, MORE,
+        SHARE, FIND, TRANSLATE, READER, DESKTOP,
+        MORE,
         DARK, FULL_SCREEN,
         SAVE, HIDE_AD, COPY, PAGE_QR, SCAN,
         MUTE, SPEED, SLEEP,
         CLOSE_ALL, QUIT,
-        SETTINGS, HELP,
+        SETTINGS,
     }
 
     /** What the tab's address is: none (a new tab), a website's, reader view's, or anything else (a file, a page of the engine's own). */
@@ -76,13 +72,8 @@ object MenuRows {
         val muted: Boolean = false,
         /** There is a group to choose (another one, or the tab's own to leave): the group picker opens. */
         val groups: Boolean = false,
-        /** Ad blocking is on for the page's site, and for all sites (only then can a part of a page be hidden). */
-        val adBlocking: Boolean = true,
+        /** Ad blocking is on for all sites (only then can a part of a page be hidden). */
         val adBlocker: Boolean = true,
-        /** The page loaded before the ad blocker was ready: loading it again blocks its ads. */
-        val unfiltered: Boolean = false,
-        val lite: Boolean = false,
-        val vpn: Boolean = false,
         val dark: Boolean = false,
         val fullScreen: Boolean = false,
         val sleepTimer: Boolean = false,
@@ -128,15 +119,19 @@ object MenuRows {
         )
     }
 
-    /** The rows from top to bottom, [DIVIDER] between their groups. */
-    fun rows(s: State): List<Row?> = buildList {
+    /**
+     * The rows from top to bottom, [DIVIDER] between their groups. 3.2.3: on the new tab page the rows
+     * that need a page aren't there at all (they were dimmed: eight grey rows); Ad blocking and the VPN
+     * moved to the new tab page's buttons, Lite mode to Settings, and Delete browsing data, Listen to
+     * this page, Add to Home screen and Help went (History, reader view, Settings → About have them).
+     */
+    fun rows(s: State): List<Row?> = tidy(s, buildList {
         // Chrome's rows, in Chrome's order and groups, in Chrome's words where Swift does the same thing.
         add(Row(Action.NEW_TAB, R.drawable.ic_new_tab_box, "New tab"))
         add(Row(Action.INCOGNITO_TAB, R.drawable.ic_incognito, "New Incognito tab"))
         add(Row(Action.GROUP, R.drawable.ic_tab_group, if (s.groups) "Add tab to group" else "Add tab to new group"))
         add(DIVIDER)
         add(Row(Action.HISTORY, R.drawable.ic_history, "History"))
-        add(Row(Action.CLEAR_DATA, R.drawable.ic_delete, "Delete browsing data"))
         add(Row(Action.SITE, R.drawable.ic_tune, "Site controls", enabled = s.web && s.site))
         add(DIVIDER)
         add(Row(Action.DOWNLOADS, R.drawable.ic_download_done, "Downloads"))
@@ -148,31 +143,35 @@ object MenuRows {
         add(Row(Action.SHARE, R.drawable.ic_share, "Share…", enabled = s.web))
         add(Row(Action.FIND, R.drawable.ic_find, "Find in page", enabled = s.page))
         add(Row(Action.TRANSLATE, R.drawable.ic_translate, "Translate…", enabled = s.web && s.page))
-        add(Row(Action.LISTEN, R.drawable.ic_play_circle, "Listen to this page", enabled = s.article))
         add(Row(Action.READER, R.drawable.ic_article, if (s.reader) "Hide Reading mode" else "Show Reading mode", enabled = s.article))
-        add(Row(Action.HOME_SCREEN, R.drawable.ic_home_add, "Add to Home screen", enabled = s.web))
         add(Row(Action.DESKTOP, R.drawable.ic_desktop, "Desktop site", enabled = !s.home, checked = s.desktop))
         add(DIVIDER)
-        // Swift's own three, the most used first. What is on or off has a tick box; its row opens its levels.
-        if (s.web && s.unfiltered) {
-            add(Row(Action.RELOAD_TO_BLOCK, R.drawable.ic_shield, "Reload to block ads"))
-        } else {
-            add(Row(Action.AD_BLOCKING, R.drawable.ic_shield, "Ad blocking", checked = s.adBlocking))
-        }
-        add(Row(Action.LITE, R.drawable.ic_lite, "Lite mode", checked = s.lite))
-        add(Row(Action.VPN, R.drawable.ic_vpn, "VPN", checked = s.vpn))
         // 3.2.2: everything else of Swift's own, in a menu of its own ([more]).
         add(Row(Action.MORE, R.drawable.ic_more_tools, "More tools"))
         add(DIVIDER)
         add(Row(Action.SETTINGS, R.drawable.ic_settings, "Settings"))
-        add(Row(Action.HELP, R.drawable.ic_help, "Help and feedback"))
+    })
+
+    /**
+     * 3.2.3: on the new tab page, the rows that can't be used there go (elsewhere they stay, dimmed, as
+     * in Chrome); then no hairline is left at either end or next to another one.
+     */
+    private fun tidy(s: State, rows: List<Row?>): List<Row?> {
+        val kept = if (s.home) rows.filter { it == null || it.enabled } else rows
+        val out = ArrayList<Row?>()
+        for (r in kept) {
+            if (r == null && (out.isEmpty() || out.last() == null)) continue
+            out += r
+        }
+        if (out.isNotEmpty() && out.last() == null) out.removeAt(out.size - 1)
+        return out
     }
 
     /**
      * 3.2.2: the rows of the menu "More tools" opens, [DIVIDER] between their groups: the look, what
      * can be done with the page, what plays, and leaving.
      */
-    fun more(s: State): List<Row?> = buildList {
+    fun more(s: State): List<Row?> = tidy(s, buildList {
         add(Row(Action.DARK, R.drawable.ic_dark, "Dark mode", checked = s.dark))
         add(Row(Action.FULL_SCREEN, R.drawable.ic_fullscreen, "Full screen", checked = s.fullScreen))
         add(DIVIDER)
@@ -190,7 +189,7 @@ object MenuRows {
         add(DIVIDER)
         add(Row(Action.CLOSE_ALL, R.drawable.ic_close, if (s.incognito) "Close Incognito tabs" else "Close all tabs"))
         add(Row(Action.QUIT, R.drawable.ic_quit, "Quit"))
-    }
+    })
 }
 
 /**
@@ -245,9 +244,6 @@ object AppMenu {
     private fun state(a: MainActivity, tab: Tab): MenuRows.State {
         val prefs = SwiftApp.prefs
         val site = UrlUtils.site(tab.url)
-        val level = AdBlock.levelFor(tab.url)
-        // Lite mode's level here: this site's own or the one for all sites (at least Medium while saving battery).
-        val lite = LiteLevel.effective(prefs.liteLevel, SiteSettings.liteLevel(site), Power.saving)
         val web = UrlUtils.isHttp(tab.url)
         return MenuRows.State(
             home = tab.showsHome,
@@ -270,12 +266,7 @@ object AppMenu {
             muted = tab.muted,
             // As Sheets.chooseGroup decides: with no group to choose, it makes a new one straight away.
             groups = tab.groupId != null || TabManager.groupsFor(tab.incognito, tab.profileId).isNotEmpty(),
-            adBlocking = level != AdLevel.OFF,
             adBlocker = AdBlock.global != AdLevel.OFF,
-            // uBlock Origin's "!" is no count: the page loaded before it could filter it.
-            unfiltered = tab.badge == "!" && level != AdLevel.OFF,
-            lite = lite != LiteLevel.OFF,
-            vpn = Vpn.state == Vpn.State.ON,
             dark = prefs.darkMode,
             fullScreen = prefs.fullScreen,
             sleepTimer = SleepTimer.label() != null,
@@ -313,7 +304,6 @@ object AppMenu {
             MenuRows.Action.INCOGNITO_TAB -> TabManager.newTab(incognito = true)
             MenuRows.Action.GROUP -> Sheets.chooseGroup(a, tab)
             MenuRows.Action.HISTORY -> a.openList(HistoryActivity::class.java)
-            MenuRows.Action.CLEAR_DATA -> ClearData.show(a)
             // The site's own settings, as the icon in front of the address opens them.
             MenuRows.Action.SITE -> UrlUtils.site(tab.url)?.let { Sheets.siteSettings(a, it, tab) }
             MenuRows.Action.DOWNLOADS -> a.openDownloads()
@@ -323,15 +313,9 @@ object AppMenu {
             MenuRows.Action.SHARE -> a.share(tab.url)
             MenuRows.Action.FIND -> a.openFind()
             MenuRows.Action.TRANSLATE -> Translate.sheet(a, tab)
-            MenuRows.Action.LISTEN -> PageActions.listen(a, tab)
             MenuRows.Action.READER -> PageActions.reader(a, tab)
-            MenuRows.Action.HOME_SCREEN -> PageActions.addToHomeScreen(a, tab)
             MenuRows.Action.DESKTOP -> TabManager.setDesktop(tab, !tab.desktop)
 
-            MenuRows.Action.RELOAD_TO_BLOCK -> TabManager.reload(tab)
-            MenuRows.Action.AD_BLOCKING -> Sheets.shield(a)
-            MenuRows.Action.LITE -> Sheets.lite(a)
-            MenuRows.Action.VPN -> a.showVpnSheet()
             MenuRows.Action.MORE -> showMore(a, tab)
             // The screen is made again in the other look, under a picture of this one that fades away
             // (ThemeFade): taken once the menu has gone, or the menu would stay on show in that picture.
@@ -359,8 +343,6 @@ object AppMenu {
             MenuRows.Action.QUIT -> ClearData.quit(a)
 
             MenuRows.Action.SETTINGS -> a.openList(SettingsActivity::class.java)
-            // About Swift, where the problem report is; Back returns to the page.
-            MenuRows.Action.HELP -> a.openSettings("ABOUT", only = true)
         }
     }
 

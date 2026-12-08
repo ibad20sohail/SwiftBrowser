@@ -25,7 +25,7 @@ object Clearing {
         DOWNLOADS("Downloads list", "The files themselves stay"),
         PLACES("Where you left off", "Videos and articles in Continue"),
         SITE_SETTINGS("Site settings", "Desktop version, text size, location, notifications, ad blocking"),
-        PASSWORDS("Saved passwords", "Sign-ins Swift fills in for you"),
+        // 3.2.5: no "Saved passwords": Google Password Manager keeps them, not Swift.
     }
 
     enum class Range(val label: String, val ms: Long) {
@@ -159,7 +159,6 @@ object Clearing {
                 for (s in (if (all) emptySet() else sites)) asked += storage.clearDataFromBaseDomain(s, StorageController.ClearFlags.PERMISSIONS)
                 if (all) asked += storage.clearData(StorageController.ClearFlags.PERMISSIONS)
             }
-            if (What.PASSWORDS in what) Passwords.clearSince(profileId, since, until)
             for (r in asked) {
                 try {
                     r.poll(15_000)

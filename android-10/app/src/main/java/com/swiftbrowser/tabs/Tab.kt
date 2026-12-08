@@ -279,9 +279,6 @@ interface BrowserUi {
     fun requestAndroidPermissions(permissions: Array<String>, callback: (Boolean) -> Unit)
     fun showExtensionPopup(session: GeckoSession)
 
-    /** Who keeps the passwords changed: the page view takes part in Android's autofill, or not (GooglePasswords). */
-    fun applyAutofill() {}
-
     /** The page scrolled; [scrollY] is in screen pixels, [byUser] when the user scrolled it. */
     fun onPageScroll(tab: Tab, scrollY: Float, byUser: Boolean)
 

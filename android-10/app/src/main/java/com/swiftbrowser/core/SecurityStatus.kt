@@ -22,9 +22,6 @@ object SecurityStatus {
         val secureDns: String,
         val httpsOnly: Boolean,
         val saferBrowsing: Boolean,
-        /** Passwords saved for this profile; null when the keystore couldn't be read. */
-        val passwords: Int?,
-        val offerPasswords: Boolean,
         val vpn: Vpn,
         val vpnServer: String?,
         /** Sites allowed to use the location without asking. */
@@ -64,12 +61,7 @@ object SecurityStatus {
         } else {
             Line("Safer browsing", State.OFF, "Websites run at full speed.")
         }
-        out += when {
-            i.passwords == null -> Line("Saved passwords", State.ON, "Swift couldn't check them just now.")
-            i.passwords > 0 -> Line("Saved passwords", State.ON, "${i.passwords} for this profile, locked safely by Android.")
-            i.offerPasswords -> Line("Saved passwords", State.ON, "None yet; Swift offers to save them, locked safely by Android.")
-            else -> Line("Saved passwords", State.OFF, "Swift doesn't offer to save passwords.")
-        }
+        // 3.2.5: no "Saved passwords" line: Google Password Manager keeps them, not Swift.
         out += when (i.vpn) {
             Vpn.ON -> Line("VPN", State.CHECKED, "On${i.vpnServer?.let { " through $it" } ?: ""}: connected and working.")
             Vpn.CONNECTING -> Line("VPN", State.ON, "Connecting…")

@@ -92,8 +92,9 @@ object BackupSettings {
         "torrent_battery_pause" to BOOLEAN, "torrent_extra_trackers" to BOOLEAN, "torrent_encrypted_only" to BOOLEAN,
         // Privacy & security
         "https_only" to BOOLEAN, "secure_dns" to STRING,
-        "safer_browsing" to BOOLEAN, "passwords_with_google" to BOOLEAN,
-        // Whether Swift offers to save addresses (the addresses themselves travel with the passwords, locked).
+        // 3.2.5: no "passwords_with_google": Google Password Manager is the only one.
+        "safer_browsing" to BOOLEAN,
+        // Whether Swift offers to save addresses (the addresses themselves travel locked, with the sign-ins).
         "address_offer" to BOOLEAN,
         // Per-site settings (lists of sites; text sizes as "site=size")
         "site_desktop" to SET, "site_autoplay" to SET, "site_location_allow" to SET, "site_location_block" to SET,
@@ -115,8 +116,7 @@ object BackupSettings {
 
     /**
      * Never in a backup, even if listed by mistake: the Private folder (its PIN check, tries and
-     * files), sign-ins and passwords, the VPN (its locations hold private keys). Swift for Android 10:
-     * "password_", not "password", so the choice of who saves passwords ("passwords_with_google") travels.
+     * files), sign-ins and passwords, the VPN (its locations hold private keys).
      */
     private val NEVER = listOf("files_private_", "login_", "password_", "vpn_")
 

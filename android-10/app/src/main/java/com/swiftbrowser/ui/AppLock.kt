@@ -42,14 +42,14 @@ import java.util.WeakHashMap
 /**
  * 3.2.1: Swift behind the phone's own lock (Settings → Privacy & security → Lock). Android's own
  * question asks: a fingerprint or a face, or the phone's PIN, pattern or password. Swift only hears
- * "yes" or "no". Three settings, all off at first; LockRules says when each one locks:
+ * "yes" or "no". Two settings, both off at first (3.2.5: "Lock saved passwords" went with Swift's
+ * own passwords); LockRules says when each one locks:
  *  - "Lock Swift": every screen of Swift's is covered when Swift starts, or comes back after more
  *    than a minute away, until it is unlocked.
  *  - "Lock incognito tabs when you leave Swift": after any time away the browser is covered while an
  *    incognito tab, or the tab grid's incognito side, is on it. "See other tabs" leaves them locked.
  *    A locked tab's page is also kept out of the page view ([hides]), so none of it can show.
- *  - "Lock saved passwords": asked before they show ([forPasswords]).
- * Changing any of the three asks first ([change]).
+ * Changing either asks first ([change]).
  *
  * "Leaving Swift" is none of its screens being started any more. What is locked is kept here, for
  * the whole app, so a screen made again (the phone turned, new colours) is as locked as the one
@@ -86,7 +86,7 @@ object AppLock {
     /** Swift's own dialogs and sheets on show (they all come through Immersive.show). */
     private val dialogs = ArrayList<WeakReference<Dialog>>()
 
-    /** Android's question on show (one at a time): for a cover, a switch in Settings or the saved passwords. */
+    /** Android's question on show (one at a time): for a cover or a switch in Settings. */
     private class Question(val activity: Activity, val cover: Cover?, val since: Long, val done: (Boolean, CharSequence?) -> Unit) {
         val signal = CancellationSignal()
     }
@@ -604,7 +604,7 @@ object AppLock {
         if (a != null) covers[a]?.hide(d)
     }
 
-    // ------------------------------------------------------------------ Settings and the saved passwords
+    // ------------------------------------------------------------------ Settings
 
     /**
      * A lock's switch in Settings was tapped ([what]: its name, [on]: what it would become): [apply]
@@ -640,19 +640,6 @@ object AppLock {
             followInBrowser()
         }
         showAll()
-    }
-
-    /**
-     * "Lock saved passwords": asks, then [then] once unlocked (closed, the passwords don't open).
-     * False when the setting is off or the phone has no screen lock: Settings' own check from before
-     * 3.2.1 goes on as it was.
-     */
-    fun forPasswords(a: Activity, then: () -> Unit): Boolean {
-        if (!SwiftApp.prefs.lockPasswords || !hasScreenLock()) return false
-        ask(a, "Saved passwords", "Confirm it's you to see them", null) { ok, why ->
-            if (ok) then() else if (why != null && !a.isFinishing) Messages.show(a, why, long = true)
-        }
-        return true
     }
 
     // ------------------------------------------------------------------ Android's question

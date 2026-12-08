@@ -299,7 +299,7 @@ class CustomTabActivity : AppCompatActivity() {
         val session = keptSession ?: newSession(address)
         setDelegates(session)
         // Android's autofill (Google Password Manager) as in a tab, set before the page is in the view.
-        gecko.setAutofillEnabled(GooglePasswords.autofill(SwiftApp.prefs.passwordsWithGoogle, incognito = false))
+        gecko.setAutofillEnabled(GooglePasswords.autofill(incognito = false))
         // Swift's page colour until a new page has drawn (not the engine's own, white in the dark look too).
         if (keptSession == null) gecko.coverUntilFirstPaint(color(R.color.page_bg))
         gecko.setSession(session)

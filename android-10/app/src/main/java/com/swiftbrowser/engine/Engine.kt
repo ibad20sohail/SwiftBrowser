@@ -82,7 +82,9 @@ object Engine {
             .consoleOutput(BuildConfig.DEBUG)
             .remoteDebuggingEnabled(BuildConfig.DEBUG)
             .lowMemoryDetection(true)
-            .loginAutofillEnabled(prefs.offerPasswords || prefs.passwordsWithGoogle)
+            // 3.2.5: on, as with Google Password Manager before: the engine finds the sign-in forms that
+            // Android's autofill hands to Google. Swift itself hands the engine no passwords.
+            .loginAutofillEnabled(true)
             .configFilePath(startupConfig)
             // Engine crashes are noted (in a process of their own) for the problem report.
             .crashHandler(CrashReportService::class.java)
@@ -111,24 +113,14 @@ object Engine {
             Diagnostics.markCleanExit()
             Process.killProcess(Process.myPid())
         }
-        // Saved passwords (2.6): the engine asks for a site's sign-ins and hands over new ones to keep.
-        // With Google Password Manager (GooglePasswords) it gets none of Swift's, and Swift keeps none.
+        // 3.2.5: Google Password Manager keeps the passwords (GooglePasswords): the engine is handed none
+        // of Swift's and Swift keeps none it would hand over, so only the addresses are answered here.
         runtime.autocompleteStorageDelegate = object : org.mozilla.geckoview.Autocomplete.StorageDelegate {
             override fun onLoginFetch(domain: String): GeckoResult<Array<org.mozilla.geckoview.Autocomplete.LoginEntry>> =
-                if (prefs.passwordsWithGoogle) GeckoResult.fromValue(emptyArray()) else loginsFor(domain)
+                GeckoResult.fromValue(emptyArray())
 
             override fun onLoginFetch(): GeckoResult<Array<org.mozilla.geckoview.Autocomplete.LoginEntry>> =
-                if (prefs.passwordsWithGoogle) GeckoResult.fromValue(emptyArray()) else loginsFor(null)
-
-            override fun onLoginSave(login: org.mozilla.geckoview.Autocomplete.LoginEntry) {
-                if (prefs.passwordsWithGoogle) return
-                loginIo.execute { com.swiftbrowser.core.Passwords.save(login) }
-            }
-
-            override fun onLoginUsed(login: org.mozilla.geckoview.Autocomplete.LoginEntry, usedFields: Int) {
-                if (prefs.passwordsWithGoogle) return
-                loginIo.execute { com.swiftbrowser.core.Passwords.used(login) }
-            }
+                GeckoResult.fromValue(emptyArray())
 
             // 3.0.11: saved addresses for forms (Prompts shows the pick). GeckoView 143 never hands one
             // over to save (its onAddressSave is only called by its own tests): AddressesUi asks.
@@ -150,21 +142,6 @@ object Engine {
     }
 
     private val loginIo = java.util.concurrent.Executors.newSingleThreadExecutor()
-
-    /** A site's saved sign-ins, read off the main thread. */
-    private fun loginsFor(domain: String?): GeckoResult<Array<org.mozilla.geckoview.Autocomplete.LoginEntry>> {
-        val result = GeckoResult<Array<org.mozilla.geckoview.Autocomplete.LoginEntry>>()
-        loginIo.execute {
-            val entries = try {
-                com.swiftbrowser.core.Passwords.entries(domain)
-            } catch (e: Exception) {
-                L.w("Couldn't read saved passwords", e)
-                emptyArray()
-            }
-            result.complete(entries)
-        }
-        return result
-    }
 
     /**
      * 3.0.11: the current profile's addresses, read off the main thread. None while an incognito tab
@@ -238,15 +215,15 @@ object Engine {
     /**
      * 3.0.11: forms. Saved addresses fill in for every country: "detect" kept them to eight (by the
      * engine's guess of the region), "on" is all of them. The engine's own "save this address?"
-     * can't ask through GeckoView 143, so Swift asks itself (AddressesUi). And a strong password
-     * offered on sign-up forms (Prompts), as the engine's defaults have it, set so it stays so.
+     * can't ask through GeckoView 143, so Swift asks itself (AddressesUi). 3.2.5: the engine no longer
+     * makes up strong passwords: its suggestion was saved in Swift's own passwords, which are gone
+     * (Google Password Manager keeps them).
      */
     private fun formPrefs() = listOf<SetGeckoPreference<*>>(
         SetGeckoPreference.setStringPref("extensions.formautofill.addresses.supported", "on", BRANCH),
         SetGeckoPreference.setBoolPref("extensions.formautofill.addresses.enabled", true, BRANCH),
         SetGeckoPreference.setBoolPref("extensions.formautofill.addresses.capture.enabled", false, BRANCH),
-        SetGeckoPreference.setBoolPref("signon.generation.available", true, BRANCH),
-        SetGeckoPreference.setBoolPref("signon.generation.enabled", true, BRANCH),
+        SetGeckoPreference.setBoolPref("signon.generation.enabled", false, BRANCH),
     )
 
     /**
@@ -471,12 +448,6 @@ object Engine {
             // so a lookalike ("аpple.com" with a Cyrillic а) can't pass for the real site.
             SetGeckoPreference.setBoolPref("network.IDN_show_punycode", true, BRANCH),
         )
-    }
-
-    /** Who keeps the passwords changed (Settings): the engine's own sign-in filling, and the page view's autofill. */
-    fun applyPasswordMode() {
-        runtime.settings.setLoginAutofillEnabled(prefs.offerPasswords || prefs.passwordsWithGoogle)
-        TabManager.ui?.applyAutofill()
     }
 
     fun applyPrivacyPrefs() {

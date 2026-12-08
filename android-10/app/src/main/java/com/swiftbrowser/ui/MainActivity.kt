@@ -579,7 +579,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         showDownloadRing()
         Downloads.all().filter { VpnUi.isSetupFile(it) }.mapTo(setupFilesSeen) { it.id }
         Downloads.addListener(setupFileListener)
-        Downloads.all().filter { chromeFileKind(it) != null }.mapTo(chromeFilesSeen) { it.id }
+        Downloads.all().filter { isTakeout(it) }.mapTo(chromeFilesSeen) { it.id }
         Downloads.addListener(chromeFileListener)
         built = true
         SwiftApp.browserBuilt = true
@@ -977,29 +977,22 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** Setup files (.conf) already finished: each new one is offered as a VPN location once. */
     /**
-     * 3.0.11: Google Takeout's .zip (named takeout-….zip) or a passwords export (a .csv with "password"
-     * in its name, as Google's and Chrome's are) finished downloading: offered to bring into Swift, once.
+     * 3.0.11: Google Takeout's .zip (named takeout-….zip) finished downloading: offered to bring into
+     * Swift, once. 3.2.5: a passwords .csv no longer is (Google Password Manager keeps passwords).
      */
     private val chromeFilesSeen = HashSet<Long>()
     private val chromeFileListener: () -> Unit = {
         for (d in Downloads.all()) {
-            val kind = chromeFileKind(d) ?: continue
-            if (!chromeFilesSeen.add(d.id)) continue
+            if (!isTakeout(d) || !chromeFilesSeen.add(d.id)) continue
             snack("Downloaded ${d.fileName}", "Bring into Swift", long = true) {
-                val uri = android.net.Uri.fromFile(java.io.File(d.filePath))
-                if (kind == "zip") ChromeImportUi.takeout(this, uri) else ChromeImportUi.passwords(this, uri, download = d)
+                ChromeImportUi.takeout(this, android.net.Uri.fromFile(java.io.File(d.filePath)))
             }
         }
     }
 
-    private fun chromeFileKind(d: Downloads.Item): String? {
-        if (d.status != Downloads.DONE) return null
+    private fun isTakeout(d: Downloads.Item): Boolean {
         val name = d.fileName.lowercase()
-        return when {
-            name.startsWith("takeout") && name.endsWith(".zip") -> "zip"
-            name.endsWith(".csv") && "password" in name -> "csv"
-            else -> null
-        }
+        return d.status == Downloads.DONE && name.startsWith("takeout") && name.endsWith(".zip")
     }
 
     private val setupFilesSeen = HashSet<Long>()
@@ -3038,7 +3031,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (session != null && session.isOpen) {
             if (session.selectionActionDelegate !== selectionMenu) session.selectionActionDelegate = selectionMenu
             // Android's autofill (Google Password Manager) for this tab's kind, before its page is in the view.
-            gecko.setAutofillEnabled(com.swiftbrowser.core.GooglePasswords.autofill(prefs.passwordsWithGoogle, tab.incognito))
+            gecko.setAutofillEnabled(com.swiftbrowser.core.GooglePasswords.autofill(tab.incognito))
             if (gecko.session !== session) gecko.setSession(session)
             prioritize(session)
         } else if (gecko.session != null) {
@@ -3325,10 +3318,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             pendingFiles = null
             callback(null)
         }
-    }
-
-    override fun applyAutofill() {
-        gecko.setAutofillEnabled(com.swiftbrowser.core.GooglePasswords.autofill(prefs.passwordsWithGoogle, current?.incognito == true))
     }
 
     override fun showExtensionPopup(session: GeckoSession) {

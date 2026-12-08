@@ -103,29 +103,15 @@ object BackupLock {
 }
 
 /**
- * 3.0.8: the saved passwords and the sign-ins to sites (the engine's cookies), for locked backups
- * only: out of the phone unlocked, inside a backup locked with the backup password; back in, the
- * passwords locked again with this phone's keystore, the cookies at Swift's next start (the engine
- * reads them once, as it starts). 3.0.11: the saved addresses go the same way (Addresses).
+ * 3.0.8: the sign-ins to sites (the engine's cookies), for locked backups only: out of the phone
+ * unlocked, inside a backup locked with the backup password; back in at Swift's next start (the
+ * engine reads them once, as it starts). 3.0.11: the saved addresses go the same way (Addresses).
+ * 3.2.5: saved passwords no longer go out (Google Password Manager keeps them); an older backup's
+ * still come back, into the passwords waiting to be moved to Google (Settings → Move my passwords to
+ * Google), so none is lost.
  */
 object BackupSecrets {
     private const val PENDING = "google-backup/sign-ins-to-restore"
-
-    /** Blocking: every profile's saved passwords, unlocked. Those that can't be read any more are left out. */
-    fun logins(): JSONArray {
-        val out = JSONArray()
-        for (p in Profiles.all()) {
-            for (r in SwiftApp.db.logins(p.id)) {
-                val password = Passwords.unlock(r.password) ?: continue
-                out.put(
-                    JSONObject().put("p", r.profileId).put("guid", r.guid).put("origin", r.origin).put("action", r.formAction ?: JSONObject.NULL)
-                        .put("realm", r.realm ?: JSONObject.NULL).put("user", r.username).put("pass", password)
-                        .put("created", r.created).put("used", r.used).put("times", r.times),
-                )
-            }
-        }
-        return out
-    }
 
     /** The engine's cookie file (one profile folder holds Swift's profiles, apart by their context). */
     private fun cookieFile(ctx: Context): File? =
@@ -160,15 +146,15 @@ object BackupSecrets {
         else -> JSONObject.NULL
     }
 
-    /** Blocking: what a backup file's locked part holds (3.0.11: the saved addresses too, Addresses). */
+    /** Blocking: what a backup file's locked part holds (3.0.11: the saved addresses too, Addresses; 3.2.5: no passwords). */
     fun forFile(ctx: Context): JSONObject =
-        JSONObject().put("logins", logins()).put("addresses", Addresses.forBackup()).apply { cookies(ctx)?.let { put("cookies", it) } }
+        JSONObject().put("addresses", Addresses.forBackup()).apply { cookies(ctx)?.let { put("cookies", it) } }
 
     /**
-     * Blocking: puts back [from]'s saved passwords (into the profiles they have here, [ids]: the
-     * backup's profile id → this phone's), each locked again with this phone's key; one already here
-     * (same site and name) stays as it is. Its cookies wait for Swift's next start ([importAtStart]).
-     * Returns the passwords added and the sign-ins waiting.
+     * Blocking: puts back an older backup's saved passwords ([from], into the profiles they have here,
+     * [ids]: the backup's profile id → this phone's), each locked again with this phone's key, to be
+     * moved to Google; one already here (same site and name) stays as it is. Its cookies wait for
+     * Swift's next start ([importAtStart]). Returns the passwords added and the sign-ins waiting.
      */
     fun restore(ctx: Context, from: JSONObject, ids: Map<Long, Long>): Pair<Int, Int> {
         var passwords = 0

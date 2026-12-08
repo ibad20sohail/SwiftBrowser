@@ -1239,7 +1239,7 @@ object Sheets {
         col.addView(row(ctx, R.drawable.ic_delete, "Clear cookies and data of this site", danger = true) {
             // 3.0.1: said as it is: the engine clears a site for every profile at once. 3.0.10: the
             // sheet stays behind the question, so Cancel brings you back to it.
-            Dialogs.confirm(ctx, "Clear $site's data?", "Its cookies and stored data are deleted in every profile and in incognito, so you're signed out of it everywhere. Passwords Swift saved for it stay.", "Clear", danger = true) {
+            Dialogs.confirm(ctx, "Clear $site's data?", "Its cookies and stored data are deleted in every profile and in incognito, so you're signed out of it everywhere. Your passwords stay in Google Password Manager.", "Clear", danger = true) {
                 dialog.dismiss()
                 Engine.storage.clearDataFromBaseDomain(site, org.mozilla.geckoview.StorageController.ClearFlags.ALL)
                 // In every profile: signed out of Google in all of them (3.0).

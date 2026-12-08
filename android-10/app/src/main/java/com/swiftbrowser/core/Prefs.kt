@@ -313,11 +313,6 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("lock_app", false)
         set(v) = sp.edit { putBoolean("lock_app", v) }
 
-    /** 3.2.1: the saved passwords ask for it with Swift's own question before they show (Settings → Saved passwords). */
-    var lockPasswords: Boolean
-        get() = sp.getBoolean("lock_passwords", false)
-        set(v) = sp.edit { putBoolean("lock_passwords", v) }
-
     /**
      * 3.0: Safer browsing: web pages run without the engine's JavaScript compilers and WebAssembly,
      * the usual way into an old browser (Engine.saferPrefs). Slower scripts; off at first.
@@ -421,15 +416,13 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("site_notifications", true)
         set(v) = sp.edit { putBoolean("site_notifications", v) }
 
-    /** Offer to save passwords and fill them in (2.6). */
-    var offerPasswords: Boolean
-        get() = sp.getBoolean("login_offer", true)
-        set(v) = sp.edit { putBoolean("login_offer", v) }
-
-    /** Google Password Manager saves and fills passwords (Android's autofill), not Swift (GooglePasswords). */
-    var passwordsWithGoogle: Boolean
-        get() = sp.getBoolean(PASSWORDS_WITH_GOOGLE, true)
-        set(v) = sp.edit { putBoolean(PASSWORDS_WITH_GOOGLE, v) }
+    /**
+     * 3.2.5: the profiles (by id) whose old Swift passwords were made into a file for Google (Move my
+     * passwords to Google): Settings then offers to delete them from Swift.
+     */
+    var passwordsMoved: Set<String>
+        get() = sp.getStringSet("passwords_moved", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit { putStringSet("passwords_moved", v) }
 
     /** 3.0.11: offer to save addresses sent on sites (AddressesUi); saved ones fill in either way. */
     var offerAddresses: Boolean
@@ -563,7 +556,6 @@ class Prefs(ctx: Context) {
         const val HAPTICS = "haptics"
         const val HTTPS_ONLY = "https_only"
         const val SAFER_BROWSING = "safer_browsing"
-        const val PASSWORDS_WITH_GOOGLE = "passwords_with_google"
         const val WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
         const val READER_FONT = "reader_font"
         const val READER_SPACING = "reader_spacing"

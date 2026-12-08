@@ -12,10 +12,8 @@ class SecurityStatusTest {
         uboReady: Boolean = true,
         secureDns: String = "cloudflare",
         vpn: SecurityStatus.Vpn = SecurityStatus.Vpn.OFF,
-        passwords: Int? = 0,
-        offer: Boolean = true,
         location: Int = 0,
-    ) = SecurityStatus.Inputs(adLevel, uboReady, secureDns, httpsOnly = false, saferBrowsing = false, passwords = passwords, offerPasswords = offer, vpn = vpn, vpnServer = "NL#1", locationSites = location)
+    ) = SecurityStatus.Inputs(adLevel, uboReady, secureDns, httpsOnly = false, saferBrowsing = false, vpn = vpn, vpnServer = "NL#1", locationSites = location)
 
     private fun state(i: SecurityStatus.Inputs, name: String) = SecurityStatus.lines(i).first { it.name == name }.state
 
@@ -51,9 +49,9 @@ class SecurityStatusTest {
     }
 
     @Test
-    fun passwordsAndLocationAreCounted() {
-        assertTrue(SecurityStatus.lines(inputs(passwords = 3)).first { it.name == "Saved passwords" }.detail.startsWith("3 for this profile"))
-        assertEquals(State.OFF, state(inputs(passwords = 0, offer = false), "Saved passwords"))
+    fun locationIsCountedAndPasswordsAreGooglesNow() {
+        // 3.2.5: Google Password Manager keeps the passwords: no line for Swift's own.
+        assertTrue(SecurityStatus.lines(inputs()).none { it.name == "Saved passwords" })
         assertEquals("1 site may use it without asking (Site settings).", SecurityStatus.lines(inputs(location = 1)).first { it.name == "Location" }.detail)
         assertEquals(State.OFF, state(inputs(location = 0), "Location"))
     }

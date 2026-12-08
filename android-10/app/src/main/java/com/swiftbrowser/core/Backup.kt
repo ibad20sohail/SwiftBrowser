@@ -19,9 +19,10 @@ import java.util.Locale
  * Backup and restore (Settings → Privacy & storage): one JSON file in the download folder with the
  * settings, profiles, bookmarks, history, open tabs and groups, and per-site settings. Restoring adds
  * to what is there (nothing is deleted), the backup's settings replace these, and then Swift restarts.
- * Passwords and cookies aren't in it: sign in again after restoring on a new phone. 3.0.8: unless the
- * user chose to add them, locked with the backup password ("locked", BackupLock); and the backup in
- * the Google account (GoogleBackup) holds the same contents, all of it locked.
+ * Cookies aren't in it: sign in again after restoring on a new phone. 3.0.8: unless the user chose to
+ * add them, locked with the backup password ("locked", BackupLock); and the backup in the Google
+ * account (GoogleBackup) holds the same contents, all of it locked. 3.2.5: passwords never go in
+ * (Google Password Manager keeps them).
  *
  * 3.0: only the user's own settings go in (BackupSettings), never secrets or what only the phone
  * knows. A backup is read as something that may be broken or made by someone else: every item is
@@ -66,11 +67,11 @@ object Backup {
         /** 3.0.8: the backup's profile ids → this phone's, for its passwords and sign-ins. */
         val profileIds: Map<Long, Long> = emptyMap(),
     ) {
-        /** 3.0.8: saved passwords added, and sign-ins to sites put back at the next start. */
+        /** 3.0.8: saved passwords added (3.2.5: an older backup's, to move to Google), and sign-ins to sites put back at the next start. */
         var passwords = 0
         var signIns = 0
 
-        /** 3.0.11: saved addresses added (they travel with the passwords). */
+        /** 3.0.11: saved addresses added (they travel with the sign-ins). */
         var addresses = 0
 
         /**
@@ -80,7 +81,7 @@ object Backup {
         var heldBack = 0
     }
 
-    /** 3.0.8: backup files also carry the passwords and sign-ins, locked with the backup password. */
+    /** 3.0.8: backup files also carry the sign-ins and addresses (3.2.5: no passwords), locked with the backup password. */
     const val FILES_LOCKED = "backup_files_locked"
 
     /**
@@ -92,7 +93,8 @@ object Backup {
         val withSecrets = SwiftApp.prefs.sp.getBoolean(FILES_LOCKED, false)
         // 3.2.5: with a backup password set, the whole file is locked with it (as the Google backup
         // is): the download folder is open to other apps, which could read the history and tabs, or
-        // plant a backup that turns off HTTPS-Only or points searches somewhere else.
+        // plant a backup that turns off HTTPS-Only or points searches somewhere else. The sign-ins and
+        // addresses go inside when chosen (passwords never: Google Password Manager keeps them).
         if (BackupLock.key() != null) {
             val secrets = if (withSecrets) BackupSecrets.forFile(ctx) else null
             for (name in SECRET_PARTS) secrets?.opt(name)?.let { root.put(name, it) }
@@ -101,14 +103,14 @@ object Backup {
                     .put("created", root.optLong("created")).put(SEALED, box)
                 return saveToDownloads(ctx, "Swift backup", "json", outer.toString())
             }
-            // Never written unlocked with the passwords inside.
+            // Never written unlocked with the sign-ins inside.
             for (name in SECRET_PARTS) root.remove(name)
-            L.w("Backup: the file couldn't be locked; written unlocked without passwords")
+            L.w("Backup: the file couldn't be locked; written unlocked without sign-ins and addresses")
         }
-        // 3.0.8: the passwords and sign-ins, locked with the backup password, if the user chose so.
+        // 3.0.8: the sign-ins and addresses, locked with the backup password, if the user chose so.
         if (withSecrets) {
             BackupLock.lockBox(BackupSecrets.forFile(ctx))?.let { root.put("locked", it) }
-                ?: L.w("Backup: passwords and sign-ins left out (the backup password needs setting again)")
+                ?: L.w("Backup: sign-ins and addresses left out (the backup password needs setting again)")
         }
         return saveToDownloads(ctx, "Swift backup", "json", root.toString())
     }
@@ -215,7 +217,10 @@ object Backup {
     /** 3.2.5: the locked box of a backup file locked whole ([SEALED]), or null for an unlocked file. */
     fun sealedBox(root: JSONObject): JSONObject? = root.optJSONObject(SEALED)
 
-    /** 3.2.5: the parts of a locked file's inside that are passwords, addresses and sign-ins (BackupSecrets.forFile). */
+    /**
+     * 3.2.5: the parts of a locked file's inside that are addresses and sign-ins (BackupSecrets.forFile);
+     * "logins", the saved passwords, only in a file made before Swift stopped keeping them.
+     */
     private val SECRET_PARTS = listOf("logins", "addresses", "cookies")
 
     /** 3.2.5: whether the inside of a locked file holds saved passwords, addresses or sign-ins. */
@@ -359,8 +364,6 @@ object Backup {
             n(r.history, "history entry", "history entries").takeIf { r.history > 0 },
             n(r.tabs, "tab", "tabs").takeIf { r.tabs > 0 },
             n(r.siteLevels, "site's ad blocking level", "sites' ad blocking levels").takeIf { r.siteLevels > 0 },
-
-            n(r.passwords, "saved password", "saved passwords").takeIf { r.passwords > 0 },
             n(r.addresses, "saved address", "saved addresses").takeIf { r.addresses > 0 },
             n(r.signIns, "sign-in to sites", "sign-ins to sites").takeIf { r.signIns > 0 },
         )
@@ -376,7 +379,13 @@ object Backup {
         }
         // 3.2.5: what an unlocked file had that wasn't put back (BackupSettings.heldBackFromUnlocked).
         val held = if (r.heldBack > 0) " $HELD_BACK" else ""
-        return "$data $settings$held"
+        // 3.2.5: an older backup's passwords wait in Swift for Google Password Manager (Swift no longer fills them).
+        val passwords = if (r.passwords > 0) {
+            " ${n(r.passwords, "saved password is", "saved passwords are")} back too: move them to Google in Settings → Privacy & security → Move my passwords to Google."
+        } else {
+            ""
+        }
+        return "$data $settings$held$passwords"
     }
 
     const val HELD_BACK = "Some security settings weren't restored from an unlocked backup file."

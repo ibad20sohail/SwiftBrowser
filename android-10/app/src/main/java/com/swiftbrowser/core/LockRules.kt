@@ -2,9 +2,9 @@ package com.swiftbrowser.core
 
 /**
  * 3.2.1: when Swift asks for the phone's fingerprint, face or screen lock (Settings → Privacy &
- * security → Lock; ui.AppLock does the asking and the covering). Three locks, each a setting of its
- * own: the whole of Swift after more than a minute away or at a fresh start, the incognito tabs after
- * any time away, and the saved passwords. None of them locks on a phone without a screen lock:
+ * security → Lock; ui.AppLock does the asking and the covering). Two locks, each a setting of its
+ * own: the whole of Swift after more than a minute away or at a fresh start, and the incognito tabs
+ * after any time away (3.2.5: the saved passwords' lock went with them). Neither locks on a phone without a screen lock:
  * nothing could unlock it again.
  *
  * Plain code, tested on the PC (LockRulesTest). Times are milliseconds on a clock that only goes

@@ -10,12 +10,12 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 3.0.11: a file Swift wrote for the user to take to another browser or app (Export bookmarks,
- * Export passwords): where it went, as a backup's message says it, with Share.
+ * 3.0.11: a file Swift wrote for the user to take to another browser or app (Export bookmarks):
+ * where it went, as a backup's message says it, with Share.
  *
- * Swift for Android 10: a passwords file isn't put in the download folder, where other apps can
- * read it: it stays in Swift's own storage ([savePrivately]) for an hour, to share from there or to
- * give to Google's page that brings passwords in (Prompts offers it there).
+ * Swift for Android 10: a passwords file (Move my passwords to Google) isn't put in the download
+ * folder, where other apps can read it: it stays in Swift's own storage ([savePrivately]) for an hour,
+ * for Google's page that brings passwords in (Prompts offers it there).
  */
 object ExportUi {
     /** How long a private export is kept. */
@@ -45,12 +45,6 @@ object ExportUi {
     fun saved(a: Activity, file: File, mime: String) {
         if (a.isFinishing) return
         Messages.show(a, "Saved to ${Downloads.describe(file.parentFile ?: file)} › ${file.name}", "Share", long = true) { share(a, file, mime) }
-    }
-
-    /** A private export is ready: Share takes it where it should go. */
-    fun ready(a: Activity, file: File, mime: String) {
-        if (a.isFinishing) return
-        Messages.show(a, "Ready: share it to where it should go. Only Swift has it, for an hour", "Share", long = true) { share(a, file, mime) }
     }
 
     /** A content address of [file] for another app (or a page's file prompt). */

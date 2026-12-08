@@ -14,10 +14,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.swiftbrowser.R
-import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.adblock.AdBlock
 import com.swiftbrowser.adblock.AdLevel
-import com.swiftbrowser.core.GooglePasswords
 import com.swiftbrowser.core.UrlUtils
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.Autocomplete
@@ -293,23 +291,10 @@ class CustomTabPrompts(private val a: CustomTabActivity) : PromptDelegate {
             }
         }
 
-    /** Several sign-ins saved for the site: which one to fill in, when Swift keeps the passwords (a strong new one is only offered in a tab). */
+    /** 3.2.5: Google Password Manager fills in by itself, through Android (GooglePasswords); Swift offers none of its own. */
     override fun onLoginSelect(
         session: GeckoSession, request: PromptDelegate.AutocompleteRequest<Autocomplete.LoginSelectOption>,
-    ): GeckoResult<PromptResponse> {
-        // Google Password Manager fills in by itself, through Android (GooglePasswords).
-        if (!GooglePasswords.swiftAsks(SwiftApp.prefs.passwordsWithGoogle)) return GeckoResult.fromValue(request.dismiss())
-        val options = request.options.filter { it.hint and Autocomplete.SelectOption.Hint.GENERATED == 0 }
-        if (options.isEmpty()) return GeckoResult.fromValue(request.dismiss())
-        return show(request) { result ->
-            builder("Sign in as")
-                .setItems(options.map { it.value.username.ifBlank { "(no user name)" } }.toTypedArray()) { _, which ->
-                    result.complete(request.confirm(options[which]))
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .create()
-        }
-    }
+    ): GeckoResult<PromptResponse> = GeckoResult.fromValue(request.dismiss())
 
     // ------------------------------------------------------------------ files, sharing, pop-ups
 

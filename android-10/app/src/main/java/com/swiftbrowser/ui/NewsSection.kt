@@ -512,10 +512,12 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
             // 3.0.11: the grey box pulses softly while its picture loads (PictureLoading), and stops when
             // none comes; a picture for a row let go meanwhile (scrolled far away) isn't put in.
             // 3.2.5: kept as shown, for the news without a connection (NewsOffline).
+            val saver = DataSaver.active
             val coming = PreviewLoader.load(context as Activity, pending, row.pictureHeight, row.pictureWidth, keepIn = News.picturesDir(context), onNone = {
                 PictureLoading.stop(picture)
                 // 3.2.3: none came: the story shows as text only, without a grey block where its picture was.
-                noPictures += pending
+                // 3.2.5: for the rest of the run only when it failed, not when Data saver kept it off the network.
+                if (NewsOffline.countsAsFailed(saver)) noPictures += pending
                 if (row.picture === picture) dropPicture(row)
             }) { bmp ->
                 PictureLoading.stop(picture)
@@ -557,8 +559,15 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
     /** The story at [index] as its part of the card; its picture across it or small beside the headline, as FeedShape says. */
     private fun card(index: Int): StoryView {
         val s = stories[index]
-        // No pictures on mobile data with Data saver on. 3.2.3: nor ones that didn't come before (text only).
-        val pictures = s.image != null && !DataSaver.active && s.image !in noPictures
+        // No pictures on mobile data with Data saver on (3.2.5: except ones kept on the phone, as they
+        // would be shown here). 3.2.3: nor ones that didn't come before (text only).
+        val image = s.image
+        val pictures = NewsOffline.showPicture(image != null, image != null && image in noPictures, DataSaver.active) {
+            val large = FeedShape.large(index, true)
+            val h = if (large) cardPictureSize else thumbSize
+            val w = if (large) cardPictureWidth else thumbSize
+            image != null && java.io.File(News.picturesDir(context), NewsOffline.pictureName(image, w, h)).isFile
+        }
         return StoryView(context, s, pictures, FeedShape.large(index, pictures)).also { bindIcon(it) }
     }
 

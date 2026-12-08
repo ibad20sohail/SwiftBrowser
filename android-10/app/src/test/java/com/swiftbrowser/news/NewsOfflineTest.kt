@@ -1,6 +1,7 @@
 package com.swiftbrowser.news
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,22 @@ class NewsOfflineTest {
         assertEquals(NewsOffline.After.STORIES, NewsOffline.after(fetched = 30, shown = 12))
         assertEquals(NewsOffline.After.STORIES, NewsOffline.after(fetched = 30, shown = 0))
         assertEquals(NewsOffline.After.NONE_THERE, NewsOffline.after(fetched = 0, shown = 12))
+    }
+
+    @Test
+    fun withDataSaverOnlyKeptPicturesShow() {
+        assertTrue(NewsOffline.showPicture(hasImage = true, failedBefore = false, dataSaver = true) { true })
+        assertFalse(NewsOffline.showPicture(hasImage = true, failedBefore = false, dataSaver = true) { false })
+        // Without Data saver the kept copy isn't even looked for.
+        assertTrue(NewsOffline.showPicture(hasImage = true, failedBefore = false, dataSaver = false) { error("not asked") })
+        assertFalse(NewsOffline.showPicture(hasImage = true, failedBefore = true, dataSaver = false) { true })
+        assertFalse(NewsOffline.showPicture(hasImage = false, failedBefore = false, dataSaver = true) { true })
+    }
+
+    @Test
+    fun aPictureKeptOffTheNetworkByDataSaverHasNotFailed() {
+        assertFalse(NewsOffline.countsAsFailed(dataSaver = true))
+        assertTrue(NewsOffline.countsAsFailed(dataSaver = false))
     }
 
     @Test

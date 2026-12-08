@@ -1387,6 +1387,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             }
             return
         }
+        // 3.2.4: a button of Swift's own in Android's share sheet (Copy link, QR code, Open in incognito).
+        if (ShareSheet.handle(this, intent)) return
         if (intent.action in SHORTCUTS && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             val action = intent.action
             intent.action = Intent.ACTION_MAIN
@@ -4210,7 +4212,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             putExtra(Intent.EXTRA_TEXT, text)
         }
         try {
-            startActivity(Intent.createChooser(intent, "Share"))
+            // 3.2.4: with Swift's own buttons for a web address on Android 14 and later (ShareSheet).
+            startActivity(ShareSheet.chooser(this, intent, text))
         } catch (_: Exception) {
         }
     }

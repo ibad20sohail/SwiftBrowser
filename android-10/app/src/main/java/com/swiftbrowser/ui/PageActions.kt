@@ -129,8 +129,10 @@ object PageActions {
     // ------------------------------------------------------------------ QR code (2.6)
 
     /** The page's address as a QR code: another phone's camera opens it, or it's shared as a picture. */
-    fun showQr(a: MainActivity, tab: Tab) {
-        val url = tab.url
+    fun showQr(a: MainActivity, tab: Tab) = showQr(a, tab.url, tab.title)
+
+    /** 3.2.4: any address with its page's [title] (the share sheet's QR code, ShareSheet). */
+    fun showQr(a: MainActivity, url: String, title: String) {
         if (!UrlUtils.isHttp(url)) {
             a.snack("Open a page to show its QR code")
             return
@@ -158,7 +160,7 @@ object PageActions {
                 setPadding(Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12), Ui.dp(a, 12))
                 contentDescription = "QR code of $url"
             })
-            addView(Ui.text(a, Ui.Type.SUBTITLE, tab.title.ifBlank { UrlUtils.siteName(url) }, lines = 2).apply {
+            addView(Ui.text(a, Ui.Type.SUBTITLE, title.ifBlank { UrlUtils.siteName(url) }, lines = 2).apply {
                 gravity = android.view.Gravity.CENTER
                 setPadding(0, Ui.dp(a, 14), 0, 0)
             })
@@ -169,12 +171,12 @@ object PageActions {
         }
         com.google.android.material.dialog.MaterialAlertDialogBuilder(a)
             .setView(col)
-            .setPositiveButton("Share picture") { _, _ -> shareQr(a, tab, url, size) }
+            .setPositiveButton("Share picture") { _, _ -> shareQr(a, title, url, size) }
             .setNegativeButton("Close", null)
             .showImmersive()
     }
 
-    private fun shareQr(a: MainActivity, tab: Tab, url: String, size: Int) {
+    private fun shareQr(a: MainActivity, title: String, url: String, size: Int) {
         try {
             val code = com.journeyapps.barcodescanner.BarcodeEncoder().encodeBitmap(
                 url, com.google.zxing.BarcodeFormat.QR_CODE, size, size, mapOf(com.google.zxing.EncodeHintType.MARGIN to 2),
@@ -187,7 +189,7 @@ object PageActions {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_TEXT, url)
-                putExtra(Intent.EXTRA_SUBJECT, tab.title)
+                putExtra(Intent.EXTRA_SUBJECT, title)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             a.startActivity(Intent.createChooser(send, "Share"))

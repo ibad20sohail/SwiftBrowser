@@ -261,6 +261,13 @@ class HomeView @JvmOverloads constructor(
         quick.addView(pair(vpnSwitch, adSwitch), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(HomeMeasures.PILL_GAP)
         })
+        // 3.2.5: the VPN's label is chosen by the room it has (labelThatFits): again when that changes.
+        vpnSwitch.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft && vpnLook?.short != null) post {
+                vpnLook = null
+                updateSwitches()
+            }
+        }
         updateSwitches()
         column.addView(quick, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(HomeMeasures.PILLS_SIDE)
@@ -373,13 +380,21 @@ class HomeView @JvmOverloads constructor(
         // 3.2.4: PILL_HEIGHT at least, taller when large text takes two lines (LargeText); the room
         // above and below is within PILL_HEIGHT at the usual size.
         minimumHeight = dp(HomeMeasures.PILL_HEIGHT)
-        setPadding(0, dp(Ui.XS), 0, dp(Ui.XS))
+        // 3.2.5: words too long for it stop short of its ends (a little: "Ad blocker on" takes most of a 360 dp phone's pill).
+        setPadding(dp(Ui.XS), dp(Ui.XS), dp(Ui.XS), dp(Ui.XS))
         background = Ui.ripple(context, Ui.shape(context, color(R.color.pill_bg), HomeMeasures.PILL_HEIGHT / 2), HomeMeasures.PILL_HEIGHT / 2)
         addView(ImageView(context).apply {
             setImageDrawable(Ui.icon(context, icon, Ui.text(context)))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(HomeMeasures.PILL_ICON), dp(HomeMeasures.PILL_ICON)))
-        addView(Ui.text(context, Ui.Type.LABEL, label, lines = LargeText.lines(context, 1)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        // 3.2.5: the word, and under it a small second line that only some show (the ad blocker's count).
+        // The two take what room the pill has (the icon keeps its own), and are cut short at their end.
+        val words = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(Ui.text(context, Ui.Type.LABEL, label, lines = LargeText.lines(context, 1)))
+            addView(Ui.text(context, Ui.Type.CAPTION, null, lines = LargeText.lines(context, 1)).apply { visibility = View.GONE })
+        }
+        addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(HomeMeasures.PILL_ICON_GAP)
         })
         contentDescription = says
@@ -390,12 +405,16 @@ class HomeView @JvmOverloads constructor(
     /** 3.2.3: the two switches show whether the VPN and the ad blocker are on now. */
     private fun updateSwitches() {
         val vpn = com.swiftbrowser.vpn.Vpn
-        val v = HomeSwitchRules.vpnLook(vpn.state, vpn.wanted, vpn.testing)
+        // 3.2.5: connected, where to (the location's country).
+        val at = if (vpn.state == com.swiftbrowser.vpn.Vpn.State.ON) vpn.current() else null
+        val v = HomeSwitchRules.vpnLook(vpn.state, vpn.wanted, vpn.testing, at?.country, at?.countryName)
         if (v != vpnLook) {
             paintSwitch(vpnSwitch, R.drawable.ic_vpn, v, vpnLook == null)
             vpnLook = v
         }
-        val a = HomeSwitchRules.adLook(com.swiftbrowser.adblock.AdBlock.global != com.swiftbrowser.adblock.AdLevel.OFF)
+        // 3.2.5: with what it blocked this week, as Settings counts it.
+        val blocking = com.swiftbrowser.adblock.AdBlock.global != com.swiftbrowser.adblock.AdLevel.OFF
+        val a = HomeSwitchRules.adLook(blocking, if (blocking) com.swiftbrowser.adblock.AdStats.week() else 0)
         if (a != adLook) {
             paintSwitch(adSwitch, R.drawable.ic_shield, a, adLook == null)
             adLook = a
@@ -408,10 +427,28 @@ class HomeView @JvmOverloads constructor(
         val ink = if (look.on) Ui.onAccentContainer(context) else Ui.text(context)
         button.background = Ui.ripple(context, Ui.shape(context, fill, HomeMeasures.PILL_HEIGHT / 2), HomeMeasures.PILL_HEIGHT / 2)
         (button.getChildAt(0) as ImageView).setImageDrawable(Ui.icon(context, icon, ink))
-        val word = button.getChildAt(1) as TextView
+        val words = button.getChildAt(1) as LinearLayout
+        val word = words.getChildAt(0) as TextView
         word.setTextColor(ink)
-        if (first) Motion.setText(word, look.label) else Motion.swapText(word, look.label)
+        val label = labelThatFits(button, word, look)
+        if (first) Motion.setText(word, label) else Motion.swapText(word, label)
+        // 3.2.5: the small second line (the ad blocker's count this week), when there is one.
+        val note = words.getChildAt(1) as TextView
+        note.setTextColor(ink)
+        note.text = look.note
+        note.visibility = if (look.note == null) View.GONE else View.VISIBLE
         button.contentDescription = look.says
+    }
+
+    /**
+     * 3.2.5: [look]'s label, or its shorter one ("VPN · NL" for "VPN · Netherlands") when the label
+     * doesn't fit on the pill's one line. Before the pill has its size, the label: it is asked again then.
+     */
+    private fun labelThatFits(button: LinearLayout, word: TextView, look: HomeSwitchRules.Look): String {
+        val short = look.short ?: return look.label
+        if (button.width <= 0 || word.maxLines > 1) return look.label
+        val room = button.width - button.paddingLeft - button.paddingRight - dp(HomeMeasures.PILL_ICON) - dp(HomeMeasures.PILL_ICON_GAP)
+        return if (word.paint.measureText(look.label) <= room) look.label else short
     }
 
     override fun onAttachedToWindow() {
@@ -556,6 +593,8 @@ class HomeView @JvmOverloads constructor(
             searchIcon.imageTintList = if (SearchEngine.isLogo(engine.icon)) null else hint.textColors
             tiles.load()
         }
+        // 3.2.5: the switches as things are now (the ad blocker's count this week moves on as pages are seen).
+        updateSwitches()
         // Whether the address bar stands in for the search box, for the page as it is now.
         onScrolled(scroll.scrollY)
         listener?.onHomeBarChanged()

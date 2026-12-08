@@ -207,6 +207,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private var lastScrollY = -1f
     private var lastUserScrollAt = 0L
 
+    /** 3.2.5: "Back to the top" over long pages (PageTop). */
+    private var pageTop: PageTop? = null
+
     // Toolbar contents are redrawn in batches, and not while the toolbar is hidden.
     private var toolbarStale = false
     private var toolbarRefreshPosted = false
@@ -1327,6 +1330,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         pageCover = findViewById(R.id.page_cover)
         suggestionsList = findViewById(R.id.suggestions)
         ptrIndicator = findViewById(R.id.ptr_indicator)
+        // 3.2.5: "Back to the top" over long pages; not in full screen, on the new tab page, while typing or with the tabs open.
+        pageTop = PageTop(findViewById(R.id.content), { current?.let { !it.showsHome && !it.crashed } == true && fullscreenTab == null && !editing && !switcherOpen },
+            { if (bottomBar) toolbarShown else 0f }, { current?.session })
         hud = findViewById(R.id.hud)
         // As the player's own gesture readout.
         hud.typeface = Ui.MEDIUM
@@ -1621,6 +1627,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (fullscreenTab != null) return
         val wasEditing = editing
         editing = true
+        pageTop?.hide()
         // 3.0.4: typing goes with Swift's own colours (the suggestions below are in them), not a website's.
         updateBarColours(animate = true)
         showToolbar()
@@ -2574,6 +2581,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 home.alpha = 1f
             }
             if (home.visibility != View.VISIBLE || homeShownFor !== tab) {
+                pageTop?.reset()
                 home.show(tab.incognito)
                 home.scrollToTop()
                 homeShownFor = tab
@@ -2987,6 +2995,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (editing) stopEditing()
         cancelPullRefresh()
         lastScrollY = -1f
+        pageTop?.reset()
         shownLoading = tab.loading
         showToolbar()
         applyIncognitoStyle(tab.incognito)
@@ -3116,6 +3125,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             if (themeReloadTab === tab) themeReloadStarted = true
             // A new page: bring the toolbar back like Chrome does.
             lastScrollY = -1f
+            pageTop?.reset()
             showToolbar()
             if (ptrRefreshing) finishPullRefresh()
         }
@@ -3418,6 +3428,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
         groupStrip?.translationY = appBar.translationY
         placeBarEdge()
+        pageTop?.place()
         // The engine lays pages out for a fully shown toolbar (see setDynamicToolbarMaxHeight); a
         // negative clipping moves elements fixed to the bottom of the screen down by the hidden part.
         gecko.setVerticalClipping((shown - bar).roundToInt())
@@ -3481,6 +3492,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     override fun onPageScroll(tab: Tab, scrollY: Float, byUser: Boolean) {
         if (tab !== current || fullscreenTab != null) return
         if (byUser) lastUserScrollAt = SystemClock.uptimeMillis()
+        pageTop?.scrolled(scrollY, gecko.height.toFloat(), byUser)
         val last = lastScrollY
         lastScrollY = scrollY
         if (hiddenBySwipe && !toolbarWanted) {
@@ -4275,6 +4287,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         cancelPullRefresh()
         applyToolbarShown(0f)
         fullscreenTab = tab
+        pageTop?.hide()
         appBar.visibility = View.GONE
         // 3.0.4: the group strip goes too (its room with the bar's, below).
         updateGroupStrip()

@@ -790,19 +790,27 @@ object Ui {
         // 3.0.4: and its shape changes a little as it is pressed (rounded corners squarer, a circle a
         // rounded square), springing back as it is let go: Android 16's buttons do that. Only its
         // background is redrawn, so it costs next to nothing.
+        // 3.2.5: as Material 3 Expressive's buttons, a pill or a circle less round and a rounded
+        // rectangle a little rounder (see [morph]), on a spring of its own started as the press goes
+        // down or is let go: quick and firm going down, with a small bounce coming back.
         val down = AnimatorSet().apply {
-            val parts = arrayListOf<Animator>(ObjectAnimator.ofFloat(v, View.SCALE_X, scale), ObjectAnimator.ofFloat(v, View.SCALE_Y, scale))
-            if (morph) parts += ObjectAnimator.ofFloat(v, PRESS_SHAPE, 1f)
-            playTogether(parts)
+            playTogether(ObjectAnimator.ofFloat(v, View.SCALE_X, scale), ObjectAnimator.ofFloat(v, View.SCALE_Y, scale))
             duration = Motion.PRESS_DOWN
             interpolator = Motion.standard
+            if (morph) addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationStart(animation: Animator) = pressSpring(v, 1f)
+            })
         }
         val up = AnimatorSet().apply {
-            val parts = arrayListOf<Animator>(ObjectAnimator.ofFloat(v, View.SCALE_X, 1f), ObjectAnimator.ofFloat(v, View.SCALE_Y, 1f))
-            if (morph) parts += ObjectAnimator.ofFloat(v, PRESS_SHAPE, 0f)
-            playTogether(parts)
+            playTogether(ObjectAnimator.ofFloat(v, View.SCALE_X, 1f), ObjectAnimator.ofFloat(v, View.SCALE_Y, 1f))
             duration = Motion.PRESS_UP
             interpolator = Motion.overshoot
+            // Also run as the view is first shown: nothing to put back then.
+            if (morph) addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationStart(animation: Animator) {
+                    if (PRESS_SHAPE.getValue(v) != 0f) pressSpring(v, 0f)
+                }
+            })
         }
         v.stateListAnimator = StateListAnimator().apply {
             addState(intArrayOf(android.R.attr.state_pressed), down)
@@ -810,39 +818,59 @@ object Ui {
         }
     }
 
-    /** How much rounder a pressed shape's corners get squarer (0.45: to about half). */
-    private const val PRESS_SQUARER = 0.45f
-
-    /** 0 as drawn, 1 pressed: the shape of [View]'s background follows it (see [morph]). */
-    private val PRESS_SHAPE = object : android.util.Property<View, Float>(Float::class.java, "pressShape") {
-        override fun get(v: View): Float = (v.getTag(R.id.press_shape) as? Float) ?: 0f
-        override fun set(v: View, value: Float) {
-            // Not pressed yet (the "let go" state also runs as the view is first shown): nothing to put back.
+    /** 0 as drawn, 1 pressed (a spring may pass a little beyond either): the shape of [View]'s background follows it (see [morph]). */
+    private val PRESS_SHAPE = object : androidx.dynamicanimation.animation.FloatPropertyCompat<View>("pressShape") {
+        override fun getValue(v: View): Float = (v.getTag(R.id.press_shape) as? Float) ?: 0f
+        override fun setValue(v: View, value: Float) {
+            // Not pressed yet: nothing to put back.
             if (value == 0f && v.getTag(R.id.press_radius) == null) return
             v.setTag(R.id.press_shape, value)
             morph(v, value)
         }
     }
 
-    /** What [morph] keeps: the shape changed and its corners as drawn. */
-    private class PressRadius(val target: Any, val radius: Float, val radii: FloatArray?)
+    /** 3.2.5: [v]'s shape springs to [to] (1 pressed, 0 as drawn); at once with Android's animations off. */
+    private fun pressSpring(v: View, to: Float) =
+        Motion.spring(v, PRESS_SHAPE, to, if (to > 0f) Motion.SPRING_PRESS_DOWN else Motion.SPRING_PRESS_UP, bounce = to == 0f)
 
     /**
-     * 3.0.4: the corners of [v]'s background [f] of the way to pressed (squarer); 0 puts them back.
-     * A chip or a Material button by its own corner radius; anything else by the first rounded shape
-     * (GradientDrawable) in its background, a ripple's or an inset's included. A circle becomes a
-     * rounded square of the same size, which looks the same until pressed.
+     * What [morph] keeps: the shape changed, its corners as drawn and its shorter side (for a Material
+     * button, also its shape as set, put back as it comes to rest); [more]: the other rounded shapes
+     * in the same background (a ripple's mask), which change with it.
+     */
+    private class PressRadius(
+        val target: Any, val radius: Float, val radii: FloatArray?, val side: Float,
+        val more: List<PressRadius> = emptyList(), val model: Any? = null,
+    )
+
+    /**
+     * 3.0.4: the corners of [v]'s background [f] of the way to pressed; 0 puts them back. 3.2.5: as
+     * Material 3 Expressive's buttons, a pill or a circle gets less round and a rounded rectangle a
+     * little rounder (PressShape). A chip or a Material button by its own corner radius; anything else
+     * by the rounded shapes (GradientDrawable) in its background, a ripple's or an inset's included,
+     * its ripple's mask too, so the ripple keeps to the shape. A circle becomes a rounded square of
+     * the same size, which looks the same until pressed.
      */
     private fun morph(v: View, f: Float) {
         when (v) {
             is com.google.android.material.chip.Chip -> {
-                val base = baseRadius(v, v) { PressRadius(v, v.chipCornerRadius, null) } ?: return
-                v.chipCornerRadius = base.radius * (1f - PRESS_SQUARER * f)
+                val base = baseRadius(v, v) {
+                    val b = v.chipDrawable?.bounds
+                    val side = if (b != null && !b.isEmpty) minOf(b.width(), b.height()).toFloat() else v.chipMinHeight
+                    PressRadius(v, v.chipCornerRadius, null, side)
+                } ?: return
+                v.chipCornerRadius = PressShape.radius(base.radius, base.side, f)
                 return
             }
             is com.google.android.material.button.MaterialButton -> {
-                val base = baseRadius(v, v) { PressRadius(v, v.cornerRadius.toFloat(), null) } ?: return
-                v.cornerRadius = (base.radius * (1f - PRESS_SQUARER * f)).toInt()
+                val base = baseRadius(v, v) { buttonCorners(v) } ?: return
+                if (f == 0f) {
+                    // At rest: its shape exactly as it was set (a fully round one stays so if it grows).
+                    (base.model as? com.google.android.material.shape.ShapeAppearanceModel)?.let { v.shapeAppearanceModel = it }
+                    v.setTag(R.id.press_radius, null)
+                    return
+                }
+                v.cornerRadius = kotlin.math.round(PressShape.radius(base.radius, base.side, f)).toInt()
                 return
             }
         }
@@ -850,20 +878,44 @@ object Ui {
         val base = baseRadius(v, shape) {
             // Its own copy first: a shape from the app's drawables is shared by every view showing it.
             v.background?.mutate()
-            val own = roundedShape(v.background) ?: return@baseRadius null
-            if (own.shape == GradientDrawable.OVAL) {
-                val b = own.bounds
-                if (b.width() <= 0 || kotlin.math.abs(b.width() - b.height()) > 2) return@baseRadius null
-                own.shape = GradientDrawable.RECTANGLE
-                own.cornerRadius = b.height() / 2f
-            }
-            // Android 7 throws reading corners that were never set one by one.
-            PressRadius(own, own.cornerRadius, runCatching { own.cornerRadii?.copyOf() }.getOrNull())
+            val all = roundedShapes(v.background).mapNotNull { corners(it) }
+            all.firstOrNull()?.let { PressRadius(it.target, it.radius, it.radii, it.side, all.drop(1)) }
         } ?: return
-        val g = base.target as GradientDrawable
-        val k = 1f - PRESS_SQUARER * f
-        val radii = base.radii
-        if (radii != null) g.cornerRadii = FloatArray(radii.size) { radii[it] * k } else g.cornerRadius = base.radius * k
+        reshape(base, f)
+        for (m in base.more) reshape(m, f)
+    }
+
+    /** 3.2.5: [c]'s shape [f] of the way to pressed. */
+    private fun reshape(c: PressRadius, f: Float) {
+        val g = c.target as GradientDrawable
+        val radii = c.radii
+        if (radii != null) g.cornerRadii = FloatArray(radii.size) { PressShape.radius(radii[it], c.side, f) } else g.cornerRadius = PressShape.radius(c.radius, c.side, f)
+    }
+
+    /** 3.2.5: [own]'s corners as drawn; a circle is made a rounded square of the same look first. */
+    private fun corners(own: GradientDrawable): PressRadius? {
+        val b = own.bounds
+        if (own.shape == GradientDrawable.OVAL) {
+            if (b.width() <= 0 || kotlin.math.abs(b.width() - b.height()) > 2) return null
+            own.shape = GradientDrawable.RECTANGLE
+            own.cornerRadius = b.height() / 2f
+        }
+        // Android 7 throws reading corners that were never set one by one.
+        return PressRadius(own, own.cornerRadius, runCatching { own.cornerRadii?.copyOf() }.getOrNull(), minOf(b.width(), b.height()).toFloat())
+    }
+
+    /**
+     * 3.2.5: a Material button's corners as drawn. Material 3's own buttons are fully round by their
+     * shape (half their height), with no corner radius of their own: read from the shape, which says
+     * what is drawn either way (the corner radius kept by the button can be a pressed one put back since).
+     */
+    private fun buttonCorners(v: com.google.android.material.button.MaterialButton): PressRadius? {
+        val w = v.width.toFloat()
+        val h = (v.height - v.insetTop - v.insetBottom).toFloat()
+        if (w <= 0f || h <= 0f) return null
+        val model = v.shapeAppearanceModel
+        val radius = runCatching { model.topLeftCornerSize.getCornerSize(RectF(0f, 0f, w, h)) }.getOrDefault(0f)
+        return PressRadius(v, radius, null, minOf(w, h), model = model)
     }
 
     /** The corners as drawn, worked out on the first press ([make]) and again when the background changed. */
@@ -886,6 +938,13 @@ object Ui {
         is android.graphics.drawable.InsetDrawable -> roundedShape(d.drawable)
         is android.graphics.drawable.StateListDrawable -> roundedShape(d.current)
         else -> null
+    }
+
+    /** 3.2.5: every rounded shape in [d], [roundedShape]'s first, then a ripple's mask. */
+    private fun roundedShapes(d: Drawable?): List<GradientDrawable> {
+        val first = roundedShape(d) ?: return emptyList()
+        val mask = (d as? RippleDrawable)?.findDrawableByLayerId(android.R.id.mask) as? GradientDrawable
+        return if (mask != null && mask !== first) listOf(first, mask) else listOf(first)
     }
 
     /**
@@ -1121,6 +1180,10 @@ object Motion {
     /** 3.0.4: a panel's spring: quick, settling without bouncing. */
     const val SPRING_PANEL = 700f
 
+    /** 3.2.5: a pressed button's shape: firm going down, softer (with a small bounce) coming back. */
+    const val SPRING_PRESS_DOWN = 1500f
+    const val SPRING_PRESS_UP = 800f
+
     /**
      * 3.0.4 (spring motion): moves [property] of [v] to [to] with a spring, as Android 16 moves
      * things: it settles naturally, and asked again on the way it carries on from where it is, at
@@ -1130,7 +1193,8 @@ object Motion {
      */
     fun spring(
         v: View,
-        property: androidx.dynamicanimation.animation.DynamicAnimation.ViewProperty,
+        // 3.2.5: any of a view's properties (a pressed button's shape, Ui.pressable), not only Android's own.
+        property: androidx.dynamicanimation.animation.FloatPropertyCompat<View>,
         to: Float,
         stiffness: Float = SPRING_PANEL,
         bounce: Boolean = false,
@@ -1164,10 +1228,14 @@ object Motion {
     }
 
     /** One property's spring on a view, and what runs when it settles. */
-    class Spring(v: View, property: androidx.dynamicanimation.animation.DynamicAnimation.ViewProperty) {
+    class Spring(v: View, property: androidx.dynamicanimation.animation.FloatPropertyCompat<View>) {
         var end: (() -> Unit)? = null
         val animation = androidx.dynamicanimation.animation.SpringAnimation(v, property).apply {
             spring = androidx.dynamicanimation.animation.SpringForce()
+            // 3.2.5: a property of Swift's own runs from 0 to 1, not in pixels: it settles in hundredths then.
+            if (property !is androidx.dynamicanimation.animation.DynamicAnimation.ViewProperty) {
+                setMinimumVisibleChange(androidx.dynamicanimation.animation.DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE)
+            }
             addEndListener { _, canceled, _, _ ->
                 val f = end
                 end = null

@@ -113,7 +113,7 @@ updates itself (Settings → About Swift → Check for updates) with the release
 ### Ad blocking
 
 - **uBlock Origin** is built in, with four levels (Off, Balanced, High, Extreme) for all sites or
-  each site. From High up it also blocks known fake login (phishing) sites.
+  each site. From Balanced up it also blocks known fake login (phishing) sites.
 - Swift's own **pop-up and redirect blocker** stops the "tap anywhere opens an ad" trick.
 - **Tap to hide**: tap a leftover ad or banner to hide it on that site for good.
 - **Cookie pop-ups** hidden on most sites.

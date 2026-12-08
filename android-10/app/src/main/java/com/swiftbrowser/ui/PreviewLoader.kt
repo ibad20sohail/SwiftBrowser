@@ -48,13 +48,15 @@ object PreviewLoader {
             onLoaded(it)
             return false
         }
-        if (DataSaver.active && !url.startsWith("data:")) return false
+        // Data saver: nothing from the network, but (3.2.5) a picture kept on the phone still shows.
+        val noNetwork = DataSaver.active && !url.startsWith("data:")
+        if (noNetwork && keepIn == null) return false
         io.execute {
             // 3.2.5: [keepIn]: the picture as shown is kept there (the news' pictures, for offline), and
             // read from there before the network (no need to fetch it again).
             val kept = keepIn?.let { java.io.File(it, com.swiftbrowser.news.NewsOffline.pictureName(url, width, size)) }
             var bmp = kept?.let { readKept(it) }
-            if (bmp == null) {
+            if (bmp == null && !noNetwork) {
                 val bytes = try {
                     read(url)
                 } catch (_: Exception) {

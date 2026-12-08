@@ -36,5 +36,5 @@ object SelfCheckRules {
      * exports, torrent lists being fetched, the news' pictures, what Swift for Android 7 left there);
      * never the engine's own folders, which it keeps track of itself.
      */
-    val TEMP_FOLDERS = listOf("share", "torrent-fetch", "gecko_temp_old", "docs", "doc_thumbs", "edit", "exports", "news-pictures")
+    val TEMP_FOLDERS = listOf("share", "torrent-fetch", "gecko_temp_old", "docs", "doc_thumbs", "edit", "exports", "news-pictures", "updates")
 }

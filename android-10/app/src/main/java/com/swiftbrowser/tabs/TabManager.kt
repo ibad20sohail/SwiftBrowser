@@ -733,6 +733,8 @@ object TabManager {
         if (closing.any { it.incognito } && tabs.none { it.incognito }) {
             com.swiftbrowser.download.Downloads.onIncognitoEnded()
             com.swiftbrowser.core.SiteSettings.onIncognitoEnded()
+            // 3.2.4: the screenshot note shows again in the next incognito session.
+            com.swiftbrowser.ui.ScreenshotNotice.incognitoEnded()
         }
     }
 

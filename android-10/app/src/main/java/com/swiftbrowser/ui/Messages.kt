@@ -216,7 +216,8 @@ object Messages {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(Ui.dp(ctx, 20), Ui.dp(ctx, 20)).apply { marginEnd = Ui.dp(ctx, 12) })
             }
-            text = Ui.text(ctx, Ui.Type.BODY, message, fg, lines = 3)
+            // 3.2.4: twice the lines with large text, so a message isn't cut short (LargeText).
+            text = Ui.text(ctx, Ui.Type.BODY, message, fg, lines = LargeText.lines(ctx, 3))
             row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (action != null) {
                 // 3.0: 48 dp to tap (it was 40), reaching into the pill's own padding so the pill keeps

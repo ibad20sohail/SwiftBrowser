@@ -150,7 +150,9 @@ class SuggestionAdapter(
             text.gravity = Gravity.CENTER_VERTICAL
             text.setPaddingRelative(Ui.dp(ctx, HEADING_INSET), 0, Ui.dp(ctx, HEADING_INSET), 0)
             text.isFocusable = false
-            text.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(ctx, HEADING_HEIGHT))
+            // 3.2.4: HEADING_HEIGHT at least, taller with large text.
+            text.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            text.minHeight = Ui.dp(ctx, HEADING_HEIGHT)
         }
 
         fun bind(title: String, look: SuggestLook) {

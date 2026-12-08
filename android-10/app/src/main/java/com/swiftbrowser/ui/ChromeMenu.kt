@@ -293,7 +293,8 @@ object ChromeMenu {
                 if (buttons.isNotEmpty()) addView(topRow()) else setPadding(0, Ui.dp(a, TOP_PAD), 0, 0)
                 for (e in entries) {
                     when (e) {
-                        is Item -> addView(row(e), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, ROW)))
+                        // 3.2.4: at least ROW tall, taller with large text (LargeText).
+                        is Item -> addView(row(e), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                         Divider -> addView(divider())
                     }
                 }
@@ -338,6 +339,7 @@ object ChromeMenu {
         private fun row(item: Item): View = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = Ui.dp(a, ROW)
             setPaddingRelative(Ui.dp(a, INSET), 0, 0, 0)
             background = Ui.ripple(a, null, 0)
             alpha = if (item.enabled) 1f else Ui.DISABLED_ALPHA
@@ -347,7 +349,9 @@ object ChromeMenu {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 item.page?.let { siteIcon(this, it) }
             }, LinearLayout.LayoutParams(Ui.dp(a, ICON), Ui.dp(a, ICON)))
-            addView(Ui.text(a, Ui.Type.BODY, item.label, look.text, lines = 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            // 3.2.4: two lines with large text, kept off the row's edges (the room is within ROW at the usual size).
+            val words = Ui.text(a, Ui.Type.BODY, item.label, look.text, lines = LargeText.lines(a, 1)).apply { setPadding(0, Ui.dp(a, Ui.XS), 0, Ui.dp(a, Ui.XS)) }
+            addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = Ui.dp(a, TEXT_GAP)
                 marginEnd = Ui.dp(a, if (item.checked == null) INSET else 0)
             })
@@ -368,12 +372,17 @@ object ChromeMenu {
                     if (!open) return@setOnClickListener
                     on = !on
                     paintTick(box, on)
+                    Haptics.toggle(this, on)
                     contentDescription = "${item.label}, ${if (on) "on" else "off"}"
                     ViewCompat.setStateDescription(this, if (on) "On" else "Off")
                     item.onClick()
                 }
             } else {
-                setOnClickListener { pick(item.onClick) }
+                setOnClickListener {
+                    // 3.2.4: a tick box row flips its setting as the menu goes: felt as a switch is.
+                    if (start != null && open) Haptics.toggle(this, !start)
+                    pick(item.onClick)
+                }
             }
         }
 

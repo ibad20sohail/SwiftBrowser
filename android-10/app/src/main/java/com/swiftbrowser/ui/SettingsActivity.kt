@@ -654,8 +654,9 @@ class SettingsActivity : AppCompatActivity() {
                 prefs.hideToolbarOnScroll = it
             }
         }
-        def(Topic.LOOK, "Feel", "Light vibration", "haptic vibrate feedback touch") {
-            switch(R.drawable.ic_vibration, "Light vibration", { "A short buzz when you hold something or drag a tab" }, checked = { prefs.haptics }) {
+        def(Topic.LOOK, "Feel", "Light vibration", "haptic vibrate feedback touch switch") {
+            // 3.2.4: switches, chips and tick boxes give a tick too (Haptics.toggle).
+            switch(R.drawable.ic_vibration, "Light vibration", { "A short buzz when you hold something, drag a tab or flip a switch" }, checked = { prefs.haptics }) {
                 prefs.haptics = it
             }
         }
@@ -1402,8 +1403,9 @@ class SettingsActivity : AppCompatActivity() {
                 if (!enabled()) return@setOnClickListener
                 val on = !sw.isChecked
                 sw.setChecked(on, animate = true)
-                Haptics.tick(sw)
                 onChange(on)
+                // 3.2.4: the phone's own on/off feel, after the change (so turning Light vibration on is felt, off isn't).
+                Haptics.toggle(sw, on)
                 refreshAll()
             }
             val update = {
@@ -1943,17 +1945,19 @@ class SettingsActivity : AppCompatActivity() {
             addView(status)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         box.addView(head)
-        val button = com.google.android.material.button.MaterialButton(this)
-        box.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(12) })
+        // 3.2.4: the two buttons 52 dp at least, taller with large text (a fixed 52 cut their words).
+        val button = com.google.android.material.button.MaterialButton(this).apply { minHeight = dp(52) }
+        box.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         // After the VPN dropped: Reconnect above, and Turn off here (3.0: after a start that didn't
         // bring it back, Try again and Continue without VPN).
         val off = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "Turn off"
             // Hidden until it's needed: shown at first, it flashed and everything under it jumped as the page opened.
             visibility = View.GONE
+            minHeight = dp(52)
             setOnClickListener { VpnUi.turnOff(this@SettingsActivity) }
         }
-        box.addView(off, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(4) })
+        box.addView(off, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
         val update = {
             val vpn = com.swiftbrowser.vpn.Vpn
             mark.update()

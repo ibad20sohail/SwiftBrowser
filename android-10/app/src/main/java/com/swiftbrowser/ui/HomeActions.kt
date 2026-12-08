@@ -40,16 +40,24 @@ internal object HomeActions {
     /**
      * 3.2.3: the VPN switch (HomeSwitchRules.vpnTap): on at the fastest location, off, or the VPN
      * sheet. The fastest is the first of the last speed test, as the sheet ranks them (Vpn.ranked);
-     * before any test in this run, the location chosen last.
+     * before any test in this run, the location chosen last. 3.2.4: says what the tap turned it to
+     * (null: the sheet opened instead), for the switch's tick.
      */
-    fun vpn(ctx: Context) {
-        val a = browser(ctx) ?: return
-        when (HomeSwitchRules.vpnTap(Vpn.state, Vpn.wanted, Vpn.testing, Vpn.locations().isNotEmpty())) {
-            HomeSwitchRules.VpnTap.OPEN_SHEET -> a.showVpnSheet()
-            HomeSwitchRules.VpnTap.TURN_OFF -> VpnUi.turnOff(a)
+    fun vpn(ctx: Context): Boolean? {
+        val a = browser(ctx) ?: return null
+        return when (HomeSwitchRules.vpnTap(Vpn.state, Vpn.wanted, Vpn.testing, Vpn.locations().isNotEmpty())) {
+            HomeSwitchRules.VpnTap.OPEN_SHEET -> {
+                a.showVpnSheet()
+                null
+            }
+            HomeSwitchRules.VpnTap.TURN_OFF -> {
+                VpnUi.turnOff(a)
+                false
+            }
             HomeSwitchRules.VpnTap.TURN_ON -> {
                 val fastest = if (Vpn.testResults.isEmpty()) Vpn.current() else Vpn.ranked(Vpn.locations()).firstOrNull()
                 a.turnOnVpn(fastest)
+                true
             }
         }
     }

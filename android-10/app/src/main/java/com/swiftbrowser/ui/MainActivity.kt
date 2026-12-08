@@ -1130,6 +1130,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         super.onStart()
         visibleToUser = true
         taskRoot = isTaskRoot
+        // 3.2.4: a screenshot of incognito brings a note, once (Android 14+).
+        ScreenshotNotice.start(this) { if (switcherOpen) switcherView?.showingIncognito == true else current?.incognito == true }
         handler.removeCallbacks(restAfterPlaying)
         if (built) started()
     }
@@ -1197,6 +1199,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     override fun onStop() {
         super.onStop()
         visibleToUser = false
+        ScreenshotNotice.stop(this)
         if (!built) return
         Looks.watchClock(false)
         Diagnostics.setOnScreen(false)

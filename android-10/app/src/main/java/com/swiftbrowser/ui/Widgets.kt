@@ -665,6 +665,22 @@ object Haptics {
 
     fun tick(v: View) = buzz(v, android.view.HapticFeedbackConstants.VIRTUAL_KEY)
 
+    /**
+     * 3.2.4: a switch, a chip or a tick box the user has just turned [on] or off: the phone's own feel
+     * for that. Only for the user's own taps, never when the code sets a state.
+     */
+    fun toggle(v: View, on: Boolean) = buzz(v, toggleKind(on, android.os.Build.VERSION.SDK_INT))
+
+    /**
+     * 3.2.4: Android 14's own toggle feels; before, a light tick for off and a firmer tap for on, as
+     * those two differ on Android 14.
+     */
+    internal fun toggleKind(on: Boolean, sdk: Int): Int = when {
+        sdk >= 34 -> if (on) android.view.HapticFeedbackConstants.TOGGLE_ON else android.view.HapticFeedbackConstants.TOGGLE_OFF
+        on -> android.view.HapticFeedbackConstants.KEYBOARD_TAP
+        else -> android.view.HapticFeedbackConstants.CLOCK_TICK
+    }
+
     private fun buzz(v: View, kind: Int) {
         if (!SwiftApp.prefs.haptics) return
         @Suppress("DEPRECATION")

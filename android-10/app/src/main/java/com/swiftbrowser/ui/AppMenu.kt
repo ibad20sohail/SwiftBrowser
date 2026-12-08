@@ -196,8 +196,8 @@ object MenuRows {
  * 3.2.1: the main menu, from the menu button in the address bar: Chrome's popup ([ChromeMenu]) with
  * the buttons and rows [MenuRows] gives for the tab on screen. It took the place of the sheet of
  * tiles that slid up from the bottom (QuickMenu, with its pages and its arranging): the rows have one
- * order, Chrome's. Whatever is chosen closes the menu first, as in Chrome; a switch (dark mode, desktop
- * site, full screen) shows its new state the next time the menu opens.
+ * order, Chrome's. Whatever is chosen closes the menu first, as in Chrome; a switch (dark mode, full
+ * screen) shows its new state the next time the menu opens. 3.2.3: but Desktop site, which flips in place.
  */
 object AppMenu {
     /** The tab the menu last opened on. */
@@ -226,7 +226,8 @@ object AppMenu {
 
     private fun entries(a: MainActivity, tab: Tab, rows: List<MenuRows.Row?>): List<ChromeMenu.Entry> = rows.map { row ->
         if (row == null) ChromeMenu.Divider
-        else ChromeMenu.Item(row.icon, row.label, row.enabled, row.checked) { run(a, tab, row.action) }
+        // 3.2.3: Desktop site flips in place, the menu staying open over the page as it switches.
+        else ChromeMenu.Item(row.icon, row.label, row.enabled, row.checked, toggles = row.action == MenuRows.Action.DESKTOP) { run(a, tab, row.action) }
     }
 
     /** An incognito tab's menu is dark grey in the light look too, as its address bar is. */

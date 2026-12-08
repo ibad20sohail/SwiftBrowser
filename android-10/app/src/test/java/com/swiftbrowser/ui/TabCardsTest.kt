@@ -15,17 +15,17 @@ class TabCardsTest {
     fun onAPhoneThePictureIsChromes148By174Dp() {
         val pictureWidth = gridWidth / 2 - (2 * (TabCards.MARGIN + TabCards.GAP) * density).toInt()
         assertEquals(296, pictureWidth)
-        assertEquals(348, TabCards.pictureHeight(gridWidth, density, wide = false))
+        assertEquals(348, TabCards.pictureHeight(gridWidth, density, 2))
     }
 
     @Test
     fun theCardIs156By218DpInACellOf172By234() {
-        val cell = gridWidth / TabCards.across(false)
+        val cell = gridWidth / TabCards.across(gridWidth / density)
         assertEquals(344, cell)
         val margins = (2 * TabCards.MARGIN * density).toInt()
         assertEquals(312, cell - margins)
         // Its head, its picture, and the gap under the picture.
-        val card = ((TabCards.HEAD + TabCards.GAP) * density).toInt() + TabCards.pictureHeight(gridWidth, density, false)
+        val card = ((TabCards.HEAD + TabCards.GAP) * density).toInt() + TabCards.pictureHeight(gridWidth, density, 2)
         assertEquals(436, card)
         assertEquals(468, card + margins)
     }
@@ -34,28 +34,52 @@ class TabCardsTest {
     fun cardsGrowWithTheScreenAndThePictureKeepsItsShape() {
         for ((width, px) in listOf(1080 to 3f, 1080 to 2.75f, 1440 to 3.5f, 600 to 1.5f, 480 to 1.5f)) {
             val grid = width - (2 * TabCards.GRID_SIDE * px).toInt()
+            assertEquals("$width px", 2, TabCards.across(grid / px))
             val pictureWidth = grid / 2 - (2 * (TabCards.MARGIN + TabCards.GAP) * px).toInt()
             // Chrome's 174 for 148, to the nearest pixel.
-            assertEquals("$width px", pictureWidth * 174f / 148f, TabCards.pictureHeight(grid, px, false).toFloat(), 0.51f)
+            assertEquals("$width px", pictureWidth * 174f / 148f, TabCards.pictureHeight(grid, px, 2).toFloat(), 0.51f)
         }
     }
 
+    /** 3.2.3: grid widths (dp, between the side paddings) of phones held upright, from 320 to 432 dp wide. */
     @Test
-    fun aWideScreenHasThreeCardsAcrossWithShorterPictures() {
-        assertEquals(2, TabCards.across(false))
-        assertEquals(3, TabCards.across(true))
+    fun anUprightPhoneHasTwoCardsAcross() {
+        for (dp in listOf(304f, 344f, 376f, 395f, 416f)) assertEquals("$dp dp", 2, TabCards.across(dp))
+    }
+
+    @Test
+    fun aTurnedPhoneHasFiveCardsAcrossInChromesShape() {
+        // The owner's phone turned: 1650 px, 2 px a dp.
         val grid = 1650 - (2 * TabCards.GRID_SIDE * density).toInt()
-        val pictureWidth = grid / 3 - (2 * (TabCards.MARGIN + TabCards.GAP) * density).toInt()
-        val height = TabCards.pictureHeight(grid, density, wide = true)
-        assertEquals(pictureWidth * TabCards.ASPECT_WIDE, height.toFloat(), 0.51f)
-        // Wider than tall, so a row of cards and the bars fit on a turned phone.
-        assertTrue(height < pictureWidth)
+        val across = TabCards.across(grid / density)
+        assertEquals(5, across)
+        val pictureWidth = grid / across - (2 * (TabCards.MARGIN + TabCards.GAP) * density).toInt()
+        val height = TabCards.pictureHeight(grid, density, across)
+        assertEquals(pictureWidth * TabCards.ASPECT, height.toFloat(), 0.51f)
+        // A whole row (its margins, head, picture and gap) fits the 240 dp or so under the bars of a 360 dp screen.
+        val cellDp = (height / density) + 2 * TabCards.MARGIN + TabCards.HEAD + TabCards.GAP
+        assertTrue("$cellDp dp", cellDp <= 230f)
+    }
+
+    @Test
+    fun widerScreensHaveMoreCardsNoneNarrowerThanTheLeast() {
+        var before = 2
+        for (dp in 300..2000 step 10) {
+            val across = TabCards.across(dp.toFloat())
+            assertTrue(across >= before)
+            before = across
+            if (across > 2) assertTrue("$dp dp", dp.toFloat() / across >= TabCards.MIN_CELL)
+        }
+        // A 600 dp tablet held upright, and turned.
+        assertEquals(3, TabCards.across(584f))
+        assertEquals(6, TabCards.across(944f))
     }
 
     @Test
     fun aScreenTooNarrowForCardsStillGivesThemSomeHeight() {
-        assertEquals(1, TabCards.pictureHeight(0, density, false))
-        assertTrue(TabCards.pictureHeight(40, density, true) >= 1)
+        assertEquals(1, TabCards.pictureHeight(0, density, 2))
+        assertTrue(TabCards.pictureHeight(40, density, 5) >= 1)
+        assertTrue(TabCards.pictureHeight(400, density, 0) >= 1)
     }
 
     @Test

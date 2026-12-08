@@ -33,13 +33,16 @@ object ChromeMenu {
 
     /**
      * A row: [icon], [label], and with [checked] not null a tick box at its end. A row that isn't
-     * [enabled] is dimmed and does nothing.
+     * [enabled] is dimmed and does nothing. 3.2.3: a row that [toggles] (one with a tick box) stays
+     * open when tapped: its box flips at once and [onClick] runs behind the menu, as Chrome's
+     * Desktop site does. Every other row closes the menu first.
      */
     class Item(
         val icon: Int,
         val label: CharSequence,
         val enabled: Boolean = true,
         val checked: Boolean? = null,
+        val toggles: Boolean = false,
         val onClick: () -> Unit,
     ) : Entry()
 
@@ -66,13 +69,18 @@ object ChromeMenu {
     /** Chrome's sizes (dp). */
     const val WIDTH = 256
     private const val EDGE = 6
-    private const val ROW = 48
+
+    /** 3.2.3: a row 44 dp tall (it was 48): the rows a little closer; the round buttons' row keeps 48. */
+    private const val ROW = 44
+    private const val BUTTON_ROW = 48
     private const val ICON = 24
     private const val INSET = 16
     private const val TEXT_GAP = 12
     private const val TOP_PAD = 8
     private const val CIRCLE = 40
-    private const val DIVIDER_PAD = 5
+
+    /** 3.2.3: the room each side of a hairline, a little less with the closer rows (it was 5). */
+    private const val DIVIDER_PAD = 4
     private const val BOX = 18
 
     /** Opening: grows from half its size at the button, fading in; closing: fades out. */
@@ -300,7 +308,7 @@ object ChromeMenu {
                     }
                 }
                 cell.addView(circle, FrameLayout.LayoutParams(Ui.dp(a, CIRCLE), Ui.dp(a, CIRCLE), Gravity.CENTER))
-                addView(cell, LinearLayout.LayoutParams(0, Ui.dp(a, ROW), 1f))
+                addView(cell, LinearLayout.LayoutParams(0, Ui.dp(a, BUTTON_ROW), 1f))
             }
         }
 
@@ -319,23 +327,44 @@ object ChromeMenu {
                 marginStart = Ui.dp(a, TEXT_GAP)
                 marginEnd = Ui.dp(a, if (item.checked == null) INSET else 0)
             })
-            item.checked?.let { on ->
-                addView(FrameLayout(a).apply {
-                    addView(tickBox(on), FrameLayout.LayoutParams(Ui.dp(a, BOX), Ui.dp(a, BOX), Gravity.CENTER))
-                }, LinearLayout.LayoutParams(Ui.dp(a, ROW), Ui.dp(a, ROW)))
-                contentDescription = "${item.label}, ${if (on) "on" else "off"}"
+            val box = item.checked?.let { on ->
+                tickBox(on).also { box ->
+                    addView(FrameLayout(a).apply {
+                        addView(box, FrameLayout.LayoutParams(Ui.dp(a, BOX), Ui.dp(a, BOX), Gravity.CENTER))
+                    }, LinearLayout.LayoutParams(Ui.dp(a, ROW), Ui.dp(a, ROW)))
+                    contentDescription = "${item.label}, ${if (on) "on" else "off"}"
+                }
             }
-            if (item.enabled) setOnClickListener { pick(item.onClick) }
+            if (!item.enabled) return@apply
+            val start = item.checked
+            if (item.toggles && start != null && box != null) {
+                // 3.2.3: flipped in place, the menu stays (the row says its new state to a screen reader too).
+                var on: Boolean = start
+                setOnClickListener {
+                    if (!open) return@setOnClickListener
+                    on = !on
+                    paintTick(box, on)
+                    contentDescription = "${item.label}, ${if (on) "on" else "off"}"
+                    ViewCompat.setStateDescription(this, if (on) "On" else "Off")
+                    item.onClick()
+                }
+            } else {
+                setOnClickListener { pick(item.onClick) }
+            }
         }
 
         /** Chrome's tick box: an outlined square, filled with the accent and ticked when on. */
-        private fun tickBox(on: Boolean): View = ImageView(a).apply {
-            background = GradientDrawable().apply {
+        private fun tickBox(on: Boolean): ImageView = ImageView(a).apply {
+            paintTick(this, on)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        private fun paintTick(box: ImageView, on: Boolean) {
+            box.background = GradientDrawable().apply {
                 cornerRadius = Ui.dpf(a, 2f)
                 if (on) setColor(look.accent) else setStroke(Ui.dp(a, 2), look.icon)
             }
-            if (on) setImageDrawable(Ui.icon(a, R.drawable.ic_check, look.onAccent))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            box.setImageDrawable(if (on) Ui.icon(a, R.drawable.ic_check, look.onAccent) else null)
         }
 
         private fun divider(): View = View(a).apply {

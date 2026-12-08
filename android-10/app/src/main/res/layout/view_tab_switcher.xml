@@ -245,14 +245,25 @@
                     android:paddingEnd="8dp"
                     android:paddingBottom="24dp" />
 
-                <LinearLayout
+                <!-- 3.2.3: it scrolls on a turned phone, where it may be taller than the room under the bars. -->
+                <ScrollView
                     android:id="@+id/switcher_empty"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:fillViewport="true"
+                    android:overScrollMode="ifContentScrolls"
+                    android:scrollbars="none"
+                    android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:gravity="center"
                     android:orientation="vertical"
-                    android:padding="32dp"
-                    android:visibility="gone">
+                    android:paddingStart="32dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="32dp"
+                    android:paddingBottom="16dp">
 
                     <!-- 3.0.5: TabSwitcherView sets its picture (a drawing, or a search's icon) and size. -->
                     <ImageView
@@ -282,6 +293,7 @@
                         android:layout_marginTop="16dp"
                         android:text="New tab" />
                 </LinearLayout>
+                </ScrollView>
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>

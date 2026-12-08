@@ -91,12 +91,32 @@ class SwitcherPanesTest {
         assertTrue(SwitcherPanes.rows(Pane.GROUPS, Mode.GROUP, asList = true))
     }
 
+    /** 3.2.3: by the width (dp between the grid's side paddings): 344 a phone upright, 809 the owner's turned. */
     @Test
-    fun cardsAreTwoAcrossAndThreeOnAWideScreenRowsOneAndTwo() {
-        assertEquals(2, SwitcherPanes.columns(rows = false, wide = false))
-        assertEquals(3, SwitcherPanes.columns(rows = false, wide = true))
-        assertEquals(1, SwitcherPanes.columns(rows = true, wide = false))
-        assertEquals(2, SwitcherPanes.columns(rows = true, wide = true))
+    fun cardsAreTwoAcrossOnAPhoneAndFiveTurnedRowsOneAndTwo() {
+        assertEquals(2, SwitcherPanes.columns(rows = false, 344f))
+        assertEquals(5, SwitcherPanes.columns(rows = false, 809f))
+        assertEquals(1, SwitcherPanes.columns(rows = true, 344f))
+        assertEquals(1, SwitcherPanes.columns(rows = true, 584f))
+        assertEquals(2, SwitcherPanes.columns(rows = true, 809f))
+        // Never none.
+        assertEquals(1, SwitcherPanes.columns(rows = true, 0f))
+        assertEquals(2, SwitcherPanes.columns(rows = false, 0f))
+    }
+
+    @Test
+    fun aTurnedPhonesBarsAreShorter() {
+        assertTrue(SwitcherPanes.compactBars(360))
+        assertTrue(SwitcherPanes.compactBars(411))
+        assertFalse(SwitcherPanes.compactBars(640))
+        assertFalse(SwitcherPanes.compactBars(800))
+        // Not known yet: as usual.
+        assertFalse(SwitcherPanes.compactBars(0))
+        assertEquals(8, SwitcherPanes.searchGap(false))
+        assertEquals(4, SwitcherPanes.searchGap(true))
+        // No taller than the bar's 48 dp buttons need.
+        assertEquals(48, SwitcherPanes.BAR_COMPACT)
+        assertEquals(56, SwitcherPanes.BAR)
     }
 
     @Test

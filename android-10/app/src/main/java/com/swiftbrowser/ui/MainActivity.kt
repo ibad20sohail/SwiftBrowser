@@ -68,6 +68,7 @@ import com.swiftbrowser.download.Downloads
 import com.swiftbrowser.engine.Engine
 import com.swiftbrowser.media.Helper
 import com.swiftbrowser.tabs.BrowserUi
+import com.swiftbrowser.tabs.LastTab
 import com.swiftbrowser.tabs.Tab
 import com.swiftbrowser.tabs.TabGroup
 import com.swiftbrowser.tabs.TabManager
@@ -1378,7 +1379,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             val action = intent.action
             intent.action = Intent.ACTION_MAIN
             stopEditing()
-            switcherView?.close()
+            // 3.2.3: with no tab open, the QR scanner and the VPN come over the empty tab grid (they open no tab).
+            if (current != null || (action != ACTION_SCAN && action != ACTION_VPN)) switcherView?.close()
             ChromeMenu.dismiss()
             when (action) {
                 ACTION_NEW_TAB -> TabManager.newTab(incognito = false)
@@ -3155,6 +3157,15 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         snack(text, "Undo", long = tabs.size > 1) { TabManager.undoClose() }
     }
 
+    /** 3.2.3: the last tab closed: no new tab opens by itself; the tab grid shows, empty, with its New tab button (as Chrome's). */
+    override fun onNoTab() {
+        if (isFinishing || isDestroyed) return
+        selectionMenu.dismiss()
+        hideResumeChip(null)
+        if (fullscreenTab != null) exitFullscreen()
+        openTabSwitcher()
+    }
+
     override fun releaseSession(session: GeckoSession) {
         if (gecko.session === session) gecko.releaseSession()
     }
@@ -4544,7 +4555,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // launcher; started any other way (a link from another app, a shortcut) its Back would close
         // the browser instead, so Swift's own Back stays (it sends Swift to the background too).
         if (!launcherStart || !taskRoot) return true
-        val tab = current ?: return true
+        // 3.2.3: the empty tab grid's Back leaves Swift (handleBack).
+        val tab = current ?: return !switcherOpen || LastTab.back(switcher.inPane, false) != LastTab.Back.LEAVE
         // 3.2.1: the menu isn't asked about: open, it has a Back of its own (ChromeMenu), which comes before this screen's.
         return switcherOpen || fullscreenTab != null ||
             findBar.visibility == View.VISIBLE || editing ||
@@ -4557,7 +4569,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private fun handleBack() {
         val tab = current
         when {
-            switcherOpen -> if (!switcher.back()) switcher.close(pageRect())
+            // 3.2.3: on the empty grid (no tab open) Back leaves Swift, as with nothing else to go back to.
+            switcherOpen -> when (LastTab.back(switcher.inPane, tab != null)) {
+                LastTab.Back.STEP -> switcher.back()
+                LastTab.Back.CLOSE_GRID -> switcher.close(pageRect())
+                LastTab.Back.LEAVE -> moveTaskToBack(true)
+            }
             fullscreenTab != null -> leaveFullscreenOnBack(tab)
             findBar.visibility == View.VISIBLE -> closeFind()
             editing -> stopEditing()

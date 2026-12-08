@@ -666,7 +666,6 @@ object TabManager {
         /** Groups that went away with them. */
         val groups: List<TabGroup>,
         val wasCurrent: Tab?,
-        val replacement: Tab?,
     )
 
     private class ClosedEntry(val tab: Tab, val index: Int) {
@@ -708,18 +707,23 @@ object TabManager {
         // 3.0.4: a closed pinned tab leaves the list of pinned ones (Undo pins it again).
         if (closing.any { it.pinned && !it.incognito }) savePinned()
         saveOrder()
-        var replacement: Tab? = null
-        if (wasCurrent) {
+        // 3.2.3: with no tab left to show, none opens by itself any more: the tab grid shows, empty.
+        var noTab = false
+        if (wasCurrent && cur != null) {
             current = null
-            val before = tabs.size
-            val next = nextAfterClosing(cur!!)
-            if (tabs.size > before) replacement = next
-            select(next)
+            val next = nextAfterClosing(cur)
+            if (next != null) {
+                select(next)
+            } else {
+                noTab = true
+                ui?.onTabsChanged()
+            }
         } else {
             ui?.onTabsChanged()
         }
+        if (noTab) ui?.onNoTab()
         if (undoable) {
-            lastClosed = Closed(entries, goneGroups, if (wasCurrent) cur else null, replacement)
+            lastClosed = Closed(entries, goneGroups, if (wasCurrent) cur else null)
             ui?.onTabsClosed(closing)
         }
         // The last incognito tab closed (2.6): its downloads are forgotten too, and (3.0.1) the
@@ -801,8 +805,6 @@ object TabManager {
         keepPinnedFirst()
         saveOrder()
         if (restoredCurrent != null) select(restoredCurrent) else ui?.onTabsChanged()
-        // The blank tab opened because the last tab had closed goes again if it wasn't used.
-        c.replacement?.let { r -> if (r in tabs && r.isHome) close(r) }
         return restoredCurrent ?: first
     }
 
@@ -900,14 +902,9 @@ object TabManager {
         }
     }
 
-    private fun nextAfterClosing(tab: Tab): Tab {
-        val siblings = listedWith(tab)
-        siblings.firstOrNull { it.id == tab.parentId }?.let { return it }
-        siblings.maxByOrNull { it.lastUsed }?.let { return it }
-        // The last incognito tab closed: back to the normal tabs.
-        val pid = Profiles.currentId
-        return profileTabs(pid).maxByOrNull { it.lastUsed } ?: createTab("about:blank", pid, null, false, false)
-    }
+    /** 3.2.3: see [LastTab.next]; null: no tab is left to show (no blank one is made for it any more). */
+    private fun nextAfterClosing(tab: Tab): Tab? =
+        LastTab.next(tab.parentId, listedWith(tab), profileTabs(Profiles.currentId), { it.id }, { it.lastUsed })
 
     /**
      * Normal tabs can come back with Undo (2.3); incognito ones are gone for good, with their data.

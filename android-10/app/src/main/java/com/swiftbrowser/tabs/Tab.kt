@@ -251,6 +251,9 @@ interface BrowserUi {
     /** Tabs were closed from the tab grid; the user may undo it (TabManager.undoClose). */
     fun onTabsClosed(tabs: List<Tab>)
 
+    /** 3.2.3: the open tab closed and no tab is left to show (TabManager.current is null): the empty tab grid shows. */
+    fun onNoTab() {}
+
     /** Detach [session] from the screen before it gets closed. */
     fun releaseSession(session: GeckoSession)
 

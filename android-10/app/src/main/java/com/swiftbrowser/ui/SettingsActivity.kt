@@ -218,6 +218,8 @@ class SettingsActivity : AppCompatActivity() {
         DataSaver.networkListeners -= networkChanged
         com.swiftbrowser.vpn.Vpn.removeListener(vpnChanged)
         com.swiftbrowser.core.GoogleAccounts.removeListener(accountChanged)
+        // 3.2.3: a new Lite mode level shows on the page on screen once Settings is left.
+        LiteSettings.leaving()
         super.onPause()
     }
 
@@ -566,7 +568,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         Topic.SPEED -> listOfNotNull(
             if (Power.saving) "Saving battery now" else null,
-            // 3.0.7: Lite mode's level (chosen in the ≡ menu).
+            // 3.0.7: Lite mode's level (3.2.3: chosen on this topic's page).
             "Lite mode ${com.swiftbrowser.core.LiteLevel.effective(prefs.liteLevel, null, Power.saving).label}",
             if (prefs.maxLiveTabs == 1 || Power.saving) "1 tab ready to open" else "${prefs.maxLiveTabs} tabs ready to open",
         ).joinToString(" · ")
@@ -787,6 +789,14 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // Speed & memory
+        // 3.2.3: Lite mode's levels live here now (LiteSettings): it left the ⋮ menu.
+        def(Topic.SPEED, "Lite mode", "Lite mode", "lite light data speed battery smooth slow fast animations frosted glass gif videos scripts level off low medium high extreme") {
+            custom { LiteSettings.chooser(this@SettingsActivity, refresh) { refreshAll() } }
+        }
+        def(Topic.SPEED, "Lite mode", "Sites with their own Lite level", "lite per site exceptions level") {
+            action(R.drawable.ic_speed, "Sites with their own level", { LiteSettings.sitesText() }) { LiteSettings.showSites(this@SettingsActivity) { refreshAll() } }
+            footer { "The page on screen loads again with its new level when you leave Settings." }
+        }
         // 3.0.1: what the phone and Swift are doing now, measured when shown (no polling).
         def(Topic.SPEED, "Right now", "Memory and tabs", "memory ram free used tabs loaded crashes status now speed slow") {
             action(R.drawable.ic_memory, "Memory and tabs", { rightNowSummary() }) { showRightNow() }
@@ -2911,7 +2921,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun siteLevelsText(): String {
         val n = AdBlock.overrides().size
-        return if (n == 0) "None yet. Set one from ⋮ → Ad blocking on a site." else "$n ${if (n == 1) "site" else "sites"}"
+        return if (n == 0) "None yet. On a site, open ⋮ and tap Site controls." else "$n ${if (n == 1) "site" else "sites"}"
     }
 
     private fun showSiteLevels() {

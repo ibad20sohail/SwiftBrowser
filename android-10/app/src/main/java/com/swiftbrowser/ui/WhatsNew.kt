@@ -26,7 +26,7 @@ object WhatsNew {
     private val NEW = listOf(
         // 3.2.3 (versionCode 40).
         Item(R.drawable.ic_vpn, "VPN and Ad blocker on the new tab page", "Two buttons under AI Mode and Incognito: the VPN turns on at its fastest location with one tap, and Ad blocker opens its levels. Ad blocking starts at Balanced.", version = 40),
-        Item(R.drawable.ic_more, "An even shorter menu", "The ⋮ menu has only what you use on a page; on the new tab page, only what works there. Lite mode is in Settings, and Delete browsing data in History. Desktop site switches without closing the menu.", version = 40),
+        Item(R.drawable.ic_more, "An even shorter menu", "The ⋮ menu has only what you use on a page; on the new tab page, only what works there. Lite mode is in Settings → Speed, data & battery, and Delete browsing data in History. Desktop site switches without closing the menu.", version = 40),
         Item(R.drawable.ic_history, "Recent tabs on their own screen", "Recent tabs opens like History and Downloads, with search.", version = 40),
         Item(R.drawable.ic_tab, "Tabs", "Closing your last tab leaves the tab grid empty instead of opening a new tab. Sideways, the tab grid shows more tabs in a row.", version = 40),
         Item(R.drawable.ic_palette, "A calmer look", "The new logo everywhere, one style of icons, messages that stand out from the page, thinner progress lines, softer letter shortcuts, choices that wrap instead of running off the screen, and Settings that keeps your place.", version = 40),
@@ -138,9 +138,9 @@ object WhatsNew {
     private class Card(val icon: Int, val title: String, val text: String)
 
     private val WELCOME = listOf(
-        Card(R.drawable.ic_shield, "Ads blocked on every site", "Swift's ad blocker stops ads, pop-ups and trackers. Choose how strict it is from ⋮ → Ad blocking."),
+        Card(R.drawable.ic_shield, "Ads blocked on every site", "Swift's ad blocker stops ads, pop-ups and trackers. Choose how strict it is with the Ad blocker button on the new tab page."),
         Card(R.drawable.ic_headphones, "Music and videos keep playing", "They go on when you switch tabs, open another app or turn the screen off. Set a sleep timer from the notification."),
-        Card(R.drawable.ic_lite, "Smooth on your phone", "If a site feels slow, raise Lite mode in the ⋮ menu: Medium or higher scrolls the smoothest."),
+        Card(R.drawable.ic_lite, "Smooth on your phone", "If sites feel slow, raise Lite mode in Settings → Speed, data & battery (for one site, in its Site controls): Medium or higher scrolls the smoothest."),
     )
 
     /** At start: the welcome on a new install, what's new after an update. */

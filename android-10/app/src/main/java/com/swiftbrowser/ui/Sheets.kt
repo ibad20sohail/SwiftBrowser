@@ -483,61 +483,8 @@ object Sheets {
         else -> "${level.label} on this site. ${level.summary}"
     }
 
-    /**
-     * 3.0.7: Lite mode's levels, like Ad blocking's: one for all sites and one for the site on screen
-     * ("Same as all sites" first). The page loads again with its new level when the sheet closes;
-     * crossing Off offers a restart (frosted glass and "less motion" are the engine's from its start).
-     */
-    fun lite(a: MainActivity) {
-        val tab = TabManager.current ?: return
-        val site = UrlUtils.site(tab.url)
-        val prefs = SwiftApp.prefs
-        val col = column(a)
-        val startAll = prefs.liteLevel
-        val startSite = SiteSettings.liteLevel(site)
-        col.addView(header(a, "Lite mode", "Lighter sites scroll and play more smoothly. Each level adds to the one before."))
-
-        val levels = com.swiftbrowser.core.LiteLevel.entries
-        col.addView(label(a, "All sites"))
-        val globalDesc = note(a, startAll.summary)
-        // 3.2.2: the same ticked chips as "This site" under it (it was a pill-shaped bar: two looks
-        // for one kind of choice, a few centimetres apart).
-        col.addView(chipRow(a, levels.map { it.label }, levels.indexOf(startAll)) { i ->
-            PageActions.setLiteLevel(levels[i])
-            Motion.swapText(globalDesc, levels[i].summary)
-        })
-        col.addView(globalDesc)
-        if (com.swiftbrowser.engine.Power.saving) col.addView(note(a, "Saving battery: at least Medium until your phone charges."))
-
-        if (site != null && UrlUtils.isHttp(tab.url)) {
-            col.addView(label(a, "This site: $site", top = 16))
-            val options = listOf("Same as all sites") + levels.map { it.label }
-            val siteDesc = note(a, liteSiteNote(startSite))
-            col.addView(chipRow(a, options, if (startSite == null) 0 else levels.indexOf(startSite) + 1) { i ->
-                val level = if (i == 0) null else levels[i - 1]
-                SiteSettings.setLiteLevel(site, level, tab.incognito)
-                com.swiftbrowser.engine.Engine.refreshLite()
-                Motion.swapText(siteDesc, liteSiteNote(level))
-            })
-            col.addView(siteDesc)
-            if (tab.incognito) col.addView(note(a, INCOGNITO_LEVEL_NOTE))
-        }
-        col.addView(note(a, "The page loads again with its new level when you close this."))
-        val dialog = sheet(a, col)
-        dialog.setOnDismissListener {
-            val now = prefs.liteLevel
-            if (now != startAll || SiteSettings.liteLevel(site) != startSite) PageActions.reloadCurrent(a)
-            if ((startAll == com.swiftbrowser.core.LiteLevel.OFF) != (now == com.swiftbrowser.core.LiteLevel.OFF)) {
-                Dialogs.confirm(
-                    a, "Restart Swift?",
-                    (if (now == com.swiftbrowser.core.LiteLevel.OFF) "Frosted glass and all motion come back on sites" else "Frosted glass goes from sites") +
-                        " after Swift restarts. Your tabs stay open.",
-                    "Restart now", cancel = "Later",
-                ) { SwiftApp.restart(a) }
-            }
-        }
-        dialog.showImmersive()
-    }
+    // 3.2.3: Lite mode's own sheet is gone with its ⋮ menu row: the level for all sites is in Settings
+    // (LiteSettings), a site's own in its Site controls (siteSettings).
 
     // ------------------------------------------------------------------ ad blocking
 

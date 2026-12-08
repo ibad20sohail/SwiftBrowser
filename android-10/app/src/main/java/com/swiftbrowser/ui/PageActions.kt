@@ -89,13 +89,6 @@ object PageActions {
         return (before == com.swiftbrowser.core.LiteLevel.OFF) != (level == com.swiftbrowser.core.LiteLevel.OFF)
     }
 
-    fun reloadCurrent(a: MainActivity?) {
-        val tab = TabManager.current ?: return
-        if (a == null || !UrlUtils.isHttp(tab.url)) return
-        // The extension registers its styles asynchronously; give it a moment before reloading.
-        a.window.decorView.postDelayed({ if (tab.session != null) TabManager.reload(tab) }, 300)
-    }
-
     // ------------------------------------------------------------------ save for offline
 
     /** Saves the page as a PDF in Downloads, to read without internet. */

@@ -10,6 +10,7 @@ import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.media.Helper
 import com.swiftbrowser.media.SleepTimer
 import com.swiftbrowser.tabs.Tab
+import com.swiftbrowser.tabs.TabHistory
 import com.swiftbrowser.tabs.TabManager
 import com.swiftbrowser.tabs.TabRules
 import java.lang.ref.WeakReference
@@ -213,9 +214,62 @@ object AppMenu {
         openedFrom = WeakReference(anchor)
         val state = state(a, tab)
         val top = MenuRows.buttons(state).map { b ->
-            ChromeMenu.TopButton(b.icon, b.label, b.enabled, b.active) { run(a, tab, b.action) }
+            // 3.2.4: Back and Forward held list the tab's pages that way, as Chrome's do (when there are any).
+            val pages = when (b.action) {
+                MenuRows.Action.BACK -> historySteps(tab, forward = false)
+                MenuRows.Action.FORWARD -> historySteps(tab, forward = true)
+                else -> emptyList()
+            }
+            val held = if (pages.isEmpty()) null else ({ showHistory(a, tab, pages) })
+            ChromeMenu.TopButton(b.icon, b.label, b.enabled, b.active, held) { run(a, tab, b.action) }
         }
         ChromeMenu.show(a, anchor, entries(a, tab, MenuRows.rows(state)), top, look(a, tab))
+    }
+
+    /**
+     * 3.2.4: the pages Back ([forward] false) or Forward held lists: the engine's history of the tab,
+     * and before its first page the new tab page it was opened from (where Back goes from there). None
+     * while the new tab page covers the page or the page is still to be restored (Back can't go there).
+     */
+    private fun historySteps(tab: Tab, forward: Boolean): List<TabHistory.Step> {
+        if (tab.homeShown || TabManager.isRestoring(tab)) return emptyList()
+        val live = tab.history.takeIf { tab.session != null }
+        return if (forward) {
+            if (tab.canGoForward) TabHistory.forward(live) else emptyList()
+        } else {
+            TabHistory.back(live.takeIf { tab.canGoBack }, home = tab.leftHome && !tab.isHome)
+        }
+    }
+
+    /**
+     * 3.2.4: the list of [steps] in the main menu's place (as "More tools" opens), nearest first,
+     * then "Show full history". A page chosen is gone to in the tab, so many steps away.
+     */
+    private fun showHistory(a: MainActivity, tab: Tab, steps: List<TabHistory.Step>) {
+        if (TabManager.current !== tab || a.isFinishing || a.isDestroyed) return
+        val anchor = openedFrom?.get()?.takeIf { it.isAttachedToWindow } ?: return
+        val rows = ArrayList<ChromeMenu.Entry>()
+        for (s in steps) {
+            rows += if (s.index == TabHistory.HOME) {
+                ChromeMenu.Item(R.drawable.ic_new_tab_box, if (tab.incognito) "Incognito tab" else "New tab") { goTo(a, tab, s) }
+            } else {
+                ChromeMenu.Item(R.drawable.ic_globe, s.title.ifBlank { UrlUtils.display(s.url) }, page = s.url) { goTo(a, tab, s) }
+            }
+        }
+        rows += ChromeMenu.Item(R.drawable.ic_history, "Show full history") {
+            if (!a.isFinishing && !a.isDestroyed) a.openList(HistoryActivity::class.java)
+        }
+        ChromeMenu.show(a, anchor, rows, look = look(a, tab))
+    }
+
+    /** 3.2.4: to the page [step] chose, if the tab is still on screen and its history still has it there. */
+    private fun goTo(a: MainActivity, tab: Tab, step: TabHistory.Step) {
+        if (TabManager.current !== tab || a.isFinishing || a.isDestroyed) return
+        if (step.index == TabHistory.HOME) {
+            if (tab.leftHome && !tab.isHome && !tab.homeShown) TabManager.returnHome(tab)
+            return
+        }
+        if (TabHistory.stillThere(tab.history.takeIf { tab.session != null }, step)) TabManager.goToHistory(tab, step.index)
     }
 
     /** 3.2.2: the menu behind "More tools", in the main menu's place, read from the tab as it opens. */

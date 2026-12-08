@@ -70,6 +70,8 @@ import kotlin.math.hypot
  *    in Chrome's shape, the open tab's in the accent. It comes over the page as Chrome's does: a
  *    picture of the page shrinks into its card while the rest fades in, and grows back out of the
  *    card of the tab chosen (see [PageZoom]).
+ *  - 3.2.4: pinned tabs are a strip of small chips above the cards that stays while they scroll
+ *    (PinnedStrip), as in Chrome 144, not the first cards.
  * Nothing here runs while a page is shown, so it costs browsing no speed.
  */
 class TabSwitcherView @JvmOverloads constructor(
@@ -149,6 +151,13 @@ class TabSwitcherView @JvmOverloads constructor(
     private val searchBack: ImageButton
     private val searchClear: ImageButton
 
+    /**
+     * 3.2.4: the pinned tabs, docked in a strip of their own above the cards (under the search box)
+     * that stays while the cards scroll, as Chrome 144 has them; they aren't cards then. Only while
+     * a pane of tabs shows and one of its tabs is pinned (see [SwitcherPanes.pinnedStrip]).
+     */
+    private val pinnedStrip = PinnedStrip(context)
+
     /** 3.0.4: picture cards or a compact list ([asList], as last chosen; 3.2.1: in the menu). */
     private var asList = SwiftApp.prefs.tabsAsList
     private val adapter = GridAdapter()
@@ -222,6 +231,20 @@ class TabSwitcherView @JvmOverloads constructor(
         searchBack = findViewById(R.id.search_back)
         searchClear = findViewById(R.id.search_clear)
         addView(mover, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        // 3.2.4: the pinned tabs' strip, over the cards' place at its search box's side (see placePinned).
+        pinnedStrip.visibility = View.GONE
+        (gridBox as ViewGroup).addView(pinnedStrip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP))
+        pinnedStrip.listener = object : PinnedStrip.Listener {
+            override fun onTabChosen(tab: Tab) {
+                if (!busy()) listener?.onTabChosen(tab)
+            }
+
+            override fun onTabHeld(chip: View, tab: Tab) {
+                val a = context as? MainActivity ?: return
+                if (busy() || !isOpen) return
+                TabMenu.showAt(a, chip, tab) {}
+            }
+        }
 
         // The kit's text styles (their colours come with the pane's look, see applyPage).
         Ui.size(normalCount, Ui.Type.SMALL)
@@ -906,7 +929,52 @@ class TabSwitcherView @JvmOverloads constructor(
         searchRow.layoutParams = searchRow.layoutParams.apply { height = dp(SEARCH_BOX) + gap }
         searchRow.setPadding(0, if (bottom) 0 else gap, 0, if (bottom) gap else 0)
         grid.setPadding(grid.paddingLeft, gap, grid.paddingRight, if (bottom) gap else dp(GRID_END))
+        placePinned()
         setBottomShift(0f)
+    }
+
+    /**
+     * 3.2.4: the pinned tabs' strip at the search box's side of the cards (above them, or under them
+     * with the bars at the bottom), as far from the search box as the cards are, and the cards (and
+     * the empty grid's words) after it. Nothing of it while it is hidden.
+     */
+    private fun placePinned() {
+        val gap = dp(SwitcherPanes.searchGap(barsCompact == true))
+        val bottom = barsAtBottom
+        (pinnedStrip.layoutParams as FrameLayout.LayoutParams).let { lp ->
+            val gravity = if (bottom) android.view.Gravity.BOTTOM else android.view.Gravity.TOP
+            val height = dp(PinnedStrip.HEIGHT) + gap
+            if (lp.gravity != gravity || lp.height != height) {
+                lp.gravity = gravity
+                lp.height = height
+                pinnedStrip.layoutParams = lp
+            }
+        }
+        pinnedStrip.setPadding(0, if (bottom) 0 else gap, 0, if (bottom) gap else 0)
+        val room = if (pinnedStrip.visibility == View.VISIBLE) dp(PinnedStrip.HEIGHT) + gap else 0
+        for (v in listOf(grid, empty)) {
+            val lp = v.layoutParams as FrameLayout.LayoutParams
+            val top = if (bottom) 0 else room
+            val end = if (bottom) room else 0
+            if (lp.topMargin != top || lp.bottomMargin != end) {
+                lp.topMargin = top
+                lp.bottomMargin = end
+                v.layoutParams = lp
+            }
+        }
+    }
+
+    /** 3.2.4: [tabs], the pane's pinned ones, in their strip; with none (or where it has no place) there is no strip. */
+    private fun showPinned(tabs: List<Tab>, current: Tab?) {
+        val on = tabs.isNotEmpty()
+        if (on) {
+            val l = look
+            pinnedStrip.show(tabs, current, PinnedStrip.Colours(l.card, l.text, l.soft, l.accent, l.onAccent, l.ripple, softPictures()))
+        }
+        val visibility = if (on) View.VISIBLE else View.GONE
+        if (pinnedStrip.visibility == visibility) return
+        pinnedStrip.visibility = visibility
+        placePinned()
     }
 
     /** 3.0.12: the keyboard moved the bottom of the screen (MainActivity's BottomGlide): bars at the bottom ride with it. */
@@ -1060,6 +1128,9 @@ class TabSwitcherView @JvmOverloads constructor(
         applyMode()
 
         val items = ArrayList<Item>()
+        // 3.2.4: the pane's pinned tabs, when they are in their strip and not cards.
+        val strip = SwitcherPanes.pinnedStrip(pane, mode)
+        val pinned = ArrayList<Tab>()
         when (mode) {
             Mode.PANE -> {
                 // 3.2.1: the Tab groups pane lists the groups, in the order their cards have among the tabs.
@@ -1070,7 +1141,9 @@ class TabSwitcherView @JvmOverloads constructor(
                 for (t in listed) {
                     if (t in hidden) continue
                     val g = TabManager.groupOf(t)
-                    if (g == null) {
+                    if (strip && t.pinned) {
+                        pinned += t
+                    } else if (g == null) {
                         if (!groupsOnly) items += tabCard(t, current)
                     } else if (shownGroups.add(g.id)) {
                         val members = TabManager.tabsIn(g)
@@ -1094,6 +1167,7 @@ class TabSwitcherView @JvmOverloads constructor(
             }
         }
         adapter.submit(items)
+        showPinned(pinned, current)
         if (scrollToCurrent) {
             val idx = items.indexOfFirst { (it is Item.TabCard && it.current) || (it is Item.GroupCard && it.current) }
             if (idx >= 0) grid.scrollToPosition(idx)
@@ -1103,7 +1177,7 @@ class TabSwitcherView @JvmOverloads constructor(
         toggleNormal.contentDescription = if (n == 1) "1 tab" else "$n tabs"
         showSwitch()
         if (mode == Mode.GROUP) openGroup?.let { subTitle.text = TabManager.groupTitle(it) }
-        showEmpty(items.none { it !is Item.Banner })
+        showEmpty(items.none { it !is Item.Banner } && pinned.isEmpty())
     }
 
     private fun tabCard(t: Tab, current: Tab?) = Item.TabCard(t, t.displayTitle, t.url, t === current, t.pinned, TabRules.sound(t.playing, t.muted), if (mode == Mode.SEARCH) query.trim() else "")
@@ -1193,6 +1267,11 @@ class TabSwitcherView @JvmOverloads constructor(
      */
     fun refreshTab(tab: Tab) {
         if (dragging) return
+        // 3.2.4: a pinned tab in its strip: its chip (the strip redraws only what changed).
+        if (tab.pinned && pinnedStrip.visibility == View.VISIBLE) {
+            val listed = if (showingIncognito) TabManager.incognitoTabs() else TabManager.profileTabs()
+            showPinned(listed.filter { it.pinned }, TabManager.current)
+        }
         val idx = adapter.items.indexOfFirst {
             (it is Item.TabCard && it.tab === tab) || (it is Item.GroupCard && tab.id in it.tabIds)
         }
@@ -1336,7 +1415,7 @@ class TabSwitcherView @JvmOverloads constructor(
         if (!bars.sub) return
         val group = openGroup
         subDot.visibility = if (mode == Mode.GROUP) View.VISIBLE else View.GONE
-        if (group != null) subDot.backgroundTintList = ColorStateList.valueOf(color(TabGroup.colorRes(group.color)))
+        if (group != null) subDot.backgroundTintList = ColorStateList.valueOf(groupColour(group.color))
         subTitle.isClickable = mode == Mode.GROUP
         subTitle.text = when (mode) {
             Mode.GROUP -> group?.let { TabManager.groupTitle(it) }.orEmpty()
@@ -1394,6 +1473,13 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     private fun color(res: Int) = Palette.color(context, res)
+
+    /**
+     * 3.2.4: group colour [index] as it reads on the pane shown: on incognito's dark grey its dark
+     * look's lighter shade, in the light look too (the light look's deep shade hardly showed there).
+     */
+    private fun groupColour(index: Int): Int =
+        Palette.colorFor(context, Palette.isNight(context) || showingIncognito, TabGroup.colorRes(index))
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -2314,7 +2400,7 @@ class TabSwitcherView @JvmOverloads constructor(
             setCard(h.itemView, card.current)
             h.itemView.scaleX = 1f
             h.itemView.scaleY = 1f
-            val groupColor = color(TabGroup.colorRes(card.color))
+            val groupColor = groupColour(card.color)
             // Where a tab has its picture: a soft tint of the group's colour, with its dot in the middle.
             setBox(h.thumbBox, ROW_PICTURE, ROW_PICTURE)
             (h.thumbBox.background as? CardShape)?.let { box ->
@@ -2358,7 +2444,7 @@ class TabSwitcherView @JvmOverloads constructor(
             h.itemView.scaleX = 1f
             h.itemView.scaleY = 1f
             givePressBack(h)
-            val groupColor = color(TabGroup.colorRes(card.color))
+            val groupColor = groupColour(card.color)
             h.dot.backgroundTintList = ColorStateList.valueOf(groupColor)
             h.title.text = card.title
             h.title.setTextColor(ink(card.current))

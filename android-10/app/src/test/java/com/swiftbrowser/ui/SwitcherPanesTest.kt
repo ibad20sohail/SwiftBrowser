@@ -23,6 +23,14 @@ class SwitcherPanesTest {
     }
 
     @Test
+    fun pinnedTabsHaveTheirStripInAPaneOfTabsOnly() {
+        assertTrue(SwitcherPanes.pinnedStrip(Pane.TABS, Mode.PANE))
+        assertTrue(SwitcherPanes.pinnedStrip(Pane.INCOGNITO, Mode.PANE))
+        assertFalse(SwitcherPanes.pinnedStrip(Pane.GROUPS, Mode.PANE))
+        for (m in listOf(Mode.GROUP, Mode.INACTIVE, Mode.SEARCH)) assertFalse(SwitcherPanes.pinnedStrip(Pane.TABS, m))
+    }
+
+    @Test
     fun theIncognitoPaneGoesWithItsLastTab() {
         assertEquals(Pane.TABS, SwitcherPanes.shown(Pane.INCOGNITO, 0))
         assertEquals(Pane.INCOGNITO, SwitcherPanes.shown(Pane.INCOGNITO, 1))

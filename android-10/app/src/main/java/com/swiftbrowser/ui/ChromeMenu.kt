@@ -16,6 +16,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.swiftbrowser.R
+import com.swiftbrowser.core.Favicons
+import com.swiftbrowser.core.UrlUtils
 import java.lang.ref.WeakReference
 
 /**
@@ -43,14 +45,27 @@ object ChromeMenu {
         val enabled: Boolean = true,
         val checked: Boolean? = null,
         val toggles: Boolean = false,
+        /** 3.2.4: a page's address: its site's icon shows in place of [icon] when Swift has one. */
+        val page: String? = null,
         val onClick: () -> Unit,
     ) : Entry()
 
     /** A hairline between two groups of rows. */
     object Divider : Entry()
 
-    /** One of the round buttons across the top; [active]: in the accent (a page that is bookmarked). */
-    class TopButton(val icon: Int, val label: String, val enabled: Boolean = true, val active: Boolean = false, val onClick: () -> Unit)
+    /**
+     * One of the round buttons across the top; [active]: in the accent (a page that is bookmarked).
+     * 3.2.4: [onLongClick], when given, runs when an enabled button is held (Back and Forward list
+     * the tab's pages), after the menu has closed.
+     */
+    class TopButton(
+        val icon: Int,
+        val label: String,
+        val enabled: Boolean = true,
+        val active: Boolean = false,
+        val onLongClick: (() -> Unit)? = null,
+        val onClick: () -> Unit,
+    )
 
     /** The colours of a menu: Swift's look, or incognito's dark grey ([incognito]). */
     class Look(val panel: Int, val button: Int, val text: Int, val icon: Int, val divider: Int, val accent: Int, val onAccent: Int)
@@ -304,6 +319,14 @@ object ChromeMenu {
                     isEnabled = b.enabled
                     if (b.enabled) {
                         setOnClickListener { pick(b.onClick) }
+                        b.onLongClick?.let { held ->
+                            setOnLongClickListener { v ->
+                                if (!open) return@setOnLongClickListener false
+                                Haptics.hold(v)
+                                pick(held)
+                                true
+                            }
+                        }
                         Ui.pressable(this, Motion.PRESS_ICON, morph = false)
                     }
                 }
@@ -322,6 +345,7 @@ object ChromeMenu {
             addView(ImageView(a).apply {
                 setImageDrawable(Ui.icon(a, item.icon, look.icon))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                item.page?.let { siteIcon(this, it) }
             }, LinearLayout.LayoutParams(Ui.dp(a, ICON), Ui.dp(a, ICON)))
             addView(Ui.text(a, Ui.Type.BODY, item.label, look.text, lines = 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = Ui.dp(a, TEXT_GAP)
@@ -350,6 +374,19 @@ object ChromeMenu {
                 }
             } else {
                 setOnClickListener { pick(item.onClick) }
+            }
+        }
+
+        /**
+         * 3.2.4: the site's icon of [url] over the row's own, if Swift has one (a moment later when it
+         * is read from storage); a little dimmer in the dark look, as site icons are everywhere.
+         */
+        private fun siteIcon(v: ImageView, url: String) {
+            if (!UrlUtils.isHttp(url)) return
+            Favicons.load(url) { bmp ->
+                if (bmp == null) return@load
+                v.setImageBitmap(bmp)
+                SoftPictures.apply(v)
             }
         }
 

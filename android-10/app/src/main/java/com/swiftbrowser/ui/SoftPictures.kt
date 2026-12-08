@@ -12,7 +12,8 @@ import android.widget.ImageView
  */
 object SoftPictures {
     /** 90%: about 10% less light, on a screen where what shows through is close to black. */
-    private const val DIMMED = 230
+    // 3.2.4: read by the pinned tabs' strip too, whose icons are drawn in a chip's text (PinnedStrip).
+    const val DIMMED = 230
 
     /** [v] (a picture or a site's icon) a little dimmer when [dark]: the dark look, or incognito's dark cards. */
     fun apply(v: ImageView, dark: Boolean = Palette.isNight(v.context)) {

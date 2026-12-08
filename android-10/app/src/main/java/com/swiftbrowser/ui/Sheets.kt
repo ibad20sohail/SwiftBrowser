@@ -195,7 +195,8 @@ object Sheets {
                 // White on the light look's strong red; on the dark look's paler red, its dark partner (4.8:1).
                 setTextColor(if (Palette.isNight(ctx)) ctx.color(R.color.danger_container) else android.graphics.Color.WHITE)
             }
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ctx.dp(48)).apply {
+            // 3.2.4: 48 dp (its minHeight), taller when large text needs it: a fixed 48 cut the words.
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = ctx.dp(24)
                 marginEnd = ctx.dp(24)
                 topMargin = ctx.dp(8)
@@ -218,7 +219,7 @@ object Sheets {
             val bg = ColorStateList(states, intArrayOf(Ui.accentContainer(ctx), ctx.color(R.color.surface_alt)))
             val fg = ColorStateList(states, intArrayOf(Ui.onAccentContainer(ctx), ctx.color(R.color.text_primary)))
             labels.forEachIndexed { i, text ->
-                addView(Chip(ctx).apply {
+                addView(TickingChip(ctx).apply {
                     id = View.generateViewId()
                     this.text = text
                     isCheckable = true
@@ -252,6 +253,19 @@ object Sheets {
                 })
             }
         }
+
+    /**
+     * 3.2.4: a chip that gives the phone's on feel (Haptics.toggle) when a tap chooses it: only when
+     * it wasn't chosen before the tap, so not for a tap on the chosen one, nor when code chooses it.
+     */
+    private class TickingChip(ctx: Context) : Chip(ctx) {
+        override fun performClick(): Boolean {
+            val was = isChecked
+            val done = super.performClick()
+            if (!was && isChecked) Haptics.toggle(this, true)
+            return done
+        }
+    }
 
     /**
      * [chips] for one choice, in a box whose first child is their ChipGroup (callers reach it there).
@@ -1118,7 +1132,7 @@ object Sheets {
             setOnClickListener {
                 val on = !sw.isChecked
                 sw.setChecked(on, animate = true)
-                Haptics.tick(sw)
+                Haptics.toggle(sw, on)
                 onChange(on)
             }
         }

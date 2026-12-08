@@ -626,7 +626,8 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
                 val kept = image?.let { url -> PreviewLoader.cached(url, pictureHeight, pictureWidth) }
                 if (kept != null) it.setImageBitmap(kept) else waiting = image
             }
-            addView(sourceLine(ctx), LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(ctx, BUTTON_HEIGHT)).apply {
+            // 3.2.4: BUTTON_HEIGHT at least (its buttons), taller with large text.
+            addView(sourceLine(ctx), LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = Ui.dp(ctx, SOURCE_ABOVE)
             })
         }

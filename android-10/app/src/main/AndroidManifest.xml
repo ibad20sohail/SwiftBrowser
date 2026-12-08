@@ -35,6 +35,9 @@
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+    <!-- 3.2.4: Android 14 tells Swift a screenshot was taken (not the picture): a screenshot of an incognito
+         tab brings a note that it stays in the Gallery (ScreenshotNotice). Android gives it without asking. -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
 
     <!-- Voice search: find the phone's speech recogniser (normally the Google app); read aloud: its voices. -->
     <queries>

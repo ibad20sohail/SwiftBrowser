@@ -87,6 +87,7 @@ object ReportUi {
             setOnClickListener {
                 withSites = !withSites
                 sw.setChecked(withSites, animate = true)
+                Haptics.toggle(sw, withSites)
                 hintText()
                 render()
             }

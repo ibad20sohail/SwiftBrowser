@@ -173,7 +173,8 @@ class HomeView @JvmOverloads constructor(
      * 3.2.3: the second row's two switches: the VPN (on at the fastest location, or off) and the ad
      * blocker (its sheet). Each is filled with the accent's soft colour while its thing is on.
      */
-    private val vpnSwitch = quickButton(R.drawable.ic_vpn, "VPN off", "VPN, off") { HomeActions.vpn(context) }
+    // 3.2.4: a tap that turns the VPN on or off is felt as a switch is (the ad blocker's opens its sheet, whose chips tick).
+    private val vpnSwitch = quickButton(R.drawable.ic_vpn, "VPN off", "VPN, off") { HomeActions.vpn(context)?.let { Haptics.toggle(this, it) } }
     private val adSwitch = quickButton(R.drawable.ic_shield, "Ad blocker on", "Ad blocker, on") { HomeActions.adBlocking(context) }
     private var vpnLook: HomeSwitchRules.Look? = null
     private var adLook: HomeSwitchRules.Look? = null
@@ -248,8 +249,9 @@ class HomeView @JvmOverloads constructor(
         val pair = { left: View, right: View ->
             LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                addView(left, LinearLayout.LayoutParams(0, dp(HomeMeasures.PILL_HEIGHT), 1f))
-                addView(right, LinearLayout.LayoutParams(0, dp(HomeMeasures.PILL_HEIGHT), 1f).apply { marginStart = dp(HomeMeasures.PILL_GAP) })
+                // 3.2.4: as tall as the taller of the two (quickButton: PILL_HEIGHT, more with large text).
+                addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                addView(right, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(HomeMeasures.PILL_GAP) })
             }
         }
         quick.addView(pair(
@@ -368,12 +370,16 @@ class HomeView @JvmOverloads constructor(
     private fun quickButton(icon: Int, label: String, says: String, onClick: () -> Unit): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
+        // 3.2.4: PILL_HEIGHT at least, taller when large text takes two lines (LargeText); the room
+        // above and below is within PILL_HEIGHT at the usual size.
+        minimumHeight = dp(HomeMeasures.PILL_HEIGHT)
+        setPadding(0, dp(Ui.XS), 0, dp(Ui.XS))
         background = Ui.ripple(context, Ui.shape(context, color(R.color.pill_bg), HomeMeasures.PILL_HEIGHT / 2), HomeMeasures.PILL_HEIGHT / 2)
         addView(ImageView(context).apply {
             setImageDrawable(Ui.icon(context, icon, Ui.text(context)))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(HomeMeasures.PILL_ICON), dp(HomeMeasures.PILL_ICON)))
-        addView(Ui.text(context, Ui.Type.LABEL, label, lines = 1), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        addView(Ui.text(context, Ui.Type.LABEL, label, lines = LargeText.lines(context, 1)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(HomeMeasures.PILL_ICON_GAP)
         })
         contentDescription = says

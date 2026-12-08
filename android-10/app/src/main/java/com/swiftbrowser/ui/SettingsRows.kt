@@ -244,6 +244,41 @@ internal object SettingsRows {
     private fun iconRipple(ctx: Context, cell: Int): Drawable =
         InsetDrawable(Ui.ripple(ctx, null, ICON_RIPPLE / 2), Ui.dp(ctx, (cell - ICON_RIPPLE) / 2))
 
+    /**
+     * 3.2.3: [row] lights up in the touch colour for a moment and fades back, in its own corners, as
+     * Android's Settings shows the row you came back from. It starts once the page has come in.
+     */
+    fun flash(row: View) {
+        if (!Motion.enabled(row.context)) return
+        val glow = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Ui.highlight(row.context))
+            Piece.of(row)?.let { cornerRadii = it.radii }
+            alpha = 0
+        }
+        row.foreground = glow
+        val update = android.animation.ValueAnimator.AnimatorUpdateListener { glow.alpha = it.animatedValue as Int }
+        val on = android.animation.ValueAnimator.ofInt(0, 255).apply {
+            duration = Motion.SHORT
+            interpolator = Motion.enter
+            addUpdateListener(update)
+        }
+        val off = android.animation.ValueAnimator.ofInt(255, 0).apply {
+            duration = Motion.LONG
+            interpolator = Motion.exit
+            startDelay = Motion.NORMAL
+            addUpdateListener(update)
+        }
+        android.animation.AnimatorSet().apply {
+            playSequentially(on, off)
+            startDelay = Motion.PAGE_MS
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (row.foreground === glow) row.foreground = null
+                }
+            })
+        }.start()
+    }
+
     /** The round picture in the profile's row; [showProfile] fills it. */
     fun profilePicture(ctx: Context): TextView = TextView(ctx).apply {
         gravity = Gravity.CENTER

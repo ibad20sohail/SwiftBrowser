@@ -24,4 +24,9 @@
     <color name="m3_outline_variant">#FFC4C7C5</color>
     <!-- The new tab page's two round buttons: a soft tint between the surface steps. -->
     <color name="m3_pill">#FFDDE3EA</color>
+    <!-- 3.2.3: the reversed colours of short messages (Messages), as Chrome's snackbars: a dark
+         message in the light look, the action in the dark look's accent. -->
+    <color name="m3_inverse_surface">#FF303030</color>
+    <color name="m3_inverse_on_surface">#FFF2F2F2</color>
+    <color name="m3_inverse_primary">#FFA8C7FA</color>
 </resources>

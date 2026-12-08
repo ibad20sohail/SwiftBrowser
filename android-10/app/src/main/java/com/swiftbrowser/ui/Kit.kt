@@ -673,7 +673,8 @@ object Ui {
         override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
-    private fun highlight(ctx: Context): Int {
+    /** The touch ripple's colour (3.2.3: also Settings' brief light on the row you came back from). */
+    fun highlight(ctx: Context): Int {
         val tv = TypedValue()
         return if (ctx.theme.resolveAttribute(android.R.attr.colorControlHighlight, tv, true)) {
             if (tv.resourceId != 0) color(ctx, tv.resourceId) else tv.data
@@ -995,10 +996,13 @@ object Motion {
     /** A small part of a screen changing (a list, a bar, a fade). */
     const val SMALL = 180L
 
-    /** A dialog opening, a sheet opening and closing. */
+    /**
+     * A dialog opening, a sheet opening and closing. 3.2.3: a sheet as the ⋮ menu (ChromeMenu): in
+     * 200 ms on the [enter] curve, out in 150 ms on the [exit] curve (it took 250 and 200).
+     */
     const val DIALOG = 200L
-    const val SHEET = 250L
-    const val SHEET_OUT = 200L
+    const val SHEET = 200L
+    const val SHEET_OUT = 150L
 
     /** A section opening or closing. */
     const val EXPAND = 220L

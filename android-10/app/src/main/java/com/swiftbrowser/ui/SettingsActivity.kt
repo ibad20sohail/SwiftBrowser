@@ -96,6 +96,9 @@ class SettingsActivity : AppCompatActivity() {
     /** 3.0.12: how far the main page was scrolled when a topic opened (see [show]). */
     private var mainScrollY = 0
 
+    /** 3.2.3: the main page's row of each topic, to light up the one Back returns from (see [show]). */
+    private val topicRows = HashMap<Topic, View>()
+
     /** 3.2.1: the scrolling part of the page on show (the main page's search box can sit above it, see [mainPage]). */
     private var pageScroll: ScrollView? = null
 
@@ -165,6 +168,8 @@ class SettingsActivity : AppCompatActivity() {
         SystemBars.keepHidden(this)
         // A topic to open straight away (the news' settings button), or the one open before.
         val saved = savedInstanceState?.getString(STATE_TOPIC) ?: intent.getStringExtra(EXTRA_TOPIC)
+        // 3.2.3: the main page's place is kept through a redraw too (a new colour, light or dark, while in a topic).
+        mainScrollY = savedInstanceState?.getInt(STATE_MAIN_SCROLL, 0) ?: 0
         show(Topic.entries.firstOrNull { it.name == saved }, animate = false)
         // Back where it was after the screen was redrawn (a new accent colour, light or dark).
         savedInstanceState?.getInt(STATE_SCROLL, 0)?.takeIf { it > 0 }?.let { y ->
@@ -194,6 +199,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         topic?.let { outState.putString(STATE_TOPIC, it.name) }
         pageScroll?.let { outState.putInt(STATE_SCROLL, it.scrollY) }
+        outState.putInt(STATE_MAIN_SCROLL, mainScrollY)
     }
 
     override fun onResume() {
@@ -246,6 +252,7 @@ class SettingsActivity : AppCompatActivity() {
         // 3.0.12: the main page keeps its place: scrolled where it was when a topic opened, back from it.
         if (topic == null && t != null) pageScroll?.let { mainScrollY = it.scrollY }
         val backToMain = topic != null && t == null
+        val cameFrom = topic
         topic = t
         refreshers.clear()
         resultRefreshers.clear()
@@ -275,10 +282,18 @@ class SettingsActivity : AppCompatActivity() {
         while (container.childCount > 1) container.removeViewAt(0)
         val old = container.getChildAt(0)
         container.addView(page)
-        if (backToMain && mainScrollY > 0) {
+        // Back on the main page: scrolled where it was (3.0.12). 3.2.3: and the topic's row lights up for a
+        // moment, as in Android's Settings, so the eye finds it; brought into sight if it isn't (a topic
+        // opened from search results, lower down).
+        val cameRow = if (backToMain) cameFrom?.let { topicRows[it] } else null
+        if (backToMain && (mainScrollY > 0 || cameRow != null)) {
             val y = mainScrollY
-            scroll.post { scroll.scrollTo(0, y) }
+            scroll.post {
+                scroll.scrollTo(0, y)
+                cameRow?.let { it.requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height), true) }
+            }
         }
+        if (animate) cameRow?.let { SettingsRows.flash(it) }
         // The search box waits for a tap rather than taking the focus (and a blinking cursor).
         container.isFocusableInTouchMode = true
         container.requestFocus()
@@ -305,6 +320,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun mainPage(): View {
         val col = column()
         shownResults = null
+        topicRows.clear()
         val results = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -363,7 +379,10 @@ class SettingsActivity : AppCompatActivity() {
             normal.addView(heading(name, first = false))
             val card = card()
             val section = Section(card)
-            for (t in topics.map { Topic.valueOf(it) }) section.action(t.icon, t.title, { keepParts(topicSummary(t)) }) { show(t) }
+            for (t in topics.map { Topic.valueOf(it) }) {
+                section.action(t.icon, t.title, { keepParts(topicSummary(t)) }) { show(t) }
+                topicRows[t] = card.getChildAt(card.childCount - 1)
+            }
             normal.addView(card)
         }
         col.addView(normal)
@@ -1459,7 +1478,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun levelChooser(target: MutableList<() -> Unit>): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            // No side padding: the chips' row reaches the card's sides and scrolls there when it doesn't fit.
+            // No side padding: the chips keep their own (3.2.3: they wrap onto a second line when they don't fit).
             setPadding(0, dp(16), 0, dp(16))
         }
         val summary = Ui.text(this, Ui.Type.BODY_SECONDARY, "").apply { setPadding(dp(Ui.ROW_INSET), dp(8), dp(Ui.ROW_INSET), 0) }
@@ -3263,6 +3282,7 @@ class SettingsActivity : AppCompatActivity() {
 
         private const val STATE_TOPIC = "topic"
         private const val STATE_SCROLL = "scroll"
+        private const val STATE_MAIN_SCROLL = "mainScroll"
         private const val REQUEST_STORAGE = 41
     }
 }

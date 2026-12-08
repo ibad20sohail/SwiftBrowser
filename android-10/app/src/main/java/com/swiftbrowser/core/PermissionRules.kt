@@ -43,6 +43,26 @@ object PermissionRules {
         return out
     }
 
+    /**
+     * The hosts among [known] (those the engine holds an answer for, those open tabs show) whose site
+     * is one of [oldSites], whose answer they had before 3.2.5: they keep it (web.whatsapp.com's
+     * notifications, kept as whatsapp.com). Hosts of other sites, and pages without a host, get nothing.
+     */
+    fun adoptedHosts(oldSites: Set<String>, known: Collection<String>): Set<String> {
+        if (oldSites.isEmpty()) return emptySet()
+        val sites = oldSites.map { it.trim().lowercase(java.util.Locale.ROOT) }.toSet()
+        return known.map { it.trim().lowercase(java.util.Locale.ROOT).trimEnd('.') }
+            .filter { it.isNotEmpty() && UrlUtils.siteOfHost(it) in sites }
+            .toSet()
+    }
+
+    /**
+     * How a row of Site settings for [site] names the [hosts] its answer is for: nothing when they are
+     * the site's own name or its "www." (the site itself), else " on " and their names.
+     */
+    fun hostsLabel(site: String, hosts: List<String>): String =
+        if (hosts.all { it == site || it == "www.$site" }) "" else " on " + hosts.joinToString(", ")
+
     /** What the engine is to keep for a host's location: the Allow, the Block, or nothing, so that it asks Swift (which asks you). */
     fun locationValue(choice: SiteSettings.Location): Int = when (choice) {
         SiteSettings.Location.ALLOW -> ContentPermission.VALUE_ALLOW

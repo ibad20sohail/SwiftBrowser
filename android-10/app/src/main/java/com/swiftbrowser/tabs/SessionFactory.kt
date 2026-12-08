@@ -192,14 +192,22 @@ class TabDelegates(private val tab: Tab) :
         if (!UrlUtils.isWebScheme(url)) {
             // intent://, market://, tel:, whatsapp: ... Ask first; silent attempts are ad tricks.
             // 3.2.5: at every level (NavPolicy.mayAskForApp), and one question at a time.
-            val asks = NavPolicy.mayAskForApp(
-                request.hasUserGesture, request.isDirectNavigation, request.isRedirect, tab.lastClick?.time, tab.userNavAt,
-                System.currentTimeMillis(), tab.askingAppAt,
-            )
-            if (asks) {
-                ui?.onExternalApp(tab, url)
-            } else if (!tab.incognito) {
-                L.d("Tab ${tab.id}: ${UrlUtils.siteName(tab.url)} tried to open ${TabRules.logKind(url)} without a tap, or while it already asks: ignored")
+            val now = System.currentTimeMillis()
+            when (
+                NavPolicy.appLink(
+                    request.hasUserGesture, request.isDirectNavigation, request.isRedirect, tab.lastClick?.time, tab.userNavAt,
+                    now, tab.askingAppAt, tab.appOfferAt,
+                )
+            ) {
+                NavPolicy.AppLink.ASK -> ui?.onExternalApp(tab, url)
+                // Without a tap: offered in a message, opened only if the user taps it.
+                NavPolicy.AppLink.OFFER -> {
+                    tab.appOfferAt = now
+                    ui?.onExternalApp(tab, url, offer = true)
+                }
+                NavPolicy.AppLink.DROP -> if (!tab.incognito) {
+                    L.d("Tab ${tab.id}: ${UrlUtils.siteName(tab.url)} tried to open ${TabRules.logKind(url)} while it already asks: ignored")
+                }
             }
             return GeckoResult.deny()
         }

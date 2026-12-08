@@ -402,6 +402,7 @@ object Backup {
         val edit = sp.edit()
         var count = 0
         var heldBack = 0
+        var adopt = false
         val madeBy = root.optString("version")
         for (backupKey in settings.keys()) {
             // 3.2.2: an older Swift's colours stay behind (they made Swift look grey next to the phone's own).
@@ -421,10 +422,19 @@ object Backup {
             } else {
                 backupKey
             }
+            // 3.2.5: answers an older Swift kept per site are per host now (SiteSettings.adoptHosts).
+            val oldSites = if (BackupSettings.sitesToHosts(key, madeBy)) (value as? Set<*>)?.filterIsInstance<String>()?.toSet() else null
+            if (oldSites != null) value = PermissionRules.hostsOfOldSites(oldSites)
             // 3.2.5: from an unlocked file (anyone could have made it), never a weaker security setting.
             if (!locked && BackupSettings.heldBackFromUnlocked(key, value, now[key])) {
                 heldBack++
                 continue
+            }
+            // 3.2.5: from a locked file, the other hosts the engine holds an answer for (or a tab shows)
+            // under those sites keep it too, once the engine's list is read (SiteNotifications.syncEngine).
+            if (oldSites != null && locked) {
+                SiteSettings.keepForAdoption(edit, key, oldSites)
+                adopt = true
             }
             when (key) {
                 // Another phone's download folder may not exist here; and never Swift's own data folder.
@@ -454,6 +464,8 @@ object Backup {
         // choose the level (Prefs.liteLevel), not the one this phone had.
         if (!settings.has(Prefs.LITE_LEVEL) && (settings.has(Prefs.LITE_MODE) || settings.has(Prefs.SITES_AS_DESIGNED))) edit.remove(Prefs.LITE_LEVEL)
         edit.commit()
+        // 3.2.5: the engine's hosts are read now; and what it keeps follows what came back.
+        if (adopt) com.swiftbrowser.engine.SiteNotifications.syncEngine()
         return count to heldBack
     }
 

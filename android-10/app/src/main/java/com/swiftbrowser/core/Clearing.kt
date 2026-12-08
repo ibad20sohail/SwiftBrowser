@@ -154,7 +154,8 @@ object Clearing {
                 main.post {
                     val withSettings = SiteSettings.sites() + com.swiftbrowser.adblock.AdBlock.overrides().keys
                     val chosen = if (all) withSettings.toSet() else withSettings.filter { s -> hosts.any { it == s || it.endsWith(".$s") } }.toSet()
-                    chosen.forEach { SiteSettings.reset(it) }
+                    // 3.2.5: with its hosts' own answers (SiteSettings.keysOf).
+                    chosen.flatMap { SiteSettings.keysOf(it) }.distinct().forEach { SiteSettings.reset(it) }
                 }
                 for (s in (if (all) emptySet() else sites)) asked += storage.clearDataFromBaseDomain(s, StorageController.ClearFlags.PERMISSIONS)
                 if (all) asked += storage.clearData(StorageController.ClearFlags.PERMISSIONS)

@@ -1132,59 +1132,6 @@ object Sheets {
         }
     }
 
-    // ------------------------------------------------------------------ recently closed tabs
-
-    fun recentlyClosed(a: MainActivity) {
-        val pid = Profiles.currentId
-        a.lifecycleScope.launch {
-            val rows = withContext(Dispatchers.IO) { TabManager.recentlyClosed(pid) }
-            if (rows.isEmpty()) {
-                a.snack("No recently closed tabs yet. Tabs you close wait here, so you can open them again.", long = true)
-                return@launch
-            }
-            val col = column(a)
-            lateinit var dialog: BottomSheetDialog
-            col.addView(header(a, "Recently closed tabs", "Tap one to open it again, with its back history."))
-            val list = RecyclerView(a).apply {
-                layoutManager = LinearLayoutManager(a)
-                isNestedScrollingEnabled = false
-            }
-            val now = System.currentTimeMillis()
-            val adapter = RowAdapter<ClosedTabRow>(
-                bind = { h, r ->
-                    val host = UrlUtils.host(r.url)?.removePrefix("www.").orEmpty()
-                    val ago = if (now - r.closedAt < DateUtils.MINUTE_IN_MILLIS) "Just now"
-                    else DateUtils.getRelativeTimeSpanString(r.closedAt, now, DateUtils.MINUTE_IN_MILLIS)
-                    h.set(R.drawable.ic_globe, r.title.ifBlank { UrlUtils.display(r.url) }, if (host.isEmpty()) ago else "$host · $ago")
-                    h.icon.imageTintList = ColorStateList.valueOf(a.color(R.color.text_secondary))
-                    h.setFavicon(r.url)
-                },
-                onClick = { r ->
-                    dialog.dismiss()
-                    // 3.0: the list came without the histories; this tab's is read now, off the main thread.
-                    a.lifecycleScope.launch {
-                        // A history too big for Android 7 to read back (saved by 2.9) reopens without it.
-                        val state = withContext(Dispatchers.IO) { runCatching { SwiftApp.db.closedTabState(r.id) }.getOrNull() }
-                        TabManager.reopen(r.copy(state = state))
-                    }
-                },
-            )
-            adapter.items = rows
-            list.adapter = adapter
-            col.addView(list)
-            col.addView(row(a, R.drawable.ic_delete, "Clear this list", danger = true) {
-                // 3.0.12: no question first: cleared at once, with an Undo for as long as its message shows.
-                dialog.dismiss()
-                val at = TabManager.hideRecentlyClosed(pid)
-                a.undoSnack("Recently closed tabs cleared", undo = { TabManager.unhideRecentlyClosed(pid) }) {
-                    TabManager.clearRecentlyClosed(pid, upTo = at)
-                }
-            })
-            dialog = sheet(a, col)
-            dialog.showImmersive()
-        }
-    }
-
     // ------------------------------------------------------------------ site settings
 
     /** A row with an icon, a title, a line of explanation and a switch; the whole row toggles it. */

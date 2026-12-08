@@ -2,10 +2,12 @@
     android:width="24dp"
     android:height="24dp"
     android:tint="?attr/colorControlNormal"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- 3.2.1: Material Icons "widgets", for Chrome's look. -->
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M16.66,4.52l2.83,2.83 -2.83,2.83 -2.83,-2.83 2.83,-2.83M9,5v4H5V5h4M19,15v4h-4v-4h4M9,15v4H5v-4h4M16.66,1.69L11,7.34 16.66,13l5.66,-5.66 -5.66,-5.65zM11,3H3v8h8V3zM21,13h-8v8h8v-8zM11,13H3v8h8v-8z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <!-- 3.2.3: Material Symbols Rounded "widgets", for Chrome's look (it was Material Icons' own, drawn unlike Swift's other icons). -->
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M637,-468L468,-637q-6,-6 -8.5,-13t-2.5,-15q0,-8 2.5,-15t8.5,-13l169,-169q6,-6 13,-8.5t15,-2.5q8,0 15,2.5t13,8.5l169,169q6,6 8.5,13t2.5,15q0,8 -2.5,15t-8.5,13L693,-468q-6,6 -13,8.5t-15,2.5q-8,0 -15,-2.5t-13,-8.5ZM160,-520q-17,0 -28.5,-11.5T120,-560v-240q0,-17 11.5,-28.5T160,-840h240q17,0 28.5,11.5T440,-800v240q0,17 -11.5,28.5T400,-520H160Zm400,400q-17,0 -28.5,-11.5T520,-160v-240q0,-17 11.5,-28.5T560,-440h240q17,0 28.5,11.5T840,-400v240q0,17 -11.5,28.5T800,-120H560Zm-400,0q-17,0 -28.5,-11.5T120,-160v-240q0,-17 11.5,-28.5T160,-440h240q17,0 28.5,11.5T440,-400v240q0,17 -11.5,28.5T400,-120H160Zm40,-480h160v-160H200v160Zm467,52 113,-113 -113,-113 -113,113 113,113Zm-67,348h160v-160H600v160Zm-400,0h160v-160H200v160Zm160,-400Zm194,-61Zm46,141Zm-240,0Z" />
+    </group>
 </vector>

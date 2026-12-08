@@ -385,6 +385,7 @@ object TabManager {
         }
         val session = SessionFactory.create(tab)
         session.open(Engine.runtime)
+        com.swiftbrowser.adblock.StartTimings.noteView()
         tab.crashed = false
         // 3.0.4: a muted tab's page loads muted (its first frame's hello says it again, see Helper).
         if (tab.muted) Helper.muteEngine(tab, true)
@@ -401,6 +402,8 @@ object TabManager {
             tab.restoreToken = token
             val wait = TabRules.adBlockWait(tab.userNavAt, System.currentTimeMillis())
             tab.restoreUntilReady = wait == 0L
+            // 3.2.5: while it waits for the ad blocker, a connection to its site is opened ahead (no request).
+            com.swiftbrowser.engine.Preconnect.warm(tab.url, tab.incognito)
             val restore = { state: GeckoSession.SessionState? ->
                 AdBlock.whenReady(wait) {
                     if (TabRules.restoreStillWanted(token, tab.restoreToken)) {
@@ -1171,6 +1174,8 @@ object TabManager {
         if (session.isOpen && pageOnScreen(tab)) session.setActive(true)
         tab.loading = true
         tab.progress = 5
+        // 3.2.5: a page that has to wait for the ad blocker gets a connection to its site ahead (no request).
+        com.swiftbrowser.engine.Preconnect.warm(url, tab.incognito)
         AdBlock.whenReady(TabRules.USER_WAIT_MS) {
             if (tab.session === session && session.isOpen) session.loadUri(url)
         }

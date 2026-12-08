@@ -635,6 +635,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // Update APKs stay in the download folder after installing (about 150 MB each).
             val oldApks = withContext(Dispatchers.IO) { com.swiftbrowser.core.Updates.deleteOldApks(this@MainActivity) }
             if (oldApks > 0) snack("Deleted the old update file (${UrlUtils.formatBytes(oldApks)})")
+            // 3.2.5: once a week, Swift tidies its temporary files and says if it grew a lot (SelfCheck).
+            val grew = withContext(Dispatchers.IO) { com.swiftbrowser.core.SelfCheck.runIfDue(this@MainActivity) }
+            if (grew > 0 && !isFinishing) {
+                com.swiftbrowser.core.SelfCheck.said()
+                snack(com.swiftbrowser.core.SelfCheck.message(grew), "Storage", long = true) { openSettings("STORAGE") }
+            }
             // 2.2: Proton's free VPN files stop working after a year unless extended.
             // A dialog (2.6): the reminder is too long for a message at the bottom.
             com.swiftbrowser.vpn.Vpn.expiringToRemind()?.let { loc ->
@@ -3000,7 +3006,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             animateNewTab(tab)
         } else if (!tab.showsHome && TabManager.waitsForAdBlocker(tab)) {
             // 3.0.13: its page waits for the ad blocker (Swift is starting): Swift's colour until it is
-            // drawn, not last time's picture (it showed, then the colour, then the page).
+            // drawn, not last time's picture (it showed, then the colour, then the page). 3.2.5: the
+            // cover itself shows that picture on the colour until the page is drawn (StartPicture).
             tab.wokeUp = false
             showStartCover(tab)
         } else if (tab.wokeUp) {
@@ -3826,7 +3833,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
      * starts one once the page loads); Load now comes as a message ([updateAdBlockWait]).
      */
     private fun showStartCover(tab: Tab) {
-        pageCover.setBackgroundColor(color(if (tab.incognito) R.color.incognito_bg else R.color.page_bg))
+        // 3.2.5: with the tab's picture from last time on the colour, when it has one (StartPicture).
+        StartPicture.show(pageCover, tab, color(if (tab.incognito) R.color.incognito_bg else R.color.page_bg)) {
+            coverWaitsForPaint === tab && !coverPaintSeen
+        }
         pageCover.animate().cancel()
         pageCover.alpha = 1f
         pageCover.translationY = 0f

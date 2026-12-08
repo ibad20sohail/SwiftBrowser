@@ -34,6 +34,7 @@ import com.swiftbrowser.R
 import com.swiftbrowser.core.Favicons
 import com.swiftbrowser.engine.DataSaver
 import com.swiftbrowser.news.News
+import com.swiftbrowser.news.NewsOffline
 import com.swiftbrowser.news.Story
 
 /**
@@ -137,6 +138,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
     private val refreshButton: ImageButton
     private val settingsButton: ImageButton
     private val heading: TextView
+    private val offline: TextView
     private var refreshing = false
     private val cardPictureSize = Ui.dp(context, CARD_PICTURE_DP)
     private val cardPictureWidth = cardPictureSize * 16 / 9
@@ -162,7 +164,11 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
             setPaddingRelative(Ui.dp(context, SIDE), 0, Ui.dp(context, SIDE - (HEAD - Ui.ICON_IN_BOX) / 2), 0)
         }
         heading = Ui.text(context, Ui.Type.HEADING, "News", lines = 1)
-        head.addView(heading, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(heading, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // 3.2.5: "Offline" after the heading while the stories shown are the ones kept from before.
+        // Hidden, it keeps its room, which pushes the two buttons to the end of the line.
+        offline = Ui.text(context, Ui.Type.CAPTION, "Offline", lines = 1).apply { visibility = View.INVISIBLE }
+        head.addView(offline, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, Ui.XS) })
         refreshButton = iconButton(R.drawable.ic_refresh, "Refresh news") { refresh(force = true) }
         head.addView(refreshButton)
         settingsButton = iconButton(R.drawable.ic_tune, "News settings") { listener.onNewsSettings() }
@@ -211,6 +217,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
      */
     fun setInk(ink: HomeBackground.Ink?) {
         HomeBackground.paint(heading, ink, Ui.text(context))
+        HomeBackground.paint(offline, ink, Ui.textSecondary(context))
         val tint = ink?.color ?: Ui.textSecondary(context)
         refreshButton.drawable?.setTint(tint)
         settingsButton.drawable?.setTint(tint)
@@ -302,6 +309,8 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
 
     /** [switched]: another topic was chosen, so its stories come in with a short fade (2.3). */
     private fun load(switched: Boolean = false) {
+        // 3.2.5: another topic's stories: whether they are offline is told by their own refresh.
+        if (switched) setOffline(false)
         val kept = News.cached(topic)
         if (kept != null) {
             showKept(kept, switched)
@@ -353,13 +362,23 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
             refreshing = false
             done?.invoke()
             if (asked != topic || !isAttachedToWindow) return@refresh
-            when {
-                list != null && list.isNotEmpty() -> setStories(list, animate = stories.isEmpty())
-                list != null -> showMessage(R.drawable.ic_info, "No stories here yet", "Try another topic, or check the address of your news sites.")
-                stories.isEmpty() -> showMessage(R.drawable.ic_offline, "Couldn't load the news", "Check your connection, then tap refresh.")
-                force -> (context as? Activity)?.let { Messages.show(it, "Couldn't load the news. Check your connection.") }
+            // 3.2.5: no connection, and stories kept from before on show: they stay, with "Offline" in the heading.
+            val after = NewsOffline.after(list?.size, stories.size)
+            setOffline(after == NewsOffline.After.KEPT_OFFLINE)
+            when (after) {
+                NewsOffline.After.STORIES -> setStories(list.orEmpty(), animate = stories.isEmpty())
+                NewsOffline.After.NONE_THERE -> showMessage(R.drawable.ic_info, "No stories here yet", "Try another topic, or check the address of your news sites.")
+                NewsOffline.After.NOTHING_KEPT -> showMessage(R.drawable.ic_offline, "Couldn't load the news", "Check your connection, then tap refresh.")
+                NewsOffline.After.KEPT_OFFLINE -> if (force) (context as? Activity)?.let { Messages.show(it, "Couldn't load the news. Check your connection.") }
             }
         }
+    }
+
+    /** 3.2.5: "Offline" in the heading, or not. */
+    private fun setOffline(on: Boolean) {
+        val wanted = if (on) View.VISIBLE else View.INVISIBLE
+        if (offline.visibility == wanted) return
+        if (on) Motion.fadeIn(offline, fromDy = 0) else offline.visibility = wanted
     }
 
     private fun showMessage(icon: Int, title: String, hint: String) {
@@ -492,7 +511,8 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
             row.waiting = null
             // 3.0.11: the grey box pulses softly while its picture loads (PictureLoading), and stops when
             // none comes; a picture for a row let go meanwhile (scrolled far away) isn't put in.
-            val coming = PreviewLoader.load(context as Activity, pending, row.pictureHeight, row.pictureWidth, onNone = {
+            // 3.2.5: kept as shown, for the news without a connection (NewsOffline).
+            val coming = PreviewLoader.load(context as Activity, pending, row.pictureHeight, row.pictureWidth, keepIn = News.picturesDir(context), onNone = {
                 PictureLoading.stop(picture)
                 // 3.2.3: none came: the story shows as text only, without a grey block where its picture was.
                 noPictures += pending

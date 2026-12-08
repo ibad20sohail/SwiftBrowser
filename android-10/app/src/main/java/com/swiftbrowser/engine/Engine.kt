@@ -34,8 +34,9 @@ object Engine {
      * Bump when tools/ublock-patch/swift-bridge.js (or what tools/update_ublock.py changes) changes:
      * uBO keeps its upstream version number, so GeckoView would otherwise keep the previously
      * installed copy. 12: Swift for Android 10, without the URLhaus list and the pages Swift never shows.
+     * 13: 3.2.5, the bridge's "ready" says when uBO's page started and how long its start took.
      */
-    private const val UBO_BRIDGE_REV = 12
+    private const val UBO_BRIDGE_REV = 13
 
     private const val BRANCH = GeckoPreferenceController.PREF_BRANCH_USER
 
@@ -94,6 +95,8 @@ object Engine {
             .forceUserScalableEnabled(prefs.forceZoom)
             .build()
         runtime = GeckoRuntime.create(app, settings)
+        // 3.2.5: for the start-up timings line (StartTimings).
+        com.swiftbrowser.adblock.StartTimings.engineUp = android.os.SystemClock.uptimeMillis()
         // Since GeckoView 150 the engine no longer starts a page process as it is made: start one now,
         // so the first page doesn't wait for it.
         runtime.warmUp()

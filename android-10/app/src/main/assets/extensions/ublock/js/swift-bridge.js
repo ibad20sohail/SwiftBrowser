@@ -235,8 +235,15 @@ const connect = ( ) => {
     port.onDisconnect.addListener(( ) => {
         port = null;
     });
+    // Swift 3.2.5: with when this page started (t0, ms since 1970) and how long uBO's own start
+    // took ("1234 ms (selfie)" when the filters came from the start-up snapshot), for Swift's log.
     uboReady().then(( ) => {
-        post({ type: 'ready', lists: µb.selectedFilterLists });
+        post({
+            type: 'ready',
+            lists: µb.selectedFilterLists,
+            t0: vAPI.T0,
+            took: µb.supportStats.allReadyAfter || '',
+        });
     });
 };
 

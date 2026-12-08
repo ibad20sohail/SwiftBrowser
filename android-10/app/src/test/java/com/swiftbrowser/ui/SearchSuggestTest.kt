@@ -19,7 +19,7 @@ class SearchSuggestTest {
         assertEquals(emptyList<String>(), SearchSuggest.carried(shown, "tesla"))
         assertEquals(emptyList<String>(), SearchSuggest.carried(shown, ""))
         // The typed words themselves aren't a suggestion.
-        assertEquals(listOf("byd atto 2 price"), SearchSuggest.carried(listOf("byd atto 3", "byd atto 2 price"), "byd atto 3"))
+        assertEquals(listOf("byd atto 3 price"), SearchSuggest.carried(listOf("byd atto 3", "byd atto 3 price"), "byd atto 3"))
     }
 
     @Test

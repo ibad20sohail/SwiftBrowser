@@ -466,13 +466,25 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
         TabManager.tabs.forEach { seenTabs.add(it.id) }
         val had = TabManager.current
-        val tab = TabManager.ensureCurrent()
-        seenTabs.add(tab.id)
-        // When it had to choose the tab, ensureCurrent told this screen already (2.6: not twice).
-        if (had === tab) onTabSelected(tab)
+        val takesIntent = savedInstanceState == null || intentWaits
+        // 3.2.3: no blank tab first when the screen is rebuilt with no tab open (the empty grid shows
+        // again), or when Swift was opened for a link or a new tab (that tab is the only one made).
+        val rebuiltWithNoTab = !realStart && had == null
+        val intentSaved = if (intentWaits) null else savedInstanceState
+        val intentOpensTab = takesIntent && (openingLink(intent, intentSaved) || openingNewTab(intent, intentSaved))
+        if (LastTab.tabFirst(TabManager.tabToOpen() != null, rebuiltWithNoTab, intentOpensTab)) {
+            val tab = TabManager.ensureCurrent()
+            seenTabs.add(tab.id)
+            // When it had to choose the tab, ensureCurrent told this screen already (2.6: not twice).
+            if (had === tab) onTabSelected(tab)
+        }
         onTabsChanged()
-        if (savedInstanceState == null || intentWaits) handleIntent(intent)
+        if (takesIntent) handleIntent(intent)
         intentWaits = false
+        // 3.2.3: still no tab (rebuilt with none open, or the link wasn't one): the empty grid, or a new tab.
+        if (current == null) {
+            if (rebuiltWithNoTab) showEmptyGrid(moves = false) else seenTabs.add(TabManager.ensureCurrent().id)
+        }
         SwiftApp.messageAfterThemeChange?.let { m ->
             SwiftApp.messageAfterThemeChange = null
             root.post { if (!isFinishing) snack(m, long = true) }
@@ -2671,6 +2683,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
             // 3.0: not a page under the home page (pageOnScreen).
             override fun onSwitcherClosed() {
+                gridForNoTab = false
                 activateIfSeen()
                 // 3.2.1: the page is on screen again.
                 PictureInPicture.update(this@MainActivity)
@@ -2746,13 +2759,14 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         Sheets.actions(this, "Tabs", "${TabManager.tabs.count { it.incognito == tab.incognito }} open", actions)
     }
 
-    fun openTabSwitcher() {
+    /** [moves]: 3.2.3: false: there at once, without coming over the page (Swift is being left). */
+    fun openTabSwitcher(moves: Boolean = true) {
         if (switcherOpen) return
         ChromeMenu.dismiss()
         stopEditing()
         closeFind()
         val tab = current
-        switcher.open(tab?.incognito == true, pageRect())
+        switcher.open(tab?.incognito == true, if (moves) pageRect() else null)
         // 3.2.1: with the grid over the page, leaving Swift doesn't take a video into the small window.
         PictureInPicture.update(this)
         if (tab == null) return
@@ -2970,6 +2984,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             tabSwipe.coverUntilDrawn(tab)
         }
         updateAdBlockWait()
+        // 3.2.3: a tab opened while the grid showed for no tab (a QR code, a page from Settings or
+        // Recent tabs): the grid goes and shows it. After the grid's own New tab or card has closed it.
+        if (gridForNoTab) root.post {
+            if (current === tab && LastTab.closesGrid(gridForNoTab, switcherOpen, switcherOpen && switcher.inPane)) switcher.close(pageRect())
+        }
     }
 
     /** Shows the tab's engine session in the page view (or nothing for the home page). */
@@ -3163,7 +3182,32 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         selectionMenu.dismiss()
         hideResumeChip(null)
         if (fullscreenTab != null) exitFullscreen()
-        openTabSwitcher()
+        showEmptyGrid(moves = LastTab.gridMoves(leavingSwift))
+    }
+
+    /**
+     * 3.2.3: the last tab is about to close as Swift is left ([closeAndLeave]): the empty grid is put
+     * there without its motion, for when Swift comes back.
+     */
+    private var leavingSwift = false
+
+    /** 3.2.3: the grid shows because no tab is open: a tab opened from outside it (onTabSelected) has it go. */
+    private var gridForNoTab = false
+
+    /** 3.2.3: the tab grid, shown because no tab is open; [moves]: it comes over the screen as usual, else it is there at once. */
+    private fun showEmptyGrid(moves: Boolean) {
+        gridForNoTab = true
+        openTabSwitcher(moves)
+    }
+
+    /** 3.2.3: [close] closes tabs as Swift is being left (Back to the app that sent the tab, Quit): no grid moving in meanwhile. */
+    fun closeAndLeave(close: () -> Unit) {
+        leavingSwift = true
+        try {
+            close()
+        } finally {
+            leavingSwift = false
+        }
     }
 
     override fun releaseSession(session: GeckoSession) {
@@ -4589,7 +4633,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             tab.parentId != null && !tab.pinned && TabManager.tabs.any { it.id == tab.parentId } -> TabManager.close(tab)
             // A tab another app sent closes and Android goes back to that app (2.6).
             tab.backTo != null && !tab.pinned -> {
-                TabManager.close(tab)
+                // 3.2.3: if it was the last tab, the empty grid waits for Swift's return without moving in now.
+                closeAndLeave { TabManager.close(tab) }
                 moveTaskToBack(true)
             }
             else -> moveTaskToBack(true)

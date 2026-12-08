@@ -3173,7 +3173,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             else -> "Tab closed"
         }
         // Many tabs at once (a group, the inactive tabs): more time to take it back.
-        snack(text, "Undo", long = tabs.size > 1) { TabManager.undoClose() }
+        snack(text, "Undo", long = tabs.size > 1) {
+            // 3.2.3: the tabs come back into the grid that is open, which stays (it opened for no tab).
+            gridForNoTab = false
+            TabManager.undoClose()
+        }
     }
 
     /** 3.2.3: the last tab closed: no new tab opens by itself; the tab grid shows, empty, with its New tab button (as Chrome's). */

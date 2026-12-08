@@ -25,6 +25,9 @@ internal object LiteSettings {
     /** The level when Settings showed it (or was last left), to load the page on screen again when Settings is left. */
     private var shownLevel: LiteLevel? = null
 
+    /** 3.2.3: a site was set back to the level for all sites: the page on screen loads again on leaving, as for the level. */
+    private var siteChanged = false
+
     /** The chips Off to Extreme and the line under them that says what the chosen one does. [target]: where its refresh goes. */
     fun chooser(a: Activity, target: MutableList<() -> Unit>, onChanged: () -> Unit): View {
         val prefs = SwiftApp.prefs
@@ -38,11 +41,13 @@ internal object LiteSettings {
         val levels = LiteLevel.entries
         val row = Palette.paint(Sheets.chipRow(a, levels.map { it.label }, levels.indexOf(prefs.liteLevel), sideDp = Ui.ROW_INSET) { i ->
             if (levels[i] == prefs.liteLevel) return@chipRow
+            val before = prefs.liteLevel
             PageActions.setLiteLevel(levels[i])
             onChanged()
             // As the sheet did: frosted glass and "less motion" are the engine's from its start.
+            // 3.2.3: asked once, when a tap crosses Off from where the engine started (not at every tap after).
             val off = levels[i] == LiteLevel.OFF
-            if (off != offAtStart) {
+            if (off != offAtStart && (before == LiteLevel.OFF) == offAtStart) {
                 Dialogs.confirm(
                     a, "Restart Swift?",
                     (if (off) "Frosted glass and all motion come back on sites" else "Frosted glass goes from sites") +
@@ -69,7 +74,9 @@ internal object LiteSettings {
         val shown = shownLevel ?: return
         val now = SwiftApp.prefs.liteLevel
         shownLevel = now
-        if (shown == now) return
+        val sites = siteChanged
+        siteChanged = false
+        if (shown == now && !sites) return
         val tab = TabManager.current ?: return
         if (UrlUtils.isHttp(tab.url) && tab.session != null) TabManager.reload(tab)
     }
@@ -90,6 +97,7 @@ internal object LiteSettings {
             .setTitle("Tap a site to reset it")
             .setItems(entries.map { "${it.key} — ${it.value.label}" }.toTypedArray()) { _, which ->
                 SiteSettings.setLiteLevel(entries[which].key, null)
+                siteChanged = true
                 Engine.refreshLite()
                 onChanged()
             }

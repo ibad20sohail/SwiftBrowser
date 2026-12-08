@@ -326,7 +326,8 @@ class PlaybackService : Service() {
         tabIntent?.let { if (tabIntentFor == tabId) return it }
         return PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java).also { i -> tabId?.let { i.putExtra(MainActivity.EXTRA_TAB_ID, it) } }
+            // 3.2.5: with this run's key, or the browser doesn't follow the tab (TabIntents).
+            Intent(this, MainActivity::class.java).also { i -> tabId?.let { com.swiftbrowser.ui.TabIntents.put(i, it) } }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         ).also {

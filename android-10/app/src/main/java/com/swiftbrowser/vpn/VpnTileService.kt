@@ -29,7 +29,15 @@ class VpnTileService : TileService() {
         Vpn.removeListener(update)
     }
 
+    /**
+     * 3.2.5: on a locked phone, only once it is unlocked: anyone holding the phone could otherwise
+     * turn the VPN off from the shade (and Swift's pages would show their real address).
+     */
     override fun onClick() {
+        if (isLocked) unlockAndRun { toggle() } else toggle()
+    }
+
+    private fun toggle() {
         when (Vpn.state) {
             Vpn.State.ON, Vpn.State.CONNECTING -> Vpn.turnOff()
             else -> {

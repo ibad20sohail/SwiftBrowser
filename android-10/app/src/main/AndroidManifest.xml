@@ -52,6 +52,11 @@
         </intent>
     </queries>
 
+    <!-- 3.2.5: taskAffinity: Swift's screens share a task named unlike the package, so an app that
+         names its own screen after Swift's package (to slip it into Swift's task and pose as Swift)
+         no longer finds it. Not an empty one for the browser: Downloads opened from a notification
+         (and torrents from other apps) would then get a task and a card of their own, apart from the
+         browser. LinkActivity, SearchSelection and CustomTabActivity keep theirs empty. -->
     <application
         android:name=".SwiftApp"
         android:allowBackup="true"
@@ -65,6 +70,7 @@
         android:requestLegacyExternalStorage="true"
         android:roundIcon="@drawable/ic_launcher_round"
         android:supportsRtl="true"
+        android:taskAffinity="${applicationId}.main.task"
         android:theme="@style/Theme.Swift">
 
         <!-- 3.2.1: supportsPictureInPicture: a playing video carries on in Android's small window when

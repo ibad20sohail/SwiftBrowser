@@ -30,6 +30,20 @@ object NewsOffline {
         else -> After.NONE_THERE
     }
 
+    /**
+     * Whether a story's card has a picture: it has one ([hasImage]) that didn't fail before in this run
+     * ([failedBefore]), and with Data saver on (nothing from the network) only when a copy is kept ([kept],
+     * asked only then).
+     */
+    fun showPicture(hasImage: Boolean, failedBefore: Boolean, dataSaver: Boolean, kept: () -> Boolean): Boolean =
+        hasImage && !failedBefore && (!dataSaver || kept())
+
+    /**
+     * Whether a picture that didn't come counts as failed for the rest of the run (its story text only
+     * from then on): only when it was really fetched, not when Data saver kept it off the network.
+     */
+    fun countsAsFailed(dataSaver: Boolean): Boolean = !dataSaver
+
     /** How long a kept picture stays unused, and how much they may take in all. */
     const val PICTURE_DAYS = 7
     const val PICTURES_BYTES = 8L * 1024 * 1024

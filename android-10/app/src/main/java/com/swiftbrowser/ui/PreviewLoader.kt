@@ -35,19 +35,34 @@ object PreviewLoader {
      * [onLoaded] on the main thread with the picture, at once when it's kept in memory. 3.0.11: true
      * when it is fetched in the background (worth a loading pulse); [onNone] when that gave nothing.
      */
-    fun load(activity: Activity, url: String, size: Int, width: Int = size, onNone: (() -> Unit)? = null, onLoaded: (Bitmap) -> Unit): Boolean {
+    fun load(
+        activity: Activity,
+        url: String,
+        size: Int,
+        width: Int = size,
+        keepIn: java.io.File? = null,
+        onNone: (() -> Unit)? = null,
+        onLoaded: (Bitmap) -> Unit,
+    ): Boolean {
         cached(url, size, width)?.let {
             onLoaded(it)
             return false
         }
         if (DataSaver.active && !url.startsWith("data:")) return false
         io.execute {
-            val bytes = try {
-                read(url)
-            } catch (_: Exception) {
-                null
+            // 3.2.5: [keepIn]: the picture as shown is kept there (the news' pictures, for offline), and
+            // read from there before the network (no need to fetch it again).
+            val kept = keepIn?.let { java.io.File(it, com.swiftbrowser.news.NewsOffline.pictureName(url, width, size)) }
+            var bmp = kept?.let { readKept(it) }
+            if (bmp == null) {
+                val bytes = try {
+                    read(url)
+                } catch (_: Exception) {
+                    null
+                }
+                bmp = bytes?.let { decode(it, width, size) }
+                if (bmp != null && kept != null) keep(bmp, kept)
             }
-            val bmp = bytes?.let { decode(it, width, size) }
             if (bmp == null) {
                 if (onNone != null) main.post { if (!activity.isFinishing && !activity.isDestroyed) onNone() }
                 return@execute
@@ -56,6 +71,34 @@ object PreviewLoader {
             main.post { if (!activity.isFinishing && !activity.isDestroyed) onLoaded(bmp) }
         }
         return true
+    }
+
+    /** 3.2.5: a picture kept as shown, or null; it counts as used now (kept pictures unused for a week go). */
+    private fun readKept(file: java.io.File): Bitmap? {
+        if (!file.isFile) return null
+        return try {
+            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })?.also {
+                it.density = Bitmap.DENSITY_NONE
+                file.setLastModified(System.currentTimeMillis())
+            }
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+
+    /** 3.2.5: [bmp] into [file] (a photo as JPEG, one with see-through parts as PNG), written aside first. */
+    private fun keep(bmp: Bitmap, file: java.io.File) {
+        try {
+            file.parentFile?.mkdirs()
+            val part = java.io.File(file.parentFile, file.name + ".part")
+            java.io.FileOutputStream(part).use { out ->
+                if (bmp.hasAlpha()) bmp.compress(Bitmap.CompressFormat.PNG, 100, out) else bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+            if (!part.renameTo(file)) part.delete()
+        } catch (_: Exception) {
+        }
     }
 
     private fun read(url: String): ByteArray? {

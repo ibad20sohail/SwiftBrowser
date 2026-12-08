@@ -127,6 +127,28 @@ object News {
 
     private fun file(ctx: Context, key: String) = File(File(ctx.filesDir, "news").apply { mkdirs() }, "$key.json")
 
+    /** 3.2.5: the stories' pictures as they were shown, for the news without a connection (NewsOffline). */
+    fun picturesDir(ctx: Context) = File(ctx.cacheDir, "news-pictures")
+
+    /** 3.2.5: kept pictures unused for a week, or past their room, go (on the news thread, after a refresh). */
+    private fun prunePictures(ctx: Context) {
+        try {
+            val files = picturesDir(ctx).listFiles()?.filter { it.isFile }.orEmpty()
+            val gone = NewsOffline.picturesToDelete(files.map { Triple(it.name, it.length(), it.lastModified()) }, System.currentTimeMillis()).toSet()
+            files.filter { it.name in gone }.forEach { it.delete() }
+        } catch (e: Exception) {
+            L.w("Couldn't tidy the news pictures (${e.javaClass.simpleName})")
+        }
+    }
+
+    /** 3.2.5: blocking; the kept stories and their pictures go (news turned off, see SelfCheck). Returns whether there were any. */
+    fun deleteKept(ctx: Context): Boolean {
+        val dirs = listOf(File(ctx.filesDir, "news"), picturesDir(ctx)).filter { it.exists() }
+        dirs.forEach { it.deleteRecursively() }
+        main.post { memory.clear() }
+        return dirs.isNotEmpty()
+    }
+
     /** Stories kept in memory for [topic], without the hidden sources; null when not read yet (see [loadKept]). */
     fun cached(topic: String): List<Story>? = memory[cacheKey(topic)]?.let { visible(it.second) }
 
@@ -192,9 +214,17 @@ object News {
             }
             if (stories != null) {
                 try {
-                    file(app, key).writeText(JSONObject().put("time", System.currentTimeMillis()).put("stories", toJson(stories)).toString())
+                    // 3.2.5: written aside first, so Swift closed halfway leaves the stories kept before (for offline).
+                    val target = file(app, key)
+                    val part = File(target.parentFile, "${target.name}.part")
+                    part.writeText(JSONObject().put("time", System.currentTimeMillis()).put("stories", toJson(stories)).toString())
+                    if (!part.renameTo(target)) {
+                        target.delete()
+                        part.renameTo(target)
+                    }
                 } catch (_: Exception) {
                 }
+                prunePictures(app)
             }
             main.post {
                 loading.remove(key)

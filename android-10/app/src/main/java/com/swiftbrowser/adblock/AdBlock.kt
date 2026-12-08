@@ -202,6 +202,7 @@ object AdBlock {
             }
         }, "swift")
         L.d("uBlock Origin ${ext.metaData.version} attached")
+        if (StartTimings.attached == 0L) StartTimings.attached = android.os.SystemClock.uptimeMillis()
         // 3.0.5: the start-up screen goes on from "Starting the browser" to the ad blocker.
         notifyListeners()
     }
@@ -231,6 +232,7 @@ object AdBlock {
         val session = org.mozilla.geckoview.GeckoSession(org.mozilla.geckoview.GeckoSessionSettings.Builder().build())
         waker = session
         session.open(com.swiftbrowser.engine.Engine.runtime)
+        StartTimings.noteView()
         session.setActive(false)
         whenReady(WAKE_LIMIT_MS) {
             session.close()
@@ -280,8 +282,20 @@ object AdBlock {
         when (msg.optString("type")) {
             "ready" -> {
                 ready = true
-                if (readyAt == 0L) readyAt = android.os.SystemClock.uptimeMillis()
+                val first = readyAt == 0L
+                if (first) readyAt = android.os.SystemClock.uptimeMillis()
                 L.d("uBO ready, lists=${msg.optJSONArray("lists")?.length()}")
+                // 3.2.5: how long each step of the start took, once (see StartTimings).
+                if (first) {
+                    val now = android.os.SystemClock.uptimeMillis()
+                    val started = StartTimings.toUptime(msg.optLong("t0"), System.currentTimeMillis(), now)
+                    L.d(
+                        StartTimings.line(
+                            android.os.Process.getStartUptimeMillis(), StartTimings.engineUp, StartTimings.firstView,
+                            StartTimings.attached, started, readyAt, msg.optString("took"),
+                        ),
+                    )
+                }
                 runWaiting()
                 notifyListeners()
             }

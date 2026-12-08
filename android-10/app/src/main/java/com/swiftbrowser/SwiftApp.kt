@@ -64,6 +64,8 @@ class SwiftApp : Application() {
         Thumbnails.init(this)
         TabManager.init(db, prefs)
         Thumbnails.cleanup(TabManager.tabs.map { it.id }.toSet())
+        // 3.2.5: the picture of the tab Swift opens on, for its page's area while it waits for the ad blocker.
+        com.swiftbrowser.ui.StartPicture.preload()
         com.swiftbrowser.engine.DataSaver.init(this)
         com.swiftbrowser.engine.DataUsage.init()
         com.swiftbrowser.engine.Power.init(this)

@@ -487,6 +487,21 @@ class Prefs(ctx: Context) {
         get() = sp.getLong(LAST_HISTORY_PRUNE, 0L)
         set(v) = sp.edit { putLong(LAST_HISTORY_PRUNE, v) }
 
+    /** 3.2.5: when Swift last looked at itself (SelfCheck, once a week). */
+    var selfCheckAt: Long
+        get() = sp.getLong("self_check_at", 0L)
+        set(v) = sp.edit { putLong("self_check_at", v) }
+
+    /** 3.2.5: Swift's data at that check (bytes, without the app and the user's downloads). */
+    var selfCheckBytes: Long
+        get() = sp.getLong("self_check_bytes", 0L)
+        set(v) = sp.edit { putLong("self_check_bytes", v) }
+
+    /** 3.2.5: how much Swift grew in a week, still to be said (0: nothing to say). */
+    var selfCheckGrew: Long
+        get() = sp.getLong("self_check_grew", 0L)
+        set(v) = sp.edit { putLong("self_check_grew", v) }
+
     /** The version whose "What's new" was shown (0 on a new install). */
     var seenVersion: Int
         get() = sp.getInt(SEEN_VERSION, 0)

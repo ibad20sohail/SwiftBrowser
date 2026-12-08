@@ -260,6 +260,33 @@ object ChromeMenu {
                 panel.pivotX = if (fromStart) 0f else panel.width.toFloat()
                 panel.pivotY = if (fromBottom) panel.height.toFloat() else 0f
                 Motion.anim(panel, OPEN_MS, Motion.enter).alpha(1f).scaleX(1f).scaleY(1f).withLayer().start()
+                staggerRows()
+            }
+        }
+
+        /** 3.2.5: the menu's rows, one under another (the round buttons' row first when there is one). */
+        private var column: LinearLayout? = null
+
+        /**
+         * 3.2.5: as the panel grows, the rows in sight come in one after another, each fading in and
+         * rising a little (MenuStagger), the round buttons first, together; a hairline with the row
+         * under it. Rows further down, out of sight, are simply there.
+         */
+        private fun staggerRows() {
+            val col = column ?: return
+            val parts = (0 until col.childCount).map { col.getChildAt(it) }
+                .filter { it.visibility == View.VISIBLE && it.width > 1 && it.height > 0 && it.top < panel.height }
+            val rows = parts.count { it is ViewGroup }
+            val rise = Ui.dpf(a, MenuStagger.RISE_DP.toFloat())
+            var n = 0
+            for (part in parts) {
+                val delay = MenuStagger.delay(n, rows)
+                if (part is ViewGroup) n++
+                // A dimmed row comes in to its own dimness.
+                val to = part.alpha
+                part.alpha = 0f
+                part.translationY = rise
+                Motion.anim(part, MenuStagger.ROW_MS, Motion.enter, delay).alpha(to).translationY(0f).start()
             }
         }
 
@@ -291,6 +318,7 @@ object ChromeMenu {
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             Palette.glow(this)
             addView(LinearLayout(a).apply {
+                column = this
                 orientation = LinearLayout.VERTICAL
                 if (buttons.isNotEmpty()) addView(topRow()) else setPadding(0, Ui.dp(a, TOP_PAD), 0, 0)
                 for (e in entries) {
@@ -330,7 +358,8 @@ object ChromeMenu {
                                 true
                             }
                         }
-                        Ui.pressable(this, Motion.PRESS_ICON, morph = false)
+                        // 3.2.5: and its circle turns a little square as it is pressed, springing back.
+                        Ui.pressable(this, Motion.PRESS_ICON)
                     }
                 }
                 cell.addView(circle, FrameLayout.LayoutParams(Ui.dp(a, CIRCLE), Ui.dp(a, CIRCLE), Gravity.CENTER))

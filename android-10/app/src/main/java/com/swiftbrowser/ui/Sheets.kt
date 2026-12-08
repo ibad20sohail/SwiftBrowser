@@ -203,17 +203,27 @@ object Sheets {
                 bottomMargin = ctx.dp(8)
             }
             setOnClickListener { onClick() }
+            // 3.2.5: it gives a little and changes shape as it is pressed, as Swift's other buttons do.
+            Ui.pressable(this, Motion.PRESS_BUTTON)
         }
+
+    /** 3.2.5: a chip's height (dp), the least: it grows with large text. */
+    private const val CHIP_DP = 40
 
     /** [sideDp] (3.0.5): how far in from the side the chips begin (sheets 24, full-width screens Ui.MARGIN). */
     fun chips(ctx: Context, labels: List<String>, selected: Int, sideDp: Int = 24, onSelect: (Int) -> Unit): ChipGroup =
         ChipGroup(ctx).apply {
             isSingleSelection = true
             isSelectionRequired = true
-            chipSpacingHorizontal = ctx.dp(8)
+            chipSpacingHorizontal = ctx.dp(ChipGaps.GAP_DP)
             // 3.2.3: lines that wrap are 8 dp apart too: each chip's own touch room (48 dp around its
-            // 40 dp) gives that gap, so none is added (Material's 8 more made it 16).
-            chipSpacingVertical = 0
+            // 40 dp) gives that gap, so none is added (Material's 8 more made it 16). 3.2.5: worked out
+            // from the chips' height (ChipGaps), so it stays 8 dp if that changes. With large text a
+            // chip grows taller but keeps the same touch room (Material counts it from CHIP_DP), so
+            // the gap stays too, and every chip of a line is as tall (one line each, the same text size).
+            chipSpacingVertical = ctx.dp(ChipGaps.lineSpacing(CHIP_DP.toFloat()).roundToInt())
+            // Every line starts at the same side, the one the text starts at.
+            isSingleLine = false
             setPadding(ctx.dp(sideDp), 0, ctx.dp(sideDp), 0)
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
             val bg = ColorStateList(states, intArrayOf(Ui.accentContainer(ctx), ctx.color(R.color.surface_alt)))
@@ -230,7 +240,7 @@ object Sheets {
                     chipBackgroundColor = bg
                     setTextColor(fg)
                     chipStrokeWidth = 0f
-                    chipMinHeight = ctx.dp(40).toFloat()
+                    chipMinHeight = ctx.dp(CHIP_DP).toFloat()
                     isChecked = i == selected
                     // 3.0.3: the chosen chip's colour fades in (and the one left fades out), and a
                     // press springs, instead of switching at once.

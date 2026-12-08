@@ -27,9 +27,9 @@ import com.swiftbrowser.ui.DownloadsActivity
  * phone awake nor hold a notification in front all day: a quiet one says what waits, and an alarm
  * wakes Swift for the waits that end at a time (the night, the next try of a torrent).
  *
- * 3.2.4: on Android 14 and later a user-initiated job (DownloadJob) holds the downloads instead when
- * it can, and this service is what holds them when it can't (see [sync]); both do the same through
- * DownloadKeeper.
+ * 3.2.4: on Android 14 and later a user-initiated job (DownloadJob) takes the downloads over from this
+ * service once it runs; the service still starts while Swift is on screen, and holds them whenever the
+ * job doesn't (see [sync]); both do the same through DownloadKeeper.
  */
 class DownloadService : Service() {
     private val listener: () -> Unit = { keeper.update() }
@@ -61,13 +61,18 @@ class DownloadService : Service() {
         // 3.2.4: the job holds the downloads: the notification's Pause all and the alarm are done here,
         // but the service doesn't hold them a second time.
         if (running !== this && DownloadJob.holding) {
+            // Started to be in the foreground (the alarm, or a start the job overtook), Android wants it
+            // within seconds even now: for a moment, under a notification id of its own (never the job's).
+            try {
+                startForeground(BRIEF_ID, keeper.first())
+            } catch (e: Exception) {
+                L.w("Couldn't put the download service in front for a moment", e)
+            }
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             when (intent?.action) {
                 ACTION_PAUSE_ALL -> Downloads.pauseAll()
                 ACTION_WAKE -> {
                     awakeBriefly(this)
-                    // The alarm started it to be in the foreground, which Android wants within seconds.
-                    startForeground(ONGOING_ID, keeper.first())
-                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     Downloads.wake()
                 }
             }
@@ -119,8 +124,17 @@ class DownloadService : Service() {
         internal const val CHANNEL_PROGRESS = "downloads"
         private const val CHANNEL_DONE = "downloads_done"
 
-        /** The progress notification's id, the service's and (3.2.4) the job's alike. */
-        internal const val ONGOING_ID = 1
+        /** The progress notification's id while the service holds the downloads. */
+        private const val ONGOING_ID = 1
+
+        /**
+         * 3.2.4: the job's progress notification has an id of its own, so the service handing over to
+         * it (or starting for a moment while it holds them) never removes or replaces the job's.
+         */
+        internal const val JOB_ONGOING_ID = 5
+
+        /** 3.2.4: the service in front for a moment only, while the job holds the downloads. */
+        private const val BRIEF_ID = 4
 
         /** 3.0: the quiet notification of downloads that only wait. */
         private const val WAITING_ID = 2
@@ -140,6 +154,23 @@ class DownloadService : Service() {
         /** 3.2.4: the service holds the downloads now (the job then doesn't, DownloadJob). */
         val holding: Boolean get() = running != null
 
+        /**
+         * 3.2.4: the job runs and holds the downloads (its notification is up): the service started with
+         * it while Swift was on screen stops, its own notification with it.
+         */
+        internal fun handOverToJob() {
+            val s = running ?: return
+            running = null
+            Downloads.removeListener(s.listener)
+            s.keeper.release()
+            try {
+                ServiceCompat.stopForeground(s, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                s.stopSelf()
+            } catch (e: Exception) {
+                L.w("Couldn't stop the download service for the job", e)
+            }
+        }
+
         fun ensureChannels(ctx: Context) {
             val nm = NotificationManagerCompat.from(ctx)
             nm.createNotificationChannel(
@@ -155,8 +186,8 @@ class DownloadService : Service() {
         /**
          * 3.0: the service as the downloads are now: started while something downloads (or is about
          * to); otherwise the quiet notification of those that wait, or none.
-         * 3.2.4: on Android 14 and later the job holds them when it can (DownloadJob.hold); the
-         * service when it can't.
+         * 3.2.4: on Android 14 and later the job is asked for too and takes over once it runs
+         * (DownloadJob.hold); the service holds them until then, and whenever the job doesn't.
          */
         fun sync(ctx: Context) {
             // Torrents report from their own thread: the service is only ever touched on the main one.

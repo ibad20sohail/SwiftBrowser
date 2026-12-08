@@ -11,7 +11,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import com.swiftbrowser.core.L
 import com.swiftbrowser.download.DownloadHolding.AfterStop
@@ -34,7 +33,8 @@ class DownloadJob : JobService() {
 
     override fun onStartJob(p: JobParameters): Boolean {
         if (Build.VERSION.SDK_INT < DownloadHolding.FIRST_SDK) return false
-        if (!DownloadHolding.jobHolds(DownloadService.holding, Downloads.needsService())) {
+        val start = DownloadHolding.whenJobStarts(Downloads.needsService(), DownloadService.holding)
+        if (start == DownloadHolding.JobStart.END) {
             L.d("The downloads' job started with nothing to hold")
             return false
         }
@@ -42,8 +42,10 @@ class DownloadJob : JobService() {
         running = this
         DownloadService.ensureChannels(this)
         Downloads.addListener(listener)
-        // Android wants the notification at once.
+        // Android wants the notification at once (its own id: the service's goes as it stops).
         show(keeper.first())
+        // 3.2.4: the service started with it while Swift was on screen lets go now.
+        if (start == DownloadHolding.JobStart.TAKE_OVER) DownloadService.handOverToJob()
         keeper.update()
         return true
     }
@@ -88,7 +90,7 @@ class DownloadJob : JobService() {
         val p = params ?: return
         if (Build.VERSION.SDK_INT < DownloadHolding.FIRST_SDK) return
         try {
-            setNotification(p, DownloadService.ONGOING_ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE)
+            setNotification(p, DownloadService.JOB_ONGOING_ID, n, JOB_END_NOTIFICATION_POLICY_REMOVE)
         } catch (e: Exception) {
             L.w("Couldn't show the downloads' notification", e)
         }
@@ -122,12 +124,11 @@ class DownloadJob : JobService() {
 
         val holding: Boolean get() = running != null
 
-        /** When this run of Swift last asked for the job (uptime), or 0. */
-        private var askedAt = 0L
-
         /**
          * Downloads need holding and nothing holds them: true when the job does (or will in a
-         * moment); false when the service must (below Android 14, or when the job can't).
+         * moment); false when the service must start (below Android 14, while the job is held back or
+         * can't be asked for, and 3.2.4: with the job just asked for, until it runs and takes over).
+         * The job is never cancelled: a service refused out of sight must not leave nothing holding them.
          */
         fun hold(ctx: Context): Boolean {
             if (Build.VERSION.SDK_INT < DownloadHolding.FIRST_SDK) return false
@@ -148,33 +149,22 @@ class DownloadJob : JobService() {
                 pending,
                 executing = reason == JobScheduler.PENDING_JOB_REASON_EXECUTING,
                 needsConnection = reason == JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY,
-                msSinceAsked = askedAt.takeIf { it > 0 }?.let { SystemClock.uptimeMillis() - it },
             )
             return when (DownloadHolding.choose(Build.VERSION.SDK_INT, asked, onScreen(), js.canRunUserInitiatedJobs())) {
                 Way.WAIT_FOR_JOB -> true
-                Way.SERVICE -> false
-                Way.DROP_JOB_FOR_SERVICE -> {
-                    L.w("The downloads' job didn't start (Android's reason $reason): the download service holds them")
-                    askedAt = 0L
-                    js.cancel(JOB_ID)
+                Way.SERVICE -> {
+                    if (asked == DownloadHolding.Asked.HELD_BACK) L.d("The downloads' job is held back (Android's reason $reason): the service holds them")
                     false
                 }
-                Way.ASK_FOR_JOB -> {
+                Way.JOB_AND_SERVICE -> {
                     val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, DownloadJob::class.java))
                         .setUserInitiated(true)
                         // Android requires one of a user-initiated job; Swift's downloads need one anyway.
                         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                         .build()
-                    val ok = js.schedule(job) == JobScheduler.RESULT_SUCCESS
-                    if (ok) {
-                        askedAt = SystemClock.uptimeMillis()
-                        // Looked at again once it should have started (Swift may be out of sight then).
-                        val app = ctx.applicationContext
-                        mainThread.postDelayed({ if (running == null) DownloadService.sync(app) }, DownloadHolding.STARTING_MS + 1000)
-                    } else {
-                        L.w("Android refused the downloads' job: the download service holds them")
-                    }
-                    ok
+                    if (js.schedule(job) != JobScheduler.RESULT_SUCCESS) L.w("Android refused the downloads' job: the download service holds them")
+                    // The service starts too while Swift is on screen (as before 3.2.4); the job takes over once it runs.
+                    false
                 }
             }
         }

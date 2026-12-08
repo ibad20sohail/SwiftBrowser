@@ -108,4 +108,18 @@ class PageTopRulesTest {
         val r = PageTopRules()
         assertFalse(r.scrolled(5000f, 0f, true))
     }
+
+    /** 3.2.5: the address bar coming back shifts the page down a little on the way up: the count goes on. */
+    @Test
+    fun thePagesOwnShiftOnTheWayUpDoesntStartAgain() {
+        val r = PageTopRules()
+        val screen = 2000f
+        var y = 0f
+        while (y < 4 * screen) { y += 300f; r.scrolled(y, screen, byUser = true) }
+        // Up by the user a little, then the bar snaps in (the page moves 150 down by itself), then up again.
+        y -= 120f; r.scrolled(y, screen, byUser = true)
+        y += 150f; r.scrolled(y, screen, byUser = false)
+        y -= 120f
+        assertTrue(r.scrolled(y, screen, byUser = true))
+    }
 }

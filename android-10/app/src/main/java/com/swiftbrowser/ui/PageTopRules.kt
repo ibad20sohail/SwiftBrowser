@@ -20,6 +20,9 @@ internal class PageTopRules {
     private var lastY = -1f
     private var lowest = 0f
 
+    /** 3.2.5: how far the user has moved the page up since they last moved it down (screen pixels). */
+    private var upSoFar = 0f
+
     /**
      * The page is now [y] screen pixels down, on a screen [screen] pixels tall; [byUser]: the user
      * moved it (a finger or a fling). Says whether the button should show.
@@ -40,16 +43,22 @@ internal class PageTopRules {
             if (byUser && last >= 0f && y > last) sending = false else return false
         }
         if (y > screen * FAR_SCREENS) wentFar = true
+        // The way back up is what the user's own moves up add up to since they last went down: the
+        // page shifting by itself (the address bar coming back in on the way up) neither adds to it
+        // nor starts it again, or the button never came.
         when {
-            last < 0f || y > last -> {
-                // The way back up is counted from where it turned.
-                lowest = y
-                // Going down again: out of the way. (A page moving itself down a little, as when the
-                // address bar comes back, doesn't count.)
-                if (byUser) shown = false
+            last < 0f -> upSoFar = 0f
+            y > last -> if (byUser) {
+                upSoFar = 0f
+                // Going down again: out of the way.
+                shown = false
             }
-            y < last -> if (byUser && wentFar && lowest - y >= screen * UP_SHARE) shown = true
+            y < last -> if (byUser) {
+                upSoFar += last - y
+                if (wentFar && upSoFar >= screen * UP_SHARE) shown = true
+            }
         }
+        lowest = y
         return shown
     }
 
@@ -57,6 +66,7 @@ internal class PageTopRules {
     fun hide() {
         shown = false
         lowest = lastY.coerceAtLeast(0f)
+        upSoFar = 0f
     }
 
     /** It was tapped: the page goes up to its top, and the button goes until it is scrolled down again. */
@@ -75,6 +85,7 @@ internal class PageTopRules {
         wentFar = false
         lastY = -1f
         lowest = 0f
+        upSoFar = 0f
     }
 
     companion object {

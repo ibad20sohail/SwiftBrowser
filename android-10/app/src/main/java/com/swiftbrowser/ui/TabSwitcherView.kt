@@ -231,7 +231,7 @@ class TabSwitcherView @JvmOverloads constructor(
         Ui.size(findViewById(R.id.switcher_empty_title), Ui.Type.TITLE)
         Ui.size(findViewById(R.id.switcher_empty_text), Ui.Type.BODY_SECONDARY)
 
-        val layout = GridLayoutManager(context, SwitcherPanes.columns(rows = false, wide = landscape()))
+        val layout = GridLayoutManager(context, SwitcherPanes.columns(rows = false, gridWidthDp()))
         layout.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int) = if (adapter.items.getOrNull(position) is Item.Banner) layout.spanCount else 1
         }
@@ -339,9 +339,10 @@ class TabSwitcherView @JvmOverloads constructor(
     private var frozen = false
 
     /**
-     * 3.2.1: the home page as it last looked, for the cards of new tabs (Chrome's show its new tab
-     * page too) and to shrink into them: taken from the screen whenever the grid opens over it.
-     * Kept in memory only, and only for the kind of tab and the profile it was taken for.
+     * 3.2.1: the home page as it last looked, to shrink into a new tab's card as the grid opens (and
+     * grow out of it): taken from the screen whenever the grid opens over it. Kept in memory only,
+     * and only for the kind of tab and the profile it was taken for. 3.2.3: the cards themselves show
+     * the logo instead (see bindPicture).
      */
     private class HomeShot(val picture: Bitmap, val incognito: Boolean, val profile: Long)
 
@@ -437,7 +438,6 @@ class TabSwitcherView @JvmOverloads constructor(
             PixelCopy.request(window, from, shot, { result ->
                 if (result == PixelCopy.SUCCESS) {
                     homeShot = HomeShot(shot, o.tab.incognito, o.tab.profileId)
-                    showHomePicture()
                 } else {
                     shot.recycle()
                 }
@@ -451,19 +451,6 @@ class TabSwitcherView @JvmOverloads constructor(
             L.w("No memory for the home page's picture for the tab grid")
         }
         return false
-    }
-
-    /** The cards of new tabs take the home page's new picture. */
-    private fun showHomePicture() {
-        if (visibility != View.VISIBLE || dragging) return
-        adapter.items.forEachIndexed { i, item ->
-            val home = when (item) {
-                is Item.TabCard -> item.tab.isHome
-                is Item.GroupCard -> item.tabIds.any { id -> TabManager.tabs.firstOrNull { it.id == id }?.isHome == true }
-                is Item.Banner -> false
-            }
-            if (home) adapter.notifyItemChanged(i, CHANGED_PICTURE)
-        }
     }
 
     /** The wait is over: the grid comes over the page, once its cards are in their places. */
@@ -884,29 +871,41 @@ class TabSwitcherView @JvmOverloads constructor(
     /** 3.0.12: the grid's own bars are at the bottom, near the thumb, when the address bar is (see [placeBars]). */
     private var barsAtBottom = false
 
+    /** 3.2.3: the bars are as short as they can be (a turned phone, see [SwitcherPanes.compactBars]); null before they were placed. */
+    private var barsCompact: Boolean? = null
+
     /**
      * 3.0.12: with the address bar at the bottom, the grid's bar and a group's go under the grid
-     * too. 3.2.1: so does the search box, right above the bar.
+     * too. 3.2.1: so does the search box, right above the bar. 3.2.3: on a short screen (a turned
+     * phone) the bars are 48 dp and the search box keeps 4 dp from the bar and the cards, not 8.
      */
     private fun placeBars() {
         val bottom = SwiftApp.prefs.toolbarAtBottom
-        if (bottom == barsAtBottom) return
-        barsAtBottom = bottom
-        column.removeView(header)
-        column.removeView(subheader)
-        body.removeView(searchRow)
-        if (bottom) {
-            column.addView(subheader)
-            column.addView(header)
-            body.addView(searchRow)
-        } else {
-            column.addView(header, 0)
-            column.addView(subheader, 1)
-            body.addView(searchRow, 0)
+        val compact = SwitcherPanes.compactBars(resources.configuration.screenHeightDp)
+        if (bottom == barsAtBottom && compact == barsCompact) return
+        if (bottom != barsAtBottom) {
+            column.removeView(header)
+            column.removeView(subheader)
+            body.removeView(searchRow)
+            if (bottom) {
+                column.addView(subheader)
+                column.addView(header)
+                body.addView(searchRow)
+            } else {
+                column.addView(header, 0)
+                column.addView(subheader, 1)
+                body.addView(searchRow, 0)
+            }
         }
-        // The search box keeps 8 dp from the bar, and the cards 8 dp from the search box.
-        searchRow.setPadding(0, if (bottom) 0 else dp(GAP), 0, if (bottom) dp(GAP) else 0)
-        grid.setPadding(grid.paddingLeft, dp(GAP), grid.paddingRight, dp(if (bottom) GAP else GRID_END))
+        barsAtBottom = bottom
+        barsCompact = compact
+        val bar = dp(if (compact) SwitcherPanes.BAR_COMPACT else SwitcherPanes.BAR)
+        for (v in listOf(header, subheader)) v.layoutParams = v.layoutParams.apply { height = bar }
+        // The search box keeps 8 dp from the bar, and the cards 8 dp from the search box (4 on a short screen).
+        val gap = dp(SwitcherPanes.searchGap(compact))
+        searchRow.layoutParams = searchRow.layoutParams.apply { height = dp(SEARCH_BOX) + gap }
+        searchRow.setPadding(0, if (bottom) 0 else gap, 0, if (bottom) gap else 0)
+        grid.setPadding(grid.paddingLeft, gap, grid.paddingRight, if (bottom) gap else dp(GRID_END))
         setBottomShift(0f)
     }
 
@@ -920,24 +919,32 @@ class TabSwitcherView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        // The screen turned: three tabs a row when it is wide, and every card takes the new size.
+        // The screen turned: as many cards a row as fit its width, and every card takes the new size.
         if (w != oldw && oldw > 0) post {
             // What was moving was going to places that are no more: it is there at once.
             motion?.end()
+            // 3.2.3: and the bars as tall as the screen's height lets them be.
+            placeBars()
             fitColumns()
             adapter.notifyDataSetChanged()
         }
     }
 
-    private fun landscape(): Boolean =
-        resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    /**
+     * 3.2.3: the grid's width (dp) between its side paddings, from the screen's width now (the grid's
+     * own may still be the one before the screen turned).
+     */
+    private fun gridWidthDp(): Float {
+        val m = resources.displayMetrics
+        return (m.widthPixels - grid.paddingLeft - grid.paddingRight) / m.density
+    }
 
     /** What shows is a list of rows, not picture cards. */
     private fun showsRows() = SwitcherPanes.rows(pane, mode, asList)
 
-    /** Cards two a row (three when wide); 3.0.4: the list one a row (two when wide). */
+    /** 3.2.3: as many cards a row as fit the width (two on a phone, five on a turned one); 3.0.4: the list one a row (two when wide). */
     private fun fitColumns() {
-        val n = SwitcherPanes.columns(showsRows(), landscape())
+        val n = SwitcherPanes.columns(showsRows(), gridWidthDp())
         (grid.layoutManager as GridLayoutManager).let { if (it.spanCount != n) it.spanCount = n }
     }
 
@@ -951,6 +958,9 @@ class TabSwitcherView @JvmOverloads constructor(
         if (idx >= 0) grid.scrollToPosition(idx)
         if (grid.visibility == View.VISIBLE) Motion.fadeIn(grid, fromDy = 0, duration = Motion.SHORT)
     }
+
+    /** 3.2.3: a pane itself shows (not a group, the inactive tabs or a search): Back closes the grid, or leaves Swift with no tab open. */
+    val inPane: Boolean get() = mode == Mode.PANE
 
     /** Back from a group, the inactive tabs or a search; false when a pane itself is shown. */
     fun back(): Boolean {
@@ -1161,6 +1171,8 @@ class TabSwitcherView @JvmOverloads constructor(
                 else -> ""
             }
             setTextColor(look.soft)
+            // 3.2.3: no empty line's room under the title (a turned phone has little height to spare).
+            visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
         }
         findViewById<TextView>(R.id.switcher_empty_new).apply {
             text = when {
@@ -1922,7 +1934,8 @@ class TabSwitcherView @JvmOverloads constructor(
         private fun thumbHeight(): Int {
             // The screen's width now: the grid's own may still be the one before the screen turned.
             val width = resources.displayMetrics.widthPixels - grid.paddingLeft - grid.paddingRight
-            return TabCards.pictureHeight(width, resources.displayMetrics.density, landscape())
+            // 3.2.3: as many across as fit, each in Chrome's shape (a turned phone's were flattened).
+            return TabCards.pictureHeight(width, resources.displayMetrics.density, TabCards.across(gridWidthDp()))
         }
 
         private fun fitHeight(v: View) {
@@ -2161,21 +2174,27 @@ class TabSwitcherView @JvmOverloads constructor(
             }
         }
 
+        /**
+         * 3.2.3: what every new tab's card shows, always the same: Swift's logo in its own colours in
+         * the middle of the card's plain place (some showed a picture of the new tab page, some a grey
+         * mark). An incognito new tab keeps incognito's own mark, quiet, as it always had.
+         */
+        private fun newTabMark(v: ImageView, tab: Tab) {
+            if (tab.incognito) {
+                v.setImageResource(R.drawable.ic_incognito)
+                v.imageTintList = ColorStateList.valueOf(look.soft)
+            } else {
+                v.setImageDrawable(Ui.logo(context))
+                v.imageTintList = null
+            }
+        }
+
         /** The page's picture; its kind's mark (or the logo for a new tab) until there is one. */
         private fun bindPicture(h: CardHolder, card: Item.TabCard) {
             val tab = card.tab
             h.placeholderName.visibility = View.GONE
             if (tab.isHome) {
-                // 3.2.1: the home page as it last looked, as Chrome's new tabs show their page.
-                homePicture(tab)?.let { shot ->
-                    h.thumb.setImageBitmap(shot)
-                    h.placeholder.visibility = View.GONE
-                    return
-                }
-                // 3.0.1: Swift's mark plain and quiet, like the globe of other cards: a few new tabs no longer
-                // fill the grid with coloured logos.
-                h.placeholder.setImageResource(if (tab.incognito) R.drawable.ic_incognito else R.drawable.ic_logo_mark)
-                h.placeholder.imageTintList = ColorStateList.valueOf(look.soft)
+                newTabMark(h.placeholder, tab)
                 return
             }
             h.placeholder.setImageResource(R.drawable.ic_globe)
@@ -2262,13 +2281,8 @@ class TabSwitcherView @JvmOverloads constructor(
             h.placeholder.background = null
             h.placeholder.imageTintList = ColorStateList.valueOf(look.soft)
             if (tab.isHome) {
-                // 3.2.1: as a new tab's card (bindPicture).
-                homePicture(tab)?.let { shot ->
-                    h.thumb.setImageBitmap(shot)
-                    h.placeholder.visibility = View.GONE
-                    return
-                }
-                h.placeholder.setImageResource(if (tab.incognito) R.drawable.ic_incognito else R.drawable.ic_logo_mark)
+                // 3.2.3: as a new tab's card (bindPicture).
+                newTabMark(h.placeholder, tab)
                 return
             }
             h.placeholder.setImageResource(R.drawable.ic_globe)
@@ -2374,12 +2388,11 @@ class TabSwitcherView @JvmOverloads constructor(
                 view.fill = look.picture
                 // A new tab's mark is tinted (3.0.1); a page's picture in this place again must not be.
                 view.imageTintList = null
-                val shot = tab?.takeIf { it.isHome }?.let { homePicture(it) }
+                // 3.2.3: a new tab's mark is drawn small in the middle of its quarter (a picture ignores this).
+                val inset = if (tab?.isHome == true) dp(MOSAIC_MARK_INSET) else 0
+                view.setPadding(inset, inset, inset, inset)
                 if (tab == null) {
                     view.setImageDrawable(null)
-                } else if (shot != null) {
-                    // 3.2.1: as a new tab's card (bindPicture).
-                    view.setImageBitmap(shot)
                 } else if (!tab.isHome) {
                     Thumbnails.load(tab) { bmp ->
                         if (bmp != null && h.group === group) {
@@ -2388,9 +2401,8 @@ class TabSwitcherView @JvmOverloads constructor(
                         }
                     }
                 } else {
-                    // 3.0.1: the same quiet mark as a new tab's card.
-                    view.setImageResource(if (tab.incognito) R.drawable.ic_incognito else R.drawable.ic_logo_mark)
-                    view.imageTintList = ColorStateList.valueOf(look.soft)
+                    // 3.2.3: the same mark as a new tab's card (newTabMark).
+                    newTabMark(view, tab)
                 }
             }
         }
@@ -2520,9 +2532,11 @@ class TabSwitcherView @JvmOverloads constructor(
         /** The search box's height: it is fully round. */
         const val SEARCH_BOX = 40
 
-        /** Between the bar and the search box, and between the search box and the cards' cells; under the last cards. */
-        const val GAP = 8
+        /** Under the last cards (between the bar, the search box and the cards: SwitcherPanes.searchGap). */
         const val GRID_END = 24
+
+        /** 3.2.3: how far inside its quarter of a group's card a new tab's mark is drawn. */
+        const val MOSAIC_MARK_INSET = 20
 
         /** How many points of a picture's bottom row say what colour the page goes on in ([PageZoom.bandColour]). */
         const val BAND_SAMPLES = 9

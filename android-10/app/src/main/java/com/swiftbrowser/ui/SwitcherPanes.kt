@@ -44,8 +44,29 @@ object SwitcherPanes {
      */
     fun rows(pane: Pane, mode: Mode, asList: Boolean): Boolean = asList || (pane == Pane.GROUPS && mode == Mode.PANE)
 
-    /** How many across: cards two (three on a wide screen), rows one (two on a wide screen). */
-    fun columns(rows: Boolean, wide: Boolean): Int = if (rows) (if (wide) 2 else 1) else if (wide) 3 else 2
+    /**
+     * 3.2.3: how many across in a grid [gridWidthDp] wide (between its side paddings): cards as many
+     * as fit at their narrowest ([TabCards.across]: two on a phone, five on a turned one), rows one
+     * for every [MIN_ROW] dp (two on a turned phone).
+     */
+    fun columns(rows: Boolean, gridWidthDp: Float): Int =
+        if (rows) (gridWidthDp / MIN_ROW).toInt().coerceAtLeast(1) else TabCards.across(gridWidthDp)
+
+    /** 3.2.3: the narrowest a row of the list gets before one fewer goes across. */
+    const val MIN_ROW = 360
+
+    /**
+     * 3.2.3: a short screen (a turned phone, [screenHeightDp] under 480): the grid's bars take no more
+     * height than they need, so more of the cards shows ([BAR_COMPACT], and less room round the search box).
+     */
+    fun compactBars(screenHeightDp: Int): Boolean = screenHeightDp in 1 until 480
+
+    /** The bar's height (dp): the address bar's 56, or 48 on a short screen (its buttons are 48 at most). */
+    const val BAR = 56
+    const val BAR_COMPACT = 48
+
+    /** The search box's room from the bar and from the cards (dp): 8, or 4 on a short screen. */
+    fun searchGap(compact: Boolean): Int = if (compact) 4 else 8
 
     /**
      * Whether cards can be dragged to another place, or onto each other to group them: among a

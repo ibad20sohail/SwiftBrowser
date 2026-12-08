@@ -872,12 +872,9 @@ object Ui {
             if (target.width <= 0 || target.visibility != View.VISIBLE) return@addOnLayoutChangeListener
             val r = android.graphics.Rect(0, 0, target.width, target.height)
             host.offsetDescendantRectToMyCoords(target, r)
-            val min = dp(host.context, sizeDp)
-            r.inset(-((min - r.width()).coerceAtLeast(0) + 1) / 2, -((min - r.height()).coerceAtLeast(0) + 1) / 2)
-            if (r.left < 0) r.offset(-r.left, 0)
-            if (r.right > host.width) r.offset(host.width - r.right, 0)
-            if (r.top < 0) r.offset(0, -r.top)
-            if (r.bottom > host.height) r.offset(0, host.height - r.bottom)
+            // 3.2.3: the maths in TapArea, tested on the PC.
+            val g = TapArea.grow(r.left, r.top, r.right, r.bottom, dp(host.context, sizeDp), host.width, host.height)
+            r.set(g[0], g[1], g[2], g[3])
             areas.set(target, r)
             host.touchDelegate = areas
         }

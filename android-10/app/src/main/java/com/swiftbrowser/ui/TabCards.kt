@@ -30,20 +30,26 @@ object TabCards {
     const val PICTURE_TOP = Ui.R_SMALL
     const val PICTURE_BOTTOM = RADIUS - GAP
 
-    /** The picture's height for its width (the top of the page is shown): Chrome's on a phone, and Swift's shorter one on a wide screen, so a whole row of cards fits. */
+    /** The picture's height for its width (the top of the page is shown): Chrome's on a phone, everywhere (3.2.3). */
     const val ASPECT = 174f / 148f
-    const val ASPECT_WIDE = 0.72f
-
-    /** How many cards across: two, three on a wide screen. */
-    fun across(wide: Boolean): Int = if (wide) 3 else 2
 
     /**
-     * The picture's height (px) in a grid [gridWidth] px wide between its side paddings, on a screen
-     * with [density] px a dp: its width times [ASPECT], so cards scale with the screen and the
-     * picture keeps its shape.
+     * 3.2.3: the narrowest a card's cell gets (dp) before one card fewer goes across. Two cells of
+     * Chrome's 172 dp fill a 360 dp phone; on a turned phone (about 800 dp) five go across, so a row
+     * of cards fits under the bars (three wider ones with flattened pictures did before).
      */
-    fun pictureHeight(gridWidth: Int, density: Float, wide: Boolean): Int {
-        val pictureWidth = gridWidth / across(wide) - (2 * (MARGIN + GAP) * density).toInt()
-        return (pictureWidth * if (wide) ASPECT_WIDE else ASPECT).roundToInt().coerceAtLeast(1)
+    const val MIN_CELL = 150
+
+    /** 3.2.3: how many cards across a grid [gridWidthDp] wide (between its side paddings): as many cells as fit, at least two. */
+    fun across(gridWidthDp: Float): Int = (gridWidthDp / MIN_CELL).toInt().coerceAtLeast(2)
+
+    /**
+     * The picture's height (px) in a grid [gridWidth] px wide between its side paddings, [across]
+     * cards a row, on a screen with [density] px a dp: its width times [ASPECT], so cards scale with
+     * the screen and the picture keeps its shape.
+     */
+    fun pictureHeight(gridWidth: Int, density: Float, across: Int): Int {
+        val pictureWidth = gridWidth / across.coerceAtLeast(1) - (2 * (MARGIN + GAP) * density).toInt()
+        return (pictureWidth * ASPECT).roundToInt().coerceAtLeast(1)
     }
 }

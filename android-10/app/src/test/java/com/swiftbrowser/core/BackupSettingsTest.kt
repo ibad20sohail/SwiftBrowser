@@ -126,4 +126,17 @@ class BackupSettingsTest {
         // Settings kept per site stay as they are.
         assertFalse(BackupSettings.sitesToHosts("site_desktop", "3.2.4"))
     }
+
+    @Test
+    fun anUnlockedFileSpreadsOnlyItsBlocksToASitesHosts() {
+        for (key in listOf("site_location_block", "site_notifications_block")) {
+            assertTrue(key, BackupSettings.adoptsHosts(key, locked = false))
+            assertTrue(key, BackupSettings.adoptsHosts(key, locked = true))
+        }
+        for (key in listOf("site_location_allow", "site_notifications_allow", "site_autoplay")) {
+            assertFalse(key, BackupSettings.adoptsHosts(key, locked = false))
+            assertTrue(key, BackupSettings.adoptsHosts(key, locked = true))
+        }
+        assertFalse(BackupSettings.adoptsHosts("site_desktop", locked = true))
+    }
 }

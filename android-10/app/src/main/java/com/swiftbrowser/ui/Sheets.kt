@@ -1166,7 +1166,7 @@ object Sheets {
         val hosts = if (onThisSite || host != site) listOf(host) else SiteSettings.hostsOf(site).ifEmpty { listOf(site) }
         fun <T> perHost(value: (String) -> T, add: (suffix: String, group: List<String>, now: T) -> Unit) {
             val groups = hosts.groupBy(value)
-            for ((now, group) in groups) add(com.swiftbrowser.core.PermissionRules.hostsLabel(site, group), group, now)
+            for ((now, group) in groups) add(com.swiftbrowser.core.PermissionRules.hostsLabel(site, group, onlyGroup = groups.size == 1), group, now)
         }
         // 3.0.1: from an incognito tab, the choices last only until incognito ends (SiteSettings).
         val incognito = tab?.incognito == true

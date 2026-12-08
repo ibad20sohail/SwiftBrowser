@@ -150,8 +150,11 @@ class Tab(
      */
     var askingAppAt = 0L
 
-    /** 3.2.5: when a link to another app without a tap was last offered in a message (NavPolicy.appLink), 0 for never. */
-    var appOfferAt = 0L
+    /**
+     * 3.2.5: the tab's page offered a link to another app without a tap in a message already
+     * (NavPolicy.appLink): one per page, until another page takes the tab over.
+     */
+    var appOffered = false
 
     var mediaSession: MediaSession? = null
     var playing = false

@@ -3974,7 +3974,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (url.startsWith("magnet:", ignoreCase = true)) {
             // 3.2.5: without a tap, only offered: the panel comes if the user taps the message.
             if (offer) {
-                snack("$asker wanted to open a torrent", "Open") { if (tab === current) onExternalApp(tab, url) }
+                val page = tab.url
+                snack("$asker wanted to open a torrent", "Open") { if (tab === current && tab.url == page) onExternalApp(tab, url) }
                 return
             }
             tab.askingAppAt = System.currentTimeMillis()
@@ -4015,7 +4016,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val app = resolved.loadLabel(packageManager)
         // 3.2.5: followed without a tap: a message the user may tap (it goes by itself); never opened without it.
         if (offer) {
+            val page = tab.url
             snack("$asker wanted to open $app", "Open") {
+                // 3.2.5: only for the tab and page that offered it (not another tab's, after switching).
+                if (tab !== current || tab.url != page) return@snack
                 try {
                     startActivity(intent)
                 } catch (e: Exception) {

@@ -60,8 +60,10 @@ object PermissionRules {
      * How a row of Site settings for [site] names the [hosts] its answer is for: nothing when they are
      * the site's own name or its "www." (the site itself), else " on " and their names.
      */
-    fun hostsLabel(site: String, hosts: List<String>): String =
-        if (hosts.all { it == site || it == "www.$site" }) "" else " on " + hosts.joinToString(", ")
+    fun hostsLabel(site: String, hosts: List<String>, onlyGroup: Boolean = true): String =
+        // Beside another row ([onlyGroup] false) a row always says whose it is (www.example.com
+        // blocked, example.com allowed: two rows named, not two "Location" rows).
+        if (onlyGroup && hosts.all { it == site || it == "www.$site" }) "" else " on " + hosts.joinToString(", ")
 
     /** What the engine is to keep for a host's location: the Allow, the Block, or nothing, so that it asks Swift (which asks you). */
     fun locationValue(choice: SiteSettings.Location): Int = when (choice) {

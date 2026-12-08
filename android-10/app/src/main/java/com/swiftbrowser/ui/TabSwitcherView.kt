@@ -1438,7 +1438,7 @@ class TabSwitcherView @JvmOverloads constructor(
             ChromeMenu.Item(R.drawable.ic_settings, "Settings") { a.openList(SettingsActivity::class.java) },
             ChromeMenu.Divider,
             ChromeMenu.Item(if (asList) R.drawable.ic_grid_view else R.drawable.ic_view_list, if (asList) "Show as a grid" else "Show as a list") { switchLayout() },
-            ChromeMenu.Item(R.drawable.ic_reopen, "Recently closed tabs") { a.openList(RecentTabsActivity::class.java) },
+            ChromeMenu.Item(R.drawable.ic_reopen, "Recent tabs") { a.openList(RecentTabsActivity::class.java) },
         )
         ChromeMenu.show(a, menuButton, entries, look = if (incognito) ChromeMenu.incognito(a) else ChromeMenu.look(a))
     }

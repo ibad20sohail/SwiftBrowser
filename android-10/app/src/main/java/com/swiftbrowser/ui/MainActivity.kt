@@ -996,6 +996,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
     }
 
+    /** 3.2.3: the new tab page's VPN switch turns it on at [loc], with Android's permission asked first if need be. */
+    fun turnOnVpn(loc: com.swiftbrowser.vpn.Vpn.Location?) = VpnUi.turnOn(this, vpnPermission, loc)
+
     private fun onVpnChanged() {
         val vpn = com.swiftbrowser.vpn.Vpn
         val state = vpn.state

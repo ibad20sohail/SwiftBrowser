@@ -83,9 +83,6 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val spot = IntArray(2)
 
-    /** A shortcut is held: the home page's pull to refresh keeps out of it. */
-    val dragging: Boolean get() = dragged != null
-
     private val iconListener: (String) -> Unit = { key ->
         cells.filter { Favicons.key(it.tile?.url) == key }.forEach { bindIcon(it) }
     }
@@ -160,8 +157,10 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
         shown = tiles
         row.removeAllViews()
         cells.clear()
-        for (t in tiles) {
-            val c = shortcutCell(t)
+        // 3.2.3: shortcuts with the same name show their sites instead (TileNames).
+        val names = TileNames.shown(tiles)
+        for ((i, t) in tiles.withIndex()) {
+            val c = shortcutCell(t, names[i])
             cells += c
             row.addView(c)
             bindIcon(c)
@@ -209,12 +208,13 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun shortcutCell(t: TopSites.Tile): Cell = Cell(context, t).also { c ->
-        c.label.text = t.label
+    private fun shortcutCell(t: TopSites.Tile, name: String): Cell = Cell(context, t).also { c ->
+        c.label.text = name
         // 3.0.1: a site without an icon has its letter in a circle of its colour. 3.2.1: the circle
         // fills the round holder, and shows once it is known that no icon is kept for the site
         // (bindIcon): an icon read a moment later doesn't flash from a coloured circle to itself.
-        c.letter.setImageDrawable(Ui.monogram(context, t.label, t.key, TileRow.HOLDER))
+        // 3.2.3: a pale circle of the site's colour with the letter in its strong colour, as Chrome's letter tiles.
+        c.letter.setImageDrawable(Ui.monogram(context, t.label, t.key, TileRow.HOLDER, soft = true))
         c.letter.visibility = View.INVISIBLE
         c.icon.visibility = View.INVISIBLE
         // 3.0.5: a little dimmer in the dark look.
@@ -538,4 +538,41 @@ internal object TileRow {
         val keep = pinned + moved.key + order.take(to + 1).map { it.key }
         return order.map { if (it.key in keep && !it.pinned) it.copy(pinned = true) else it }
     }
+}
+
+/**
+ * 3.2.3: what each shortcut is called under its icon. Two or more with the same name ("Google" for
+ * google.com and gds.google.com) can't be told apart, so those show their sites instead: the one at
+ * the plainest address (fewest parts) keeps the name, the others show their own address
+ * ("gds.google.com", cut off at the end if long). Two of the same site show the page too
+ * ("google.com/maps"). Plain rules, tested on the PC (TileNamesTest).
+ */
+internal object TileNames {
+    fun shown(tiles: List<TopSites.Tile>): List<String> {
+        val names = tiles.map { it.label }.toMutableList()
+        val same = tiles.indices.groupBy { tiles[it].label.trim().lowercase(java.util.Locale.ROOT) }.values.filter { it.size > 1 }
+        for (group in same) {
+            val sites = group.associateWith { site(tiles[it]) }
+            val shared = sites.values.groupingBy { it }.eachCount()
+            val fewest = group.minOf { parts(sites.getValue(it)) }
+            val plain = group.filter { parts(sites.getValue(it)) == fewest }.singleOrNull()
+            for (i in group) {
+                val site = sites.getValue(i)
+                if (shared.getValue(site) > 1) {
+                    names[i] = page(tiles[i].url)
+                } else if (i != plain) {
+                    names[i] = site
+                }
+            }
+        }
+        return names
+    }
+
+    /** The shortcut's site: its key ("google.com", without www. or m.), or the address's host. */
+    private fun site(t: TopSites.Tile): String = t.key.ifBlank { page(t.url).substringBefore('/') }
+
+    private fun parts(site: String) = site.count { it == '.' }
+
+    /** The address without its scheme, "www." or the "/" at its end: "google.com/maps". */
+    fun page(url: String): String = url.substringAfter("://").removePrefix("www.").trimEnd('/')
 }

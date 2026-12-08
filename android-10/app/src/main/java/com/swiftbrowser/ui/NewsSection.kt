@@ -27,6 +27,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.doOnPreDraw
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.swiftbrowser.R
@@ -112,6 +113,9 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
 
         /** Sites whose icon was asked for in this run (a site without one isn't asked again). */
         val askedIcons = HashSet<String>()
+
+        /** 3.2.3: pictures that didn't come in this run: their stories are built text only from then on. */
+        val noPictures = HashSet<String>()
     }
 
     /** 3.0: kept in the settings, so it stays when the screen is made again (dark mode, colours). */
@@ -332,7 +336,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         skeleton.visibility = View.VISIBLE
     }
 
-    /** Fetches the topic's stories again ([force]: also when they are fresh: pull or the refresh button). */
+    /** Fetches the topic's stories again ([force]: also when they are fresh: the refresh button). */
     fun refresh(force: Boolean, done: (() -> Unit)? = null) {
         if (!force && !News.stale(topic) && stories.isNotEmpty()) {
             done?.invoke()
@@ -352,7 +356,7 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
             when {
                 list != null && list.isNotEmpty() -> setStories(list, animate = stories.isEmpty())
                 list != null -> showMessage(R.drawable.ic_info, "No stories here yet", "Try another topic, or check the address of your news sites.")
-                stories.isEmpty() -> showMessage(R.drawable.ic_offline, "Couldn't load the news", "Check your connection, then pull down or tap refresh.")
+                stories.isEmpty() -> showMessage(R.drawable.ic_offline, "Couldn't load the news", "Check your connection, then tap refresh.")
                 force -> (context as? Activity)?.let { Messages.show(it, "Couldn't load the news. Check your connection.") }
             }
         }
@@ -490,6 +494,9 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
             // none comes; a picture for a row let go meanwhile (scrolled far away) isn't put in.
             val coming = PreviewLoader.load(context as Activity, pending, row.pictureHeight, row.pictureWidth, onNone = {
                 PictureLoading.stop(picture)
+                // 3.2.3: none came: the story shows as text only, without a grey block where its picture was.
+                noPictures += pending
+                if (row.picture === picture) dropPicture(row)
             }) { bmp ->
                 PictureLoading.stop(picture)
                 if (row.waiting != null) return@load
@@ -501,11 +508,37 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         }
     }
 
+    private val spot = IntArray(2)
+
+    /**
+     * 3.2.3: [row]'s picture didn't come: its picture area goes. On screen it folds away (the grey box
+     * pulsed meanwhile, so nothing jumps while it loads); out of sight it goes at once, and when it
+     * was above what is on screen, the page scrolls by as much, so what is read doesn't move.
+     */
+    private fun dropPicture(row: StoryView) {
+        var p = parent
+        while (p != null && p !is android.widget.ScrollView) p = p.parent
+        val scroller = p as? android.widget.ScrollView
+        val above = scroller != null && row.isLaidOut && run {
+            row.getLocationInWindow(spot)
+            val top = spot[1]
+            scroller.getLocationInWindow(spot)
+            top < spot[1]
+        }
+        if (!above && row.isShown && Motion.enabled(context)) {
+            row.foldPicture()
+            return
+        }
+        val before = row.height
+        row.removePicture()
+        if (above && scroller != null) row.doOnPreDraw { scroller.scrollBy(0, row.height - before) }
+    }
+
     /** The story at [index] as its part of the card; its picture across it or small beside the headline, as FeedShape says. */
     private fun card(index: Int): StoryView {
         val s = stories[index]
-        // No pictures on mobile data with Data saver on.
-        val pictures = s.image != null && !DataSaver.active
+        // No pictures on mobile data with Data saver on. 3.2.3: nor ones that didn't come before (text only).
+        val pictures = s.image != null && !DataSaver.active && s.image !in noPictures
         return StoryView(context, s, pictures, FeedShape.large(index, pictures)).also { bindIcon(it) }
     }
 
@@ -531,6 +564,11 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         val siteIcon: ImageView = FixedImage(ctx)
         private val corners = StoryShape(Ui.dpf(ctx, Ui.R_LARGE.toFloat()))
 
+        /** 3.2.1: Chrome's headline: 20 sp in the regular weight, three lines at most. */
+        private val headline = Ui.text(ctx, Ui.Type.SUBTITLE, story.title, lines = 3).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADLINE_SP)
+        }
+
         init {
             orientation = VERTICAL
             setBackgroundColor(Ui.color(ctx, R.color.home_card_bg))
@@ -548,10 +586,6 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
                 true
             }
             val side = Ui.dp(ctx, STORY_SIDE)
-            // 3.2.1: Chrome's headline: 20 sp in the regular weight, three lines at most.
-            val headline = Ui.text(ctx, Ui.Type.SUBTITLE, story.title, lines = 3).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADLINE_SP)
-            }
             val image = story.image.takeIf { pictures }
             // 3.0.11: a little lighter than the card in the dark look, so the picture's loading pulse shows
             // (the skeleton grey is nearly the dark card's own colour).
@@ -602,6 +636,55 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
             if (corners.kind == kind) return
             corners.kind = kind
             invalidateOutline()
+        }
+
+        /**
+         * 3.2.3: its picture area goes, at once: the story shows as one without a picture (the
+         * headline as far under the story's top as such a story's).
+         */
+        fun removePicture() {
+            val p = picture ?: return
+            picture = null
+            waiting = null
+            p.animate().cancel()
+            (p.parent as? ViewGroup)?.removeView(p)
+            if (p is WidePicture) {
+                val lp = headline.layoutParams as MarginLayoutParams
+                lp.topMargin = Ui.dp(context, STORY_TOP)
+                headline.layoutParams = lp
+            }
+        }
+
+        /**
+         * 3.2.3: its picture area folds away while on screen: a picture across the card closes its
+         * height (the headline settling to its place without one); a small one beside the headline fades.
+         */
+        fun foldPicture() {
+            val p = picture ?: return
+            if (p !is WidePicture) {
+                Motion.anim(p, Motion.SHORT, Motion.exit).alpha(0f).withEndAction { if (picture === p) removePicture() }.start()
+                return
+            }
+            val lp = headline.layoutParams as MarginLayoutParams
+            val from = lp.topMargin
+            val to = Ui.dp(context, STORY_TOP)
+            ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = Motion.EXPAND
+                interpolator = Motion.standard
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    p.shown = f
+                    p.alpha = f
+                    lp.topMargin = (to + (from - to) * f).toInt()
+                    headline.layoutParams = lp
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (picture === p) removePicture()
+                    }
+                })
+                start()
+            }
         }
 
         private fun sourceLine(ctx: Context): View = LinearLayout(ctx).apply {
@@ -691,9 +774,16 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
 
     /** A picture as wide as its card and 16:9 high. */
     private class WidePicture(ctx: Context) : FixedImage(ctx) {
+        /** 3.2.3: how much of its height shows (1 whole), while it folds away after no picture came. */
+        var shown = 1f
+            set(v) {
+                field = v
+                requestLayout()
+            }
+
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val w = MeasureSpec.getSize(widthMeasureSpec)
-            setMeasuredDimension(w, w * 9 / 16)
+            setMeasuredDimension(w, (w * 9 / 16 * shown).toInt())
         }
     }
 

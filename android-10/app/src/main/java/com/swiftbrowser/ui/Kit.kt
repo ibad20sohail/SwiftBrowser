@@ -636,13 +636,40 @@ object Ui {
      * 3.0.1: a site without an icon: its first letter, white, in a circle of its colour (as Chrome
      * does), the same size as the site icons beside it, so a row of shortcuts looks even.
      */
-    fun monogram(ctx: Context, letter: String, key: String, sizeDp: Int): Drawable =
-        Monogram(letter.take(1).uppercase(), siteColor(key), dp(ctx, sizeDp))
+    fun monogram(ctx: Context, letter: String, key: String, sizeDp: Int, soft: Boolean = false): Drawable {
+        val site = siteColor(key)
+        // 3.2.3: [soft] (the new tab page's shortcuts): a pale tint of the colour, the letter in its strong colour (LetterTile).
+        val (fill, ink) = if (soft) LetterTile.colours(site, color(ctx, R.color.tile_bg), Palette.isNight(ctx)) else site to Color.WHITE
+        return Monogram(letter.take(1).uppercase(), fill, ink, dp(ctx, sizeDp))
+    }
 
-    private class Monogram(private val letter: String, fill: Int, private val size: Int) : Drawable() {
+    /**
+     * 3.2.3: a letter tile as Chrome draws one: the circle a pale tint of the site's colour over the
+     * holder's own colour ([base]), the letter the site's colour made dark enough (light look) or
+     * light enough (dark look) to read on it as body text does. Plain maths, tested on the PC (LetterTileTest).
+     */
+    internal object LetterTile {
+        /** How much of the site's colour tints the circle: less in the light look, where it shows more. */
+        const val LIGHT_TINT = 0.18
+        const val DARK_TINT = 0.30
+
+        /** In the dark look the letter starts this much lighter than the site's colour. */
+        const val DARK_LIFT = 0.35
+
+        /** The circle's colour and the letter's. */
+        fun colours(site: Int, base: Int, night: Boolean): Pair<Int, Int> {
+            val fill = Tones.mix(base, site, if (night) DARK_TINT else LIGHT_TINT)
+            val white = 0xFFFFFFFF.toInt()
+            val start = if (night) Tones.mix(site, white, DARK_LIFT) else site
+            val ink = Contrast.readable(start, listOf(fill), Contrast.TEXT, if (night) white else 0xFF000000.toInt())
+            return fill to ink
+        }
+    }
+
+    private class Monogram(private val letter: String, fill: Int, ink: Int, private val size: Int) : Drawable() {
         private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = ink
             textAlign = Paint.Align.CENTER
             typeface = Typeface.DEFAULT_BOLD
         }

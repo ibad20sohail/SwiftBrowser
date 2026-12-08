@@ -24,6 +24,13 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.2.4 (versionCode 41).
+        Item(R.drawable.ic_search, "Suggestions as you type", "Search suggestions stay while you type and change as you go, instead of disappearing at every letter.", version = 41),
+        Item(R.drawable.ic_history, "A tab's history from the menu", "Hold ← or → at the top of the ⋮ menu to see the pages before or after, and go straight to one.", version = 41),
+        Item(R.drawable.ic_pin, "Pinned tabs at the top", "Pinned tabs sit in a strip at the top of the tab grid, always in reach. Tab groups show their colour.", version = 41),
+        Item(R.drawable.ic_share, "More in the share panel", "Sharing a page offers Copy link, QR code and Open in incognito in Android's share panel (Android 14 and later).", version = 41),
+        Item(R.drawable.ic_download, "Long downloads keep going", "On Android 14 and later, big downloads run as Android's own long transfers, so the phone is less likely to stop them.", version = 41),
+        Item(R.drawable.ic_check, "Smaller things", "A light tick when a switch changes, text that fits at the largest text sizes, and a reminder that incognito screenshots stay in your Gallery.", version = 41),
         // 3.2.3 (versionCode 40).
         Item(R.drawable.ic_vpn, "VPN and Ad blocker on the new tab page", "Two buttons under AI Mode and Incognito: the VPN turns on at its fastest location with one tap, and Ad blocker opens its levels. Ad blocking starts at Balanced.", version = 40),
         Item(R.drawable.ic_more, "An even shorter menu", "The ⋮ menu has only what you use on a page; on the new tab page, only what works there. Lite mode is in Settings → Speed, data & battery, and Delete browsing data in History. Desktop site switches without closing the menu.", version = 40),

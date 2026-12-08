@@ -152,6 +152,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private val handler = Handler(Looper.getMainLooper())
     private val suggestionAdapter = SuggestionAdapter({ bottomBar }, ::onSuggestion, ::fillSuggestion, ::onPageCard)
     private var suggestJob: Job? = null
+
+    /** 3.2.4: the search engine's suggestions on show, kept while the next ones are fetched (SearchSuggest). */
+    private var engineShown: List<String> = emptyList()
     private var editing = false
     private var fullscreenTab: Tab? = null
     private var volumeAccumulator = 0f
@@ -1792,8 +1795,6 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // being typed or pasted (it can say where you are, and who: links carry sign-in codes).
         val google = prefs.searchSuggestions && current?.incognito != true && !UrlUtils.looksLikeAddress(text)
         suggestJob = lifecycleScope.launch {
-            // A pause in typing first (2.6): fast typing doesn't look up every letter.
-            if (text.isNotBlank()) delay(70)
             // 3.2.3: no row repeating what is typed (it read as an echo under the address bar): Enter
             // goes to it, or searches it, straight from the bar.
             val head = ArrayList<Suggestion>()
@@ -1818,17 +1819,28 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 SuggestionAdapter.Group("Bookmarks", local.filter { it.kind == Suggestion.Kind.BOOKMARK }),
                 SuggestionAdapter.Group(if (text.isBlank()) "Recent sites" else "History", local.filter { it.kind == Suggestion.Kind.HISTORY }),
             )
+            fun rows(words: List<String>) = words.map { Suggestion(Suggestion.Kind.SEARCH, it, UrlUtils.searchUrl(it)) }
+            // 3.2.4: the engine's suggestions shown before stay while they still fit what is typed, or an
+            // answer fetched before comes back at once (they used to go at every letter and come back).
+            val key = if (google && text.isNotBlank()) Suggestions.engineKey(text) else null
+            val now = if (key == null) emptyList() else SearchSuggest.cached(key)?.let { SearchSuggest.shownOf(it, text) }
+                ?: SearchSuggest.carried(engineShown, text)
+            engineShown = now
             suggestionsList.itemAnimator = null
-            suggestionAdapter.show(groups(emptyList()), text, page, tiles)
-            if (google && text.isNotBlank()) {
-                delay(150)
-                val fromGoogle = withContext(suggestThread) { Suggestions.fromEngine(text) }
-                    .filter { !it.equals(text, ignoreCase = true) }
-                    .take(5)
-                    .map { Suggestion(Suggestion.Kind.SEARCH, it, UrlUtils.searchUrl(it)) }
-                // They arrive late: the rows they push down move instead of jumping, this once.
-                suggestionsList.itemAnimator = Motion.listAnimator()
-                suggestionAdapter.show(groups(fromGoogle), text)
+            suggestionAdapter.show(groups(rows(now)), text, page, tiles)
+            if (key != null && SearchSuggest.cached(key) == null) {
+                // A short pause in typing first (2.6): fast typing doesn't ask for every letter.
+                delay(70)
+                // Not on the lookups' own thread: a slow answer doesn't hold the next letter's up.
+                val answer = withContext(Dispatchers.IO) { Suggestions.fromEngine(text) }
+                SearchSuggest.remember(key, answer)
+                val fresh = SearchSuggest.shownOf(answer, text)
+                if (fresh != now && (fresh.isNotEmpty() || now.isEmpty())) {
+                    engineShown = fresh
+                    // The rows they push down move instead of jumping.
+                    suggestionsList.itemAnimator = Motion.listAnimator()
+                    suggestionAdapter.show(groups(rows(fresh)), text)
+                }
             }
         }
     }

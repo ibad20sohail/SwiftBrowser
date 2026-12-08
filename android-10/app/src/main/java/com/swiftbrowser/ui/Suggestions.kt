@@ -14,6 +14,9 @@ data class Suggestion(val kind: Kind, val title: String, val url: String, val ta
 
 /** Address bar suggestions: the search engine's suggest service plus the profile's bookmarks and history. */
 object Suggestions {
+    /** 3.2.4: what tells one engine's answer for [query] from another's (its request's address), for SearchSuggest's keeping. */
+    fun engineKey(query: String): String? = com.swiftbrowser.core.SearchEngine.current.suggestUrl(query)
+
     /** Blocking; call from a background thread. */
     fun fromEngine(query: String): List<String> {
         if (query.isBlank()) return emptyList()

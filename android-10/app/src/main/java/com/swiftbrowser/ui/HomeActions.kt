@@ -8,9 +8,10 @@ import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.news.News
 import com.swiftbrowser.news.Story
 import com.swiftbrowser.tabs.TabManager
+import com.swiftbrowser.vpn.Vpn
 
 /**
- * 3.2.1: what the new tab page's own buttons do in the browser's screen: the two round buttons under
+ * 3.2.1: what the new tab page's own buttons do in the browser's screen: the round buttons under
  * the search box, the search box's QR button, and a story's share button and ⋮ menu. They go
  * straight to what the browser's screen has already (as the menu's buttons do), so nothing had to be
  * added there.
@@ -34,6 +35,28 @@ internal object HomeActions {
 
     fun incognitoTab() {
         TabManager.newTab(incognito = true)
+    }
+
+    /**
+     * 3.2.3: the VPN switch (HomeSwitchRules.vpnTap): on at the fastest location, off, or the VPN
+     * sheet. The fastest is the first of the last speed test, as the sheet ranks them (Vpn.ranked);
+     * before any test in this run, the location chosen last.
+     */
+    fun vpn(ctx: Context) {
+        val a = browser(ctx) ?: return
+        when (HomeSwitchRules.vpnTap(Vpn.state, Vpn.wanted, Vpn.testing, Vpn.locations().isNotEmpty())) {
+            HomeSwitchRules.VpnTap.OPEN_SHEET -> a.showVpnSheet()
+            HomeSwitchRules.VpnTap.TURN_OFF -> VpnUi.turnOff(a)
+            HomeSwitchRules.VpnTap.TURN_ON -> {
+                val fastest = if (Vpn.testResults.isEmpty()) Vpn.current() else Vpn.ranked(Vpn.locations()).firstOrNull()
+                a.turnOnVpn(fastest)
+            }
+        }
+    }
+
+    /** 3.2.3: the ad blocker switch opens the Ad blocking sheet, as the menu's row did. */
+    fun adBlocking(ctx: Context) {
+        browser(ctx)?.let { Sheets.shield(it) }
     }
 
     fun scanQr(ctx: Context) {

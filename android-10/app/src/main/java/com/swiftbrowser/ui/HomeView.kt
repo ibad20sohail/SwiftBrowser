@@ -1,8 +1,6 @@
 package com.swiftbrowser.ui
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.ColorStateList
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.MotionEvent
@@ -27,7 +25,8 @@ import com.swiftbrowser.news.Story
  * a big round search box, two round buttons (Bookmarks, Incognito), then the page's parts in the
  * order chosen (HomeOrder): the shortcuts in one card (ShortcutsCard), "Continue" (ContinueRow) and
  * the news as Chrome's feed (NewsSection). An incognito tab's page is Chrome's too: its mark, a
- * headline and what incognito does. Pulling down at the top fetches the news again.
+ * headline and what incognito does. 3.2.3: a second row of round buttons, the VPN and the ad
+ * blocker, each filled while its thing is on.
  */
 class HomeView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
@@ -79,7 +78,10 @@ class HomeView @JvmOverloads constructor(
     private val searchIcon = ImageView(context)
     private val hint: TextView
 
-    /** 3.2.1: the two round buttons under the search box, where Chrome has two of its own: Bookmarks and Incognito. */
+    /**
+     * 3.2.1: the two round buttons under the search box, where Chrome has two of its own: Bookmarks and Incognito.
+     * 3.2.3: two rows of two: the VPN and the ad blocker under them.
+     */
     private val quick = LinearLayout(context)
 
     /** 3.2.1: the shortcuts, in Chrome's tiles card. */
@@ -92,18 +94,6 @@ class HomeView @JvmOverloads constructor(
     /** The news (made when first shown; not in incognito). */
     private var news: NewsSection? = null
     private val newsOn: Boolean get() = !incognito && SwiftApp.prefs.newsEnabled
-
-    // Pulling down at the top refreshes the news.
-    private val pullIndicator: ImageView
-    private var pullStartX = 0f
-    private var pullStartY = 0f
-    private var pulling = false
-    private var pullDistance = 0f
-    private var pullSpin: android.animation.ObjectAnimator? = null
-    private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-
-    /** The pull has come far enough that letting go refreshes (one buzz as it gets there, as on a page). */
-    private var pullArmed = false
 
     /** A picture read late fading in over what is behind the page now. */
     private var pictureFade: android.animation.ValueAnimator? = null
@@ -179,6 +169,18 @@ class HomeView @JvmOverloads constructor(
         Ui.pressable(this, Motion.PRESS_BUTTON)
     }
 
+    /**
+     * 3.2.3: the second row's two switches: the VPN (on at the fastest location, or off) and the ad
+     * blocker (its sheet). Each is filled with the accent's soft colour while its thing is on.
+     */
+    private val vpnSwitch = quickButton(R.drawable.ic_vpn, "VPN off", "VPN, off") { HomeActions.vpn(context) }
+    private val adSwitch = quickButton(R.drawable.ic_shield, "Ad blocker on", "Ad blocker, on") { HomeActions.adBlocking(context) }
+    private var vpnLook: HomeSwitchRules.Look? = null
+    private var adLook: HomeSwitchRules.Look? = null
+
+    /** The VPN or the ad blocking level changed (their listeners may call from elsewhere: the switches follow on the main thread). */
+    private val switchesChanged: () -> Unit = { post { updateSwitches() } }
+
     init {
         scroll.isFillViewport = true
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
@@ -241,15 +243,23 @@ class HomeView @JvmOverloads constructor(
 
         // The two round buttons, as Chrome's: "AI Mode" and "Incognito". 3.2.2: AI Mode opens Google's AI
         // Mode in this tab, as Chrome's button does (Bookmarks stood here; it is in the ⋮ menu).
-        quick.orientation = LinearLayout.HORIZONTAL
-        quick.addView(
+        // 3.2.3: in two rows now: the VPN and the ad blocker under them, as far under as they are apart.
+        quick.orientation = LinearLayout.VERTICAL
+        val pair = { left: View, right: View ->
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(left, LinearLayout.LayoutParams(0, dp(HomeMeasures.PILL_HEIGHT), 1f))
+                addView(right, LinearLayout.LayoutParams(0, dp(HomeMeasures.PILL_HEIGHT), 1f).apply { marginStart = dp(HomeMeasures.PILL_GAP) })
+            }
+        }
+        quick.addView(pair(
             quickButton(R.drawable.ic_ai_mode, "AI Mode", "AI Mode: ask Google's AI") { listener?.onTileClicked(HomeActions.AI_MODE) },
-            LinearLayout.LayoutParams(0, dp(HomeMeasures.PILL_HEIGHT), 1f),
-        )
-        quick.addView(
             quickButton(R.drawable.ic_incognito, "Incognito", "New incognito tab") { HomeActions.incognitoTab() },
-            LinearLayout.LayoutParams(0, dp(HomeMeasures.PILL_HEIGHT), 1f).apply { marginStart = dp(HomeMeasures.PILL_GAP) },
-        )
+        ))
+        quick.addView(pair(vpnSwitch, adSwitch), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(HomeMeasures.PILL_GAP)
+        })
+        updateSwitches()
         column.addView(quick, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(HomeMeasures.PILLS_SIDE)
             marginEnd = dp(HomeMeasures.PILLS_SIDE)
@@ -288,20 +298,9 @@ class HomeView @JvmOverloads constructor(
             }
             onScrolled(y)
         }
-        pullIndicator = ImageView(context).apply {
-            setImageDrawable(Ui.icon(context, R.drawable.ic_refresh, Ui.accent(context)))
-            // The same circle as a page's pull to refresh.
-            setBackgroundResource(R.drawable.bg_ptr)
-            Palette.paint(this)
-            elevation = dp(4).toFloat()
-            scaleType = ImageView.ScaleType.CENTER
-            visibility = View.GONE
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        addView(pullIndicator, LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         toTop = ImageView(context).apply {
             setImageDrawable(Ui.icon(context, R.drawable.ic_up, Ui.accent(context)))
-            // The same small circle as the pull to refresh.
+            // The same small circle as a page's pull to refresh.
             setBackgroundResource(R.drawable.bg_ptr)
             Palette.paint(this)
             elevation = dp(4).toFloat()
@@ -366,7 +365,7 @@ class HomeView @JvmOverloads constructor(
     }
 
     /** One of the two round buttons under the search box: an icon and a word, centred ([says]: what TalkBack reads). */
-    private fun quickButton(icon: Int, label: String, says: String, onClick: () -> Unit): View = LinearLayout(context).apply {
+    private fun quickButton(icon: Int, label: String, says: String, onClick: () -> Unit): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
         background = Ui.ripple(context, Ui.shape(context, color(R.color.pill_bg), HomeMeasures.PILL_HEIGHT / 2), HomeMeasures.PILL_HEIGHT / 2)
@@ -380,6 +379,40 @@ class HomeView @JvmOverloads constructor(
         contentDescription = says
         setOnClickListener { onClick() }
         Ui.pressable(this, Motion.PRESS_BUTTON)
+    }
+
+    /** 3.2.3: the two switches show whether the VPN and the ad blocker are on now. */
+    private fun updateSwitches() {
+        val vpn = com.swiftbrowser.vpn.Vpn
+        val v = HomeSwitchRules.vpnLook(vpn.state, vpn.wanted, vpn.testing)
+        if (v != vpnLook) {
+            paintSwitch(vpnSwitch, R.drawable.ic_vpn, v, vpnLook == null)
+            vpnLook = v
+        }
+        val a = HomeSwitchRules.adLook(com.swiftbrowser.adblock.AdBlock.global != com.swiftbrowser.adblock.AdLevel.OFF)
+        if (a != adLook) {
+            paintSwitch(adSwitch, R.drawable.ic_shield, a, adLook == null)
+            adLook = a
+        }
+    }
+
+    /** A switch in its state's colours (as a chosen chip while on), its words and what TalkBack says; [first]: no cross-fade. */
+    private fun paintSwitch(button: LinearLayout, icon: Int, look: HomeSwitchRules.Look, first: Boolean) {
+        val fill = if (look.on) Ui.accentContainer(context) else color(R.color.pill_bg)
+        val ink = if (look.on) Ui.onAccentContainer(context) else Ui.text(context)
+        button.background = Ui.ripple(context, Ui.shape(context, fill, HomeMeasures.PILL_HEIGHT / 2), HomeMeasures.PILL_HEIGHT / 2)
+        (button.getChildAt(0) as ImageView).setImageDrawable(Ui.icon(context, icon, ink))
+        val word = button.getChildAt(1) as TextView
+        word.setTextColor(ink)
+        if (first) Motion.setText(word, look.label) else Motion.swapText(word, look.label)
+        button.contentDescription = look.says
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        com.swiftbrowser.vpn.Vpn.addListener(switchesChanged)
+        com.swiftbrowser.adblock.AdBlock.addListener(switchesChanged)
+        updateSwitches()
     }
 
     /** The profile changed (or was renamed or recoloured). */
@@ -406,7 +439,10 @@ class HomeView @JvmOverloads constructor(
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         // Back from Settings, where the address bar's buttons may have changed (3.0).
-        if (visibility == View.VISIBLE) updateProfile()
+        if (visibility == View.VISIBLE) {
+            updateProfile()
+            updateSwitches()
+        }
     }
 
     /** The home page went out of sight: news pictures are let go until it's back (2.3). */
@@ -464,81 +500,10 @@ class HomeView @JvmOverloads constructor(
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean = if (leaving) true else super.dispatchTouchEvent(ev)
 
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        if (!newsOn || news == null) return false
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                pullStartX = ev.x
-                pullStartY = ev.y
-                pulling = false
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dy = ev.y - pullStartY
-                if (!tiles.dragging && scroll.scrollY == 0 && dy > touchSlop && dy > Math.abs(ev.x - pullStartX) * 1.5f) {
-                    pulling = true
-                    pullDistance = 0f
-                    pullArmed = false
-                    pullSpin?.cancel()
-                    pullIndicator.animate().cancel()
-                    pullIndicator.visibility = View.VISIBLE
-                    pullIndicator.alpha = 0f
-                    pullIndicator.scaleX = 0.6f
-                    pullIndicator.scaleY = 0.6f
-                    pullIndicator.translationY = -dp(40).toFloat()
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(ev: MotionEvent): Boolean {
-        if (!pulling) return super.onTouchEvent(ev)
-        val trigger = dp(72).toFloat()
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_MOVE -> {
-                pullDistance = (ev.y - pullStartY - touchSlop).coerceAtLeast(0f) * 0.5f
-                val shown = pullDistance.coerceAtMost(trigger * 1.3f)
-                pullIndicator.translationY = shown - dp(40) + dp(16)
-                pullIndicator.alpha = (shown / trigger).coerceIn(0.2f, 1f)
-                pullIndicator.rotation = shown * 2.2f
-                val scale = 0.6f + 0.4f * (shown / trigger).coerceAtMost(1f)
-                pullIndicator.scaleX = scale
-                pullIndicator.scaleY = scale
-                pullIndicator.imageTintList = ColorStateList.valueOf(if (shown >= trigger) Ui.accent(context) else color(R.color.text_secondary))
-                if (shown >= trigger && !pullArmed) Haptics.tick(pullIndicator)
-                pullArmed = shown >= trigger
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                pulling = false
-                if (pullDistance >= trigger && ev.actionMasked == MotionEvent.ACTION_UP) {
-                    Motion.anim(pullIndicator, Motion.SHORT).translationY(dp(24).toFloat()).scaleX(1f).scaleY(1f).alpha(1f).start()
-                    pullSpin = android.animation.ObjectAnimator.ofFloat(pullIndicator, View.ROTATION, pullIndicator.rotation, pullIndicator.rotation + 360f).apply {
-                        duration = 700
-                        repeatCount = android.animation.ValueAnimator.INFINITE
-                        interpolator = null
-                        start()
-                    }
-                    news?.refresh(force = true) { hidePull() } ?: hidePull()
-                } else {
-                    hidePull()
-                }
-            }
-        }
-        return true
-    }
-
-    private fun hidePull() {
-        Motion.anim(pullIndicator, Motion.SHORT, Motion.exit).scaleX(0.3f).scaleY(0.3f).alpha(0f).withEndAction {
-            pullSpin?.cancel()
-            pullSpin = null
-            pullIndicator.visibility = View.GONE
-        }.start()
-    }
-
     override fun onDetachedFromWindow() {
         pictureFade?.cancel()
+        com.swiftbrowser.vpn.Vpn.removeListener(switchesChanged)
+        com.swiftbrowser.adblock.AdBlock.removeListener(switchesChanged)
         super.onDetachedFromWindow()
     }
 
@@ -742,7 +707,10 @@ internal object HomeMeasures {
     /** Its shadow in the light look. */
     const val SEARCH_LIFT = 2
 
-    /** The two round buttons: under the search box, from the screen's sides, apart, their height, and an icon with the gap to its word. */
+    /**
+     * The two round buttons: under the search box, from the screen's sides, apart, their height, and an icon with the gap to its word.
+     * 3.2.3: the second row (the VPN and the ad blocker) is as far under the first as the two are apart.
+     */
     const val PILLS_ABOVE = 12
     const val PILLS_SIDE = 32
     const val PILL_GAP = 8

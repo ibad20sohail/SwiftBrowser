@@ -130,6 +130,27 @@ object NavPolicy {
         return redirect && ((clickAt != null && now - clickAt in 0..CLICK_WINDOW_MS) || now - userNavAt < USER_NAV_MS)
     }
 
+    /** 3.2.5: what a page's link to another app gets: the question, a quiet offer the user may tap, or nothing. */
+    enum class AppLink { ASK, OFFER, DROP }
+
+    /**
+     * 3.2.5: as [mayAskForApp]; one without a tap isn't asked about but offered in a message the user
+     * may tap (a payment or sign-in app a page opens after its server answers would otherwise seem to
+     * do nothing), never opened by itself. Nothing while the tab asks, and at most one offer every
+     * few seconds per tab ([offeredAt], 0 for none), so a page can't flood the screen with them.
+     */
+    fun appLink(
+        gesture: Boolean, direct: Boolean, redirect: Boolean, clickAt: Long?, userNavAt: Long, now: Long, askingSince: Long, offeredAt: Long,
+    ): AppLink = when {
+        mayAskForApp(gesture, direct, redirect, clickAt, userNavAt, now, askingSince) -> AppLink.ASK
+        askingSince > 0 && now - askingSince in 0 until ASKING_MAX_MS -> AppLink.DROP
+        offeredAt > 0 && now - offeredAt in 0 until OFFER_GAP_MS -> AppLink.DROP
+        else -> AppLink.OFFER
+    }
+
+    /** 3.2.5: the least time between two offers of [appLink] in a tab (a message stays about 5 s). */
+    private const val OFFER_GAP_MS = 6_000L
+
     /**
      * A page wants to navigate the current tab (top level). [pageLoading]: the tab's page is still
      * loading (3.0: the first page after the user's own navigation, see [navigation] below).

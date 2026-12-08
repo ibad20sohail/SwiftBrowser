@@ -123,4 +123,19 @@ class NavPolicyTest {
         // One whose screen went without saying it closed stops counting after a while.
         assertTrue(NavPolicy.mayAskForApp(gesture = true, direct = false, redirect = false, clickAt = null, userNavAt = 0, now = now, askingSince = now - 600_000))
     }
+
+    private fun appLink(gesture: Boolean, askingSince: Long = 0, offeredAt: Long = 0) =
+        NavPolicy.appLink(gesture, direct = false, redirect = false, clickAt = null, userNavAt = 0, now = now, askingSince = askingSince, offeredAt = offeredAt)
+
+    @Test
+    fun anAppLinkWithoutATapIsOnlyOffered() {
+        assertEquals(NavPolicy.AppLink.ASK, appLink(gesture = true))
+        // 3.2.5: a payment app a page opens after its server answers: a message the user may tap.
+        assertEquals(NavPolicy.AppLink.OFFER, appLink(gesture = false))
+        // Not again right after one, nor while a question is on screen.
+        assertEquals(NavPolicy.AppLink.DROP, appLink(gesture = false, offeredAt = now - 2_000))
+        assertEquals(NavPolicy.AppLink.OFFER, appLink(gesture = false, offeredAt = now - 30_000))
+        assertEquals(NavPolicy.AppLink.DROP, appLink(gesture = false, askingSince = now - 1_000))
+        assertEquals(NavPolicy.AppLink.DROP, appLink(gesture = true, askingSince = now - 1_000))
+    }
 }

@@ -34,6 +34,29 @@ class PermissionRulesTest {
     }
 
     @Test
+    fun hostsTheEngineHoldsKeepTheirSitesOldAnswer() {
+        // Notifications allowed on web.whatsapp.com were kept as whatsapp.com; the engine still holds
+        // its Allow, and maps.google.com is open in a tab: both keep their site's answer.
+        assertEquals(
+            setOf("web.whatsapp.com", "maps.google.com"),
+            PermissionRules.adoptedHosts(
+                setOf("whatsapp.com", "google.com"),
+                listOf("web.whatsapp.com", "maps.google.com", "news.example.org", "whatsapp.com.evil.example", ""),
+            ),
+        )
+        // Someone else's site on a shared platform isn't the platform's.
+        assertEquals(emptySet<String>(), PermissionRules.adoptedHosts(setOf("github.io"), listOf("alice.github.io")))
+        assertEquals(emptySet<String>(), PermissionRules.adoptedHosts(emptySet(), listOf("web.whatsapp.com")))
+    }
+
+    @Test
+    fun aRowNamesItsHostsOnlyWhenTheyArentTheSiteItself() {
+        assertEquals("", PermissionRules.hostsLabel("example.com", listOf("example.com", "www.example.com")))
+        assertEquals(" on maps.example.com", PermissionRules.hostsLabel("example.com", listOf("maps.example.com")))
+        assertEquals(" on example.com, mail.example.com", PermissionRules.hostsLabel("example.com", listOf("example.com", "mail.example.com")))
+    }
+
+    @Test
     fun theEngineKeepsOnlyWhatSiteSettingsKeeps() {
         assertEquals(ContentPermission.VALUE_ALLOW, PermissionRules.locationValue(SiteSettings.Location.ALLOW))
         assertEquals(ContentPermission.VALUE_DENY, PermissionRules.locationValue(SiteSettings.Location.BLOCK))

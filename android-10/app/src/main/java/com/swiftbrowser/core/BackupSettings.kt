@@ -33,6 +33,17 @@ object BackupSettings {
      */
     fun staysBehind(key: String, madeBy: String): Boolean = key in OLD_COLOURS && older(madeBy, "3.2.2")
 
+    /**
+     * 3.2.5: [key] holds answers kept per site in a backup [madeBy] a Swift before 3.2.5: they are
+     * turned into hosts as the phone's own were (PermissionRules.hostsOfOldSites, SiteSettings).
+     */
+    fun sitesToHosts(key: String, madeBy: String): Boolean = key in PER_HOST && older(madeBy, "3.2.5")
+
+    /** 3.2.5: the settings kept per exact host since 3.2.5 (SiteSettings.BY_HOST). */
+    private val PER_HOST = setOf(
+        "site_autoplay", "site_location_allow", "site_location_block", "site_notifications_allow", "site_notifications_block",
+    )
+
     /** "3.0.13" is older than "3.2.2"; a version that can't be read counts as older. */
     private fun older(version: String, than: String): Boolean {
         val a = version.split('.').map { it.toIntOrNull() ?: 0 }

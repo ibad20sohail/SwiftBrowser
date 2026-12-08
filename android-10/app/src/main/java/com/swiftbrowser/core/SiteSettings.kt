@@ -80,10 +80,69 @@ object SiteSettings {
         byHostChecked = true
         if (sp.getBoolean("site_permissions_by_host", false)) return
         sp.edit {
-            for (key in BY_HOST) putStringSet(key, PermissionRules.hostsOfOldSites(sp.getStringSet(key, emptySet())?.toSet() ?: emptySet()))
+            for (key in BY_HOST) {
+                val old = sp.getStringSet(key, emptySet())?.toSet() ?: emptySet()
+                putStringSet(key, PermissionRules.hostsOfOldSites(old))
+                keepForAdoption(this, key, old)
+            }
             putBoolean("site_permissions_by_host", true)
         }
         L.d("Site settings: answers about location, notifications and sound are kept per host now")
+    }
+
+    /**
+     * 3.2.5: [sites], answers [key] kept per site (before 3.2.5, or in such a backup), wait for the
+     * engine's list ([adoptHosts]): the site's other hosts it holds an answer for keep theirs.
+     */
+    fun keepForAdoption(edit: android.content.SharedPreferences.Editor, key: String, sites: Set<String>) {
+        val have = sp.getStringSet("site_permissions_old_$key", emptySet())?.toSet() ?: emptySet()
+        edit.putStringSet("site_permissions_old_$key", have + sites)
+        edit.putBoolean("site_permissions_hosts_adopted", false)
+    }
+
+    /**
+     * 3.2.5: no answers kept per site are waiting for the engine's list ([adoptHosts]): until then
+     * what the engine keeps isn't changed (SiteNotifications.keepInStep), so that no Allow it holds
+     * for a host is lost before that host has it here too.
+     */
+    val hostsAdopted: Boolean get() = sp.getBoolean("site_permissions_hosts_adopted", false)
+
+    /**
+     * 3.2.5: once after the switch to hosts (or a backup from before it): every host the engine
+     * holds an answer for ([held]: its permission, value and host), or an open tab shows ([seen]),
+     * whose site had an answer kept, keeps it (web.whatsapp.com's notifications, kept as
+     * whatsapp.com before). An Allow from what the engine holds as allowed, a Block from what it
+     * holds as blocked; one the host has the other way round already stays.
+     */
+    fun adoptHosts(held: List<Triple<Int, Int, String>>, seen: Collection<String>) {
+        toHostsOnce()
+        if (hostsAdopted) return
+        fun heldAs(permission: Int, value: Int) = held.filter { it.first == permission && it.second == value }.map { it.third }
+        val allow = org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+        val deny = org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+        val notify = org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION
+        val where = org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION
+        val sound = org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE
+        // Each kept answer, the engine's answers it comes from, and the answer the other way round.
+        val sources = listOf(
+            Triple(NOTIFY_ALLOW, heldAs(notify, allow), NOTIFY_BLOCK), Triple(NOTIFY_BLOCK, heldAs(notify, deny), NOTIFY_ALLOW),
+            Triple(LOCATION_ALLOW, heldAs(where, allow), LOCATION_BLOCK), Triple(LOCATION_BLOCK, heldAs(where, deny), LOCATION_ALLOW),
+            Triple(AUTOPLAY, heldAs(sound, allow), null),
+        )
+        var added = 0
+        sp.edit {
+            for ((key, fromEngine, opposite) in sources) {
+                val old = sp.getStringSet("site_permissions_old_$key", emptySet())?.toSet() ?: emptySet()
+                val have = set(key)
+                val other = opposite?.let { set(it) }.orEmpty()
+                val add = PermissionRules.adoptedHosts(old, fromEngine + seen) - have - other
+                if (add.isNotEmpty()) putStringSet(key, have + add)
+                added += add.size
+                remove("site_permissions_old_$key")
+            }
+            putBoolean("site_permissions_hosts_adopted", true)
+        }
+        if (added > 0) L.d("Site settings: $added more host${if (added == 1) "" else "s"} kept the answer of their site")
     }
 
     private fun set(key: String): Set<String> {
@@ -264,14 +323,23 @@ object SiteSettings {
     /** Sites with anything saved, for the list in Settings (never what incognito tabs chose). */
     fun sites(): List<String> =
         (
-            KEYS.flatMap { set(it) } + set(TEXT_SCALE).map { it.substringBefore('=') } + set(LITE_LEVELS).map { it.substringBefore('=') } +
+            // 3.2.5: hosts' own answers under their site, so a site is listed once (not also as www.).
+            KEYS.flatMap { key -> set(key).map { if (key in BY_HOST) UrlUtils.siteOfHost(it) else it } } +
+                set(TEXT_SCALE).map { it.substringBefore('=') } + set(LITE_LEVELS).map { it.substringBefore('=') } +
                 AdBlock.overrides().keys
             ).toSortedSet().toList()
+
+    /** 3.2.5: the hosts of [site] with an answer of their own (sound, location, notifications), in order. */
+    fun hostsOf(site: String): List<String> =
+        BY_HOST.flatMap { set(it) }.filter { UrlUtils.siteOfHost(it) == site }.distinct().sorted()
+
+    /** 3.2.5: [site] and its hosts with answers of their own: what resetting the site covers. */
+    fun keysOf(site: String): List<String> = (listOf(site) + hostsOf(site)).distinct()
 
     /** Whether [site] has anything set; [incognito]: as incognito tabs see it. */
     fun hasSettings(site: String, incognito: Boolean = false): Boolean =
         if (!incognito) {
-            site in sites()
+            site in sites() || BY_HOST.any { site in set(it) }
         } else {
             SWITCHES.any { isOn(it, site, true) } || location(site, true) != Location.ASK ||
                 textScale(site, true) != null || AdBlock.overrideFor(site) != null || liteLevel(site) != null

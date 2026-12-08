@@ -309,12 +309,37 @@ object SiteNotifications : WebNotificationDelegate {
             syncQueued = false
             try {
                 Engine.storage.allPermissions.accept(
-                    { keepInStep(it) },
-                    { e -> L.w("Couldn't read what the engine remembers of sites", e) },
+                    { perms ->
+                        adopt(perms)
+                        keepInStep(perms)
+                    },
+                    { e ->
+                        L.w("Couldn't read what the engine remembers of sites", e)
+                        adopt(null)
+                    },
                 )
             } catch (e: Exception) {
                 L.w("Couldn't read what the engine remembers of sites", e)
+                adopt(null)
             }
+        }
+    }
+
+    /**
+     * 3.2.5: before anything the engine keeps is changed, the hosts it holds an answer for (and the
+     * open tabs' hosts) keep the answer their site had before answers were kept per host
+     * (SiteSettings.adoptHosts). Without the engine's list, with the tabs' alone.
+     */
+    private fun adopt(perms: List<ContentPermission>?) {
+        if (SiteSettings.hostsAdopted) return
+        try {
+            val held = perms.orEmpty().filter { !it.privateMode }.mapNotNull { p ->
+                NotificationRules.hostOf(p.uri)?.let { Triple(p.permission, p.value, it) }
+            }
+            val seen = TabManager.tabs.filter { !it.incognito }.mapNotNull { NotificationRules.hostOf(it.url) }
+            SiteSettings.adoptHosts(held, seen)
+        } catch (e: Exception) {
+            L.w("Couldn't keep the sites' answers for their hosts", e)
         }
     }
 
@@ -332,6 +357,9 @@ object SiteNotifications : WebNotificationDelegate {
      * calling tab's page was given just for itself (TabDelegates), left until that page goes.
      */
     fun keepInStep(perms: List<ContentPermission>?, answeredOnce: String? = null) {
+        // 3.2.5: not before the hosts have their site's old answers (adopt): an Allow the engine
+        // holds for a host would otherwise be reset before it is kept here.
+        if (!SiteSettings.hostsAdopted) return
         for (p in perms ?: return) {
             val host = NotificationRules.hostOf(p.uri) ?: continue
             val wanted = when (p.permission) {

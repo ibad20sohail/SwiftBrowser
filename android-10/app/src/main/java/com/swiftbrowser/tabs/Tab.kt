@@ -150,6 +150,9 @@ class Tab(
      */
     var askingAppAt = 0L
 
+    /** 3.2.5: when a link to another app without a tap was last offered in a message (NavPolicy.appLink), 0 for never. */
+    var appOfferAt = 0L
+
     var mediaSession: MediaSession? = null
     var playing = false
 
@@ -273,7 +276,8 @@ interface BrowserUi {
     fun onContextMenu(tab: Tab, element: GeckoSession.ContentDelegate.ContextElement)
     fun onExternalResponse(tab: Tab, response: WebResponse)
     fun onBlocked(tab: Tab, url: String, popup: Boolean)
-    fun onExternalApp(tab: Tab, url: String)
+    /** [offer] (3.2.5): followed without a tap: only offered in a message, opened if the user taps it. */
+    fun onExternalApp(tab: Tab, url: String, offer: Boolean = false)
     fun onTabCrashed(tab: Tab)
     fun onPlayingChanged(tab: Tab)
     fun requestAndroidPermissions(permissions: Array<String>, callback: (Boolean) -> Unit)

@@ -3966,12 +3966,17 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
     }
 
-    override fun onExternalApp(tab: Tab, url: String) {
+    override fun onExternalApp(tab: Tab, url: String, offer: Boolean) {
         if (tab !== current) return
         // 3.2.5: who asks, by name; one question at a time (Tab.askingAppAt, SessionFactory drops others).
         val asker = UrlUtils.siteName(tab.url).ifEmpty { "This page" }
         // 2.9.2: magnet links are torrents, which Swift downloads itself.
         if (url.startsWith("magnet:", ignoreCase = true)) {
+            // 3.2.5: without a tap, only offered: the panel comes if the user taps the message.
+            if (offer) {
+                snack("$asker wanted to open a torrent", "Open") { if (tab === current) onExternalApp(tab, url) }
+                return
+            }
             tab.askingAppAt = System.currentTimeMillis()
             TorrentSheet.magnet(this, url, tab.incognito, from = asker, onClose = { tab.askingAppAt = 0L }) { torrentAdded() }
             return
@@ -3992,6 +3997,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
             ).inv()
         intent.clipData = null
+        // 3.2.5: an offer that can't be made good is no offer (no fallback page loads without a tap either).
+        if (offer && (UrlUtils.isLocalFile(intent.scheme) || packageManager.resolveActivity(intent, 0) == null)) return
         if (UrlUtils.isLocalFile(intent.scheme)) {
             L.w("A page's link to an app pointed at a file on the phone: not opened")
             val fallback = intent.getStringExtra("browser_fallback_url")
@@ -4006,6 +4013,17 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             return
         }
         val app = resolved.loadLabel(packageManager)
+        // 3.2.5: followed without a tap: a message the user may tap (it goes by itself); never opened without it.
+        if (offer) {
+            snack("$asker wanted to open $app", "Open") {
+                try {
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    snack("Couldn't open the app")
+                }
+            }
+            return
+        }
         tab.askingAppAt = System.currentTimeMillis()
         MaterialAlertDialogBuilder(this)
             .setTitle("Open in $app?")

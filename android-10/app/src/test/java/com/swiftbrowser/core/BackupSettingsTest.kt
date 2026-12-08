@@ -114,4 +114,16 @@ class BackupSettingsTest {
             assertFalse(key, BackupSettings.staysBehind(key, "3.0.13"))
         }
     }
+
+    @Test
+    fun answersKeptPerSiteInAnOlderBackupBecomeHosts() {
+        for (key in listOf("site_autoplay", "site_location_allow", "site_location_block", "site_notifications_allow", "site_notifications_block")) {
+            assertTrue(key, BackupSettings.sitesToHosts(key, "3.2.4"))
+            assertTrue(key, BackupSettings.sitesToHosts(key, ""))
+            assertFalse(key, BackupSettings.sitesToHosts(key, "3.2.5"))
+            assertFalse(key, BackupSettings.sitesToHosts(key, "3.3.0"))
+        }
+        // Settings kept per site stay as they are.
+        assertFalse(BackupSettings.sitesToHosts("site_desktop", "3.2.4"))
+    }
 }

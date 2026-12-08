@@ -755,7 +755,21 @@ class CustomTabActivity : AppCompatActivity() {
         val backToCaller = caller != null && resolved?.activityInfo?.packageName == caller
         // 3.2.5: after a tap at every level, and one question at a time.
         if (!CustomTabRules.mayAskForApp(tapped, backToCaller, askingApp)) {
-            L.d("Small window: a page's link to an app ${if (askingApp) "while it already asks" else "without a tap"}: ignored")
+            val now = SystemClock.elapsedRealtime()
+            // 3.2.5: without a tap, offered in a message the user may tap (at most one every few
+            // seconds); never opened without it. Nothing while the window already asks.
+            if (askingApp || resolved == null || (appOfferAt != 0L && now - appOfferAt < 6_000)) {
+                L.d("Small window: a page's link to an app ${if (askingApp) "while it already asks" else "without a tap"}: ignored")
+                return
+            }
+            appOfferAt = now
+            say("${UrlUtils.siteName(page.url).ifEmpty { "This page" }} wanted to open ${resolved.loadLabel(packageManager)}", "Open") {
+                try {
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    say("Couldn't open the app")
+                }
+            }
             return
         }
         val fallback = try {
@@ -790,6 +804,9 @@ class CustomTabActivity : AppCompatActivity() {
 
     /** 3.2.5: a page's question to open another app is on screen; others meanwhile are dropped. */
     private var askingApp = false
+
+    /** 3.2.5: when a link to another app without a tap was last offered (elapsedRealtime), 0 for never. */
+    private var appOfferAt = 0L
 
     // ------------------------------------------------------------------ the engine's reports
 

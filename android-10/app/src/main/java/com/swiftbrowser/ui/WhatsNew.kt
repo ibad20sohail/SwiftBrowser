@@ -24,6 +24,12 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.2.3 (versionCode 40).
+        Item(R.drawable.ic_vpn, "VPN and Ad blocker on the new tab page", "Two buttons under AI Mode and Incognito: the VPN turns on at its fastest location with one tap, and Ad blocker opens its levels. Ad blocking starts at Balanced.", version = 40),
+        Item(R.drawable.ic_more, "An even shorter menu", "The ⋮ menu has only what you use on a page; on the new tab page, only what works there. Lite mode is in Settings, and Delete browsing data in History. Desktop site switches without closing the menu.", version = 40),
+        Item(R.drawable.ic_history, "Recent tabs on their own screen", "Recent tabs opens like History and Downloads, with search.", version = 40),
+        Item(R.drawable.ic_tab, "Tabs", "Closing your last tab leaves the tab grid empty instead of opening a new tab. Sideways, the tab grid shows more tabs in a row.", version = 40),
+        Item(R.drawable.ic_palette, "A calmer look", "The new logo everywhere, one style of icons, messages that stand out from the page, thinner progress lines, softer letter shortcuts, choices that wrap instead of running off the screen, and Settings that keeps your place.", version = 40),
         // 3.2.2 (versionCode 39).
         Item(R.drawable.ic_ai_mode, "AI Mode on the new tab page", "The button under the search box opens Google's AI Mode, as Chrome's does. Bookmarks are in the ⋮ menu.", version = 39),
         Item(R.drawable.ic_more, "A shorter menu", "The ⋮ menu keeps what you use most. Dark mode, Full screen, Save offline, QR codes, Sleep timer and Quit are under More tools.", version = 39),

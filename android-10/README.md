@@ -10,11 +10,11 @@ phone is.
 
 ## Download
 
-Swift 3.2.2 for Android 10 and newer comes in two files:
+Swift 3.2.3 for Android 10 and newer comes in two files:
 
-- **[Swift-Android10-64bit-3.2.2.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.2-android10/Swift-Android10-64bit-3.2.2.apk)**
+- **[Swift-Android10-64bit-3.2.3.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.3-android10/Swift-Android10-64bit-3.2.3.apk)**
   (64-bit ARM, about 209 MB): for almost every Android 10 phone.
-- **[Swift-Android10-3.2.2.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.2-android10/Swift-Android10-3.2.2.apk)**
+- **[Swift-Android10-3.2.3.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.3-android10/Swift-Android10-3.2.3.apk)**
   (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
 
 Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift
@@ -43,7 +43,8 @@ updates itself (Settings → About Swift → Check for updates) with the release
 - **Search**: Google, DuckDuckGo, Bing, Startpage or a search engine of your own, with suggestions
   and its logo in the address bar.
 - **New tab page** as Chrome's: the logo, a big search box (with voice search and QR codes) that
-  slides into the address bar, AI Mode (Google's) and Incognito buttons, a card with one row of up to 15
+  slides into the address bar, AI Mode (Google's) and Incognito buttons, a VPN switch and an Ad
+  blocker button, a card with one row of up to 15
   shortcuts you can arrange, what you left half-way, and the news, in the order you choose
   and over a soft gradient or a picture of your own, with a slider for how clear the picture is. The picture or gradient runs behind a see-through address bar, and the text and buttons on it take whichever colour reads.
   Colours can be taken from that picture. Once you scroll past the search box it moves up into the
@@ -56,10 +57,10 @@ updates itself (Settings → About Swift → Check for updates) with the release
   you got. Hold a card to remove it.
 - **Menu (⋮)** as Chrome's: it grows out of the three dots, with Back, Forward, Bookmark,
   Download and Refresh across the top, then Chrome's rows (New tab, New Incognito tab, History,
-  Delete browsing data, Site controls, Downloads, Bookmarks, Recent tabs, Zoom, Share, Find in
-  page, Translate, Listen to this page, Reading mode, Add to Home screen, Desktop site), Swift's
-  own Ad blocking, Lite mode and VPN, and **More tools**: Dark mode, Full screen, Save offline, Hide
-  an ad, the page's QR code, Scan a QR code, Playback speed, Sleep timer, Close all tabs and Quit.
+  Site controls, Downloads, Bookmarks, Recent tabs, Zoom, Share, Find in page, Translate, Reading
+  mode, Desktop site), **More tools** (Dark mode, Full screen, Save offline, Hide an ad, the page's
+  QR code, Scan a QR code, Playback speed, Sleep timer, Close all tabs and Quit) and Settings. On
+  the new tab page it shows only what works there.
 - **Default browser** (Settings → Browsing & tabs): make Swift the browser that opens your links.
   Apps that ask for it get **a small Swift window over them** for a link, with Open in Swift, and
   text you select in other apps has **Search with Swift**.
@@ -97,8 +98,8 @@ updates itself (Settings → About Swift → Check for updates) with the release
 - **Pin** a tab (it comes first and stays when you close all), **mute** a tab playing sound, and
   **keep a tab loaded** so it's never unloaded to save memory.
 - **Search** your tabs. Tabs not opened for a while wait under **Inactive tabs**.
-- **Undo** a closed tab or group, or Close all tabs. **Recent tabs** keeps the last 50 closed tabs
-  with their back history.
+- **Undo** a closed tab or group, or Close all tabs. **Recent tabs** (its own screen, like History) keeps the last
+  50 closed tabs with their back history.
 - Swipe sideways on the address bar to change tab. Hold the tab button for New tab, New incognito
   tab, Close this tab and Recent tabs.
 - **How many tabs stay ready to open instantly** is your choice (1 to 10; to start with 2 on a

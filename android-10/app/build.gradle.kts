@@ -27,8 +27,8 @@ android {
         minSdk = 29
         // 36: every screen is laid out behind Android's bars (EdgeToEdge).
         targetSdk = 36
-        versionCode = 39
-        versionName = "3.2.2"
+        versionCode = 40
+        versionName = "3.2.3"
     }
 
     flavorDimensions += "abi"

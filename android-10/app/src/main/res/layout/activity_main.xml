@@ -349,12 +349,12 @@
             </FrameLayout>
 
             <!-- 3.2.1: as in Chrome, the hairline is just outside the bar, on the page's side of it, and
-                 the loading line (2 dp) beyond the hairline. They lie over the page's edge and move with
-                 the bar (MainActivity.placeBarEdge). -->
+                 the loading line beyond the hairline. They lie over the page's edge and move with
+                 the bar (MainActivity.placeBarEdge). 3.2.3: the loading line 1 dp, half as thick as it was. -->
             <FrameLayout
                 android:id="@+id/bar_edge"
                 android:layout_width="match_parent"
-                android:layout_height="3dp"
+                android:layout_height="2dp"
                 android:layout_gravity="top"
                 android:layout_marginTop="@dimen/toolbar_height">
 
@@ -370,7 +370,7 @@
                     android:id="@+id/progress"
                     style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
-                    android:layout_height="2dp"
+                    android:layout_height="1dp"
                     android:layout_gravity="bottom"
                     android:max="1000"
                     android:progressTint="?attr/colorPrimary"

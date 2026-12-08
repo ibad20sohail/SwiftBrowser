@@ -82,6 +82,14 @@ object Palette {
         R.color.home_card_bg, R.color.pill_bg, R.color.menu_button_bg, R.color.suggest_bg, R.color.suggest_card_bg,
     )
 
+    /**
+     * 3.2.3: the reversed colours of short messages: the background follows yours (a tint of it, see
+     * [lightRoles] and [darkRoles]), the action the accent of the other look. Only asked for by id
+     * (Messages): never swapped by value, as their stock values are also other colours' (the dark
+     * look's light message is its text colour).
+     */
+    private val MESSAGE_ROLES = intArrayOf(R.color.message_bg, R.color.message_action)
+
     private var built = false
     private val light = HashMap<Int, Int>()
     private val dark = HashMap<Int, Int>()
@@ -182,10 +190,14 @@ object Palette {
         fill(dark, accentRoles(night, accent, true, textBackgrounds(night, darkBg).takeIf { accent == Accent.CUSTOM || prefs.darkBg == CUSTOM }))
         lightBg?.let { fill(light, it) }
         darkBg?.let { fill(dark, it) }
+        // 3.2.3: a message's action is in the other look's accent (Material's inverse primary), yours included.
+        light[R.color.accent]?.let { dark[R.color.message_action] = it }
+        dark[R.color.accent]?.let { light[R.color.message_action] = it }
         // What XML layouts and the theme's own colours become.
         for ((map, swap, c) in listOf(Triple(light, lightSwap, day), Triple(dark, darkSwap, night))) {
             val accentSwap = if (swap === lightSwap) lightAccentSwap else darkAccentSwap
             for ((res, value) in map) {
+                if (res in MESSAGE_ROLES) continue
                 val original = c.getColor(res)
                 if (original == value) continue
                 swap[original] = value
@@ -293,6 +305,8 @@ object Palette {
             R.color.home_card_bg to s, R.color.suggest_card_bg to s, R.color.suggest_bg to shade(0.045),
             R.color.menu_button_bg to shade(0.062), R.color.pill_bg to shade(0.085),
             R.color.text_secondary to Contrast.readable(secondary, listOf(s, shade(0.062)), Contrast.TEXT, Color.BLACK),
+            // 3.2.3: a short message, reversed: a deep shade of your background (Material's inverse surface is a tone 20 of it).
+            R.color.message_bg to shade(0.8),
         )
     }
 
@@ -321,6 +335,8 @@ object Palette {
             R.color.home_card_bg to card, R.color.suggest_card_bg to card, R.color.suggest_bg to s,
             R.color.menu_button_bg to thumb, R.color.pill_bg to surface,
             R.color.text_secondary to Contrast.readable(secondary, listOf(s, surface), Contrast.TEXT, Color.WHITE),
+            // 3.2.3: a short message, reversed: a pale tint of your background (Material's inverse surface is a tone 90 of it).
+            R.color.message_bg to lift(0.88),
         )
     }
 

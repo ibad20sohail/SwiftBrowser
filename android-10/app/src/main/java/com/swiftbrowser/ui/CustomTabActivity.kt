@@ -529,7 +529,8 @@ class CustomTabActivity : AppCompatActivity() {
                 View(this@CustomTabActivity).apply { setBackgroundColor(c.line) },
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1).coerceAtMost(2), Gravity.BOTTOM),
             )
-            addView(progress, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.BOTTOM))
+            // 3.2.3: as thin as the address bar's loading line (1 dp; it was 3).
+            addView(progress, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1), Gravity.BOTTOM))
         }
         gecko = SwiftGeckoView(this)
         return LinearLayout(this).apply {

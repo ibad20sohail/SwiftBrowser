@@ -20,4 +20,8 @@
     <color name="m3_outline">#FF8E918F</color>
     <color name="m3_outline_variant">#FF444746</color>
     <color name="m3_pill">#FF2D2F31</color>
+    <!-- 3.2.3: short messages reversed: a light message, the action in the light look's accent. -->
+    <color name="m3_inverse_surface">#FFE3E3E3</color>
+    <color name="m3_inverse_on_surface">#FF303030</color>
+    <color name="m3_inverse_primary">#FF0B57D0</color>
 </resources>

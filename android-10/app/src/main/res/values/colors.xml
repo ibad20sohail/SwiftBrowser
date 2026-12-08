@@ -99,6 +99,10 @@
     <color name="suggest_bg">@color/m3_surface_container</color>
     <color name="suggest_card_bg">@color/m3_surface</color>
     <color name="pill_bg">@color/m3_pill</color>
+    <!-- 3.2.3: short messages (Messages) in reversed colours, as Chrome's snackbars: dark here, light in the dark look. -->
+    <color name="message_bg">@color/m3_inverse_surface</color>
+    <color name="message_text">@color/m3_inverse_on_surface</color>
+    <color name="message_action">@color/m3_inverse_primary</color>
     <!-- 3.2.1: the two colours of the logo's circle (Ui.logo, splash_logo): blue here, the phone's accent from Android 12 (values-v31). -->
     <color name="logo_start">#FF5A97FF</color>
     <color name="logo_end">#FF1542C2</color>

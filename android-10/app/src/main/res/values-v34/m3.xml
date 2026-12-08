@@ -21,4 +21,9 @@
     <color name="m3_outline">@android:color/system_outline_light</color>
     <color name="m3_outline_variant">@android:color/system_outline_variant_light</color>
     <color name="m3_pill">@android:color/system_surface_dim_light</color>
+    <!-- 3.2.3: Android has no inverse roles of its own (none in API 34-37's public colours): Material's
+         library takes the other look's, as here. -->
+    <color name="m3_inverse_surface">@android:color/system_surface_dark</color>
+    <color name="m3_inverse_on_surface">@android:color/system_on_surface_dark</color>
+    <color name="m3_inverse_primary">@android:color/system_primary_dark</color>
 </resources>

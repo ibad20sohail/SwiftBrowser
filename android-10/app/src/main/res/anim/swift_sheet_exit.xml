@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A sheet closing (Motion.SHEET_OUT). -->
+<!-- A sheet closing (Motion.SHEET_OUT). 3.2.3: in the ⋮ menu's time and curve (ChromeMenu: 150 ms,
+     Motion.exit), sinking a little less than it rose. -->
 <set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="200"
+    android:duration="150"
     android:interpolator="@interpolator/swift_exit"
     android:shareInterpolator="true">
     <translate
         android:fromYDelta="0"
-        android:toYDelta="20%p" />
+        android:toYDelta="10%p" />
     <alpha
         android:fromAlpha="1"
         android:toAlpha="0" />

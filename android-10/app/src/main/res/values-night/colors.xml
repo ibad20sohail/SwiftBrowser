@@ -89,4 +89,8 @@
     <color name="suggest_bg">@color/m3_surface_container_high</color>
     <color name="suggest_card_bg">@color/m3_surface_container_low</color>
     <color name="pill_bg">@color/m3_pill</color>
+    <!-- 3.2.3: short messages (Messages) in reversed colours: light in the dark look (see values/colors.xml). -->
+    <color name="message_bg">@color/m3_inverse_surface</color>
+    <color name="message_text">@color/m3_inverse_on_surface</color>
+    <color name="message_action">@color/m3_inverse_primary</color>
 </resources>

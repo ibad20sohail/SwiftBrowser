@@ -160,19 +160,20 @@ object Messages {
     }
 
     /**
-     * 3.0.3: the message's colours from Swift's own (the mode's, your chosen ones included): in light
-     * mode the sheets' surface with a thin outline, in dark mode the raised surface; the text and the
-     * action as everywhere else. It was a fixed charcoal in both modes.
+     * 3.0.3: the message's colours from Swift's own (the mode's, your chosen ones included). 3.2.3: in
+     * reversed colours, as Chrome's snackbars (Material 3's inverse surface): a dark message in the
+     * light look and a light one in the dark look, the action in the other look's accent. It was the
+     * page's own surface, grey on grey, easy to miss.
      */
-    private class Colours(val bg: Int, val fg: Int, val accent: Int, val stroke: Int?)
+    private class Colours(val bg: Int, val fg: Int, val accent: Int)
 
     private fun colours(ctx: Context): Colours {
         val night = Palette.isNight(ctx) || (ctx as? DarkScreen)?.darkMessages == true
-        return if (night) {
-            Colours(Palette.colorFor(ctx, true, R.color.surface_alt), Palette.colorFor(ctx, true, R.color.text_primary), Palette.colorFor(ctx, true, Looks.accent.primary), null)
-        } else {
-            Colours(Palette.colorFor(ctx, false, R.color.sheet_bg), Palette.colorFor(ctx, false, R.color.text_primary), Palette.colorFor(ctx, false, Looks.accent.primary), Palette.colorFor(ctx, false, R.color.outline))
-        }
+        return Colours(
+            Palette.colorFor(ctx, night, R.color.message_bg),
+            Palette.colorFor(ctx, night, R.color.message_text),
+            Palette.colorFor(ctx, night, R.color.message_action),
+        )
     }
 
     @SuppressLint("ViewConstructor")
@@ -199,7 +200,7 @@ object Messages {
             val c = colours(ctx)
             val fg = c.fg
             val accent = c.accent
-            background = Ui.shape(ctx, c.bg, Ui.R_MEDIUM, c.stroke)
+            background = Ui.shape(ctx, c.bg, Ui.R_MEDIUM)
             elevation = Ui.dpf(ctx, 6f)
             clipToOutline = true
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -247,7 +248,8 @@ object Messages {
                 pivotX = 0f
                 visibility = if (action != null && duration > 0) View.VISIBLE else View.GONE
             }
-            addView(line, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(ctx, 3), Gravity.BOTTOM))
+            // 3.2.3: 2 dp (it was 3): a quiet timer, not a bar.
+            addView(line, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(ctx, 2), Gravity.BOTTOM))
         }
 
         fun setProgress(fraction: Float?) {

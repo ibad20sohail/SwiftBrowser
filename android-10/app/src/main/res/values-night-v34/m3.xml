@@ -20,4 +20,8 @@
     <color name="m3_outline">@android:color/system_outline_dark</color>
     <color name="m3_outline_variant">@android:color/system_outline_variant_dark</color>
     <color name="m3_pill">@android:color/system_surface_container_high_dark</color>
+    <!-- 3.2.3: the reversed message: the light look's roles (see values-v34/m3.xml). -->
+    <color name="m3_inverse_surface">@android:color/system_surface_light</color>
+    <color name="m3_inverse_on_surface">@android:color/system_on_surface_light</color>
+    <color name="m3_inverse_primary">@android:color/system_primary_light</color>
 </resources>

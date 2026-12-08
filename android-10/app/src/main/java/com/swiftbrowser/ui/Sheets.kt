@@ -210,6 +210,9 @@ object Sheets {
             isSingleSelection = true
             isSelectionRequired = true
             chipSpacingHorizontal = ctx.dp(8)
+            // 3.2.3: lines that wrap are 8 dp apart too: each chip's own touch room (48 dp around its
+            // 40 dp) gives that gap, so none is added (Material's 8 more made it 16).
+            chipSpacingVertical = 0
             setPadding(ctx.dp(sideDp), 0, ctx.dp(sideDp), 0)
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
             val bg = ColorStateList(states, intArrayOf(Ui.accentContainer(ctx), ctx.color(R.color.surface_alt)))
@@ -250,17 +253,17 @@ object Sheets {
             }
         }
 
-    /** [chips] in one row that scrolls sideways when it doesn't fit (2.6: they wrapped onto two lines). */
+    /**
+     * [chips] for one choice, in a box whose first child is their ChipGroup (callers reach it there).
+     * 3.2.3: they wrap onto as many lines as they need, so every choice is in sight (one row that
+     * scrolled sideways hid the last ones at the screen's edge, such as Extreme).
+     */
     fun chipRow(ctx: Context, labels: List<String>, selected: Int, sideDp: Int = 24, onSelect: (Int) -> Unit): View =
-        android.widget.HorizontalScrollView(ctx).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            val group = chips(ctx, labels, selected, sideDp, onSelect).apply { isSingleLine = true }
-            addView(group)
-            // 3.0.4: chips fade out at the edge where more of them wait.
-            Ui.fadeEdges(this)
-            // The chosen one in sight from the start.
-            post { group.getChildAt(selected)?.let { scrollTo((it.left - ctx.dp(sideDp)).coerceAtLeast(0), 0) } }
+        android.widget.FrameLayout(ctx).apply {
+            addView(
+                chips(ctx, labels, selected, sideDp, onSelect),
+                android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
         }
 
     /** Text sizes a site can have of its own (as in Settings → Text size). */

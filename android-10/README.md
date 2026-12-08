@@ -10,11 +10,11 @@ phone is.
 
 ## Download
 
-Swift 3.2.4 for Android 10 and newer comes in two files:
+Swift 3.2.5 for Android 10 and newer comes in two files:
 
-- **[Swift-Android10-64bit-3.2.4.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.4-android10/Swift-Android10-64bit-3.2.4.apk)**
+- **[Swift-Android10-64bit-3.2.5.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.5-android10/Swift-Android10-64bit-3.2.5.apk)**
   (64-bit ARM, about 209 MB): for almost every Android 10 phone.
-- **[Swift-Android10-3.2.4.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.4-android10/Swift-Android10-3.2.4.apk)**
+- **[Swift-Android10-3.2.5.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.5-android10/Swift-Android10-3.2.5.apk)**
   (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
 
 Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift

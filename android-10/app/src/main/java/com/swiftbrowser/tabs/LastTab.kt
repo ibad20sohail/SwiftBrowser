@@ -35,4 +35,25 @@ object LastTab {
         hasTab -> Back.CLOSE_GRID
         else -> Back.LEAVE
     }
+
+    /**
+     * A tab was just selected or opened: whether the grid goes to show it. Only the grid shown for no
+     * tab ([forNoTab]) that is still [open] on one of its panes ([inPane]): a tab opened from outside
+     * it (a QR code, a page from Settings or Recent tabs) would otherwise stay hidden under it. The
+     * grid's own New tab and cards close it themselves; a new group shows its tabs instead.
+     */
+    fun closesGrid(forNoTab: Boolean, open: Boolean, inPane: Boolean): Boolean = forNoTab && open && inPane
+
+    /**
+     * At a start or a rebuild of the screen: whether a tab is shown first, before what Swift was
+     * opened for. Yes when there is one to show ([hasTab]). Otherwise a blank one would be made: not
+     * when the screen is rebuilt while no tab was open ([rebuiltWithNoTab]: the empty grid shows
+     * again), nor when what Swift was opened for opens a tab itself ([intentOpensTab]: a link, the New
+     * tab shortcut), which would leave an extra blank tab.
+     */
+    fun tabFirst(hasTab: Boolean, rebuiltWithNoTab: Boolean, intentOpensTab: Boolean): Boolean =
+        hasTab || (!rebuiltWithNoTab && !intentOpensTab)
+
+    /** The last tab closed as Swift is left (Back to the app that sent it, Quit): the empty grid comes without its motion. */
+    fun gridMoves(leaving: Boolean): Boolean = !leaving
 }

@@ -2,7 +2,9 @@ package com.swiftbrowser.tabs
 
 import com.swiftbrowser.tabs.LastTab.Back
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 3.2.3: what follows when the open tab closes, and Back on the tab grid (LastTab). */
@@ -44,5 +46,33 @@ class LastTabTest {
         assertEquals(Back.CLOSE_GRID, LastTab.back(inPane = true, hasTab = true))
         // With no tab open there is nothing to go back to: Swift goes to the background.
         assertEquals(Back.LEAVE, LastTab.back(inPane = true, hasTab = false))
+    }
+
+    @Test
+    fun aTabOpenedFromOutsideTheEmptyGridShowsOverIt() {
+        assertTrue(LastTab.closesGrid(forNoTab = true, open = true, inPane = true))
+        // The grid opened with tabs, or already gone (its own New tab or card closed it).
+        assertFalse(LastTab.closesGrid(forNoTab = false, open = true, inPane = true))
+        assertFalse(LastTab.closesGrid(forNoTab = true, open = false, inPane = true))
+        // A new tab group from the grid shows its tabs there.
+        assertFalse(LastTab.closesGrid(forNoTab = true, open = true, inPane = false))
+    }
+
+    @Test
+    fun noStrayBlankTabAtAStartOrARebuild() {
+        // A tab to show: always first.
+        for (rebuilt in listOf(false, true)) for (intent in listOf(false, true)) assertTrue(LastTab.tabFirst(true, rebuilt, intent))
+        // None saved, a plain start: one new tab, as ever.
+        assertTrue(LastTab.tabFirst(hasTab = false, rebuiltWithNoTab = false, intentOpensTab = false))
+        // Opened for a link or a new tab: only that one is made.
+        assertFalse(LastTab.tabFirst(hasTab = false, rebuiltWithNoTab = false, intentOpensTab = true))
+        // Rebuilt (a change of look) while no tab was open: the empty grid again.
+        assertFalse(LastTab.tabFirst(hasTab = false, rebuiltWithNoTab = true, intentOpensTab = false))
+    }
+
+    @Test
+    fun theEmptyGridDoesntMoveInWhileSwiftIsLeft() {
+        assertTrue(LastTab.gridMoves(leaving = false))
+        assertFalse(LastTab.gridMoves(leaving = true))
     }
 }

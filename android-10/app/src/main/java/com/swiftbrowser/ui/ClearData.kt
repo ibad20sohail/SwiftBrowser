@@ -331,9 +331,13 @@ object ClearData {
         val running = Downloads.activeCount()
         val go = {
             val what = choices.mapNotNull { n -> Clearing.What.entries.firstOrNull { it.name == n } }.toSet()
-            TabManager.closeTabs(TabManager.incognitoTabs())
-            // 3.0: and they don't come back in Recently closed either, as the hint says.
-            if (TABS in choices) TabManager.closeTabs(TabManager.profileTabs(), remember = false)
+            val closeTabs = {
+                TabManager.closeTabs(TabManager.incognitoTabs())
+                // 3.0: and they don't come back in Recently closed either, as the hint says.
+                if (TABS in choices) TabManager.closeTabs(TabManager.profileTabs(), remember = false)
+            }
+            // 3.2.3: Swift is going: no empty tab grid moving in should the last tab close.
+            (a as? MainActivity)?.closeAndLeave(closeTabs) ?: closeTabs()
             TabManager.flushSaves()
             val main = android.os.Handler(android.os.Looper.getMainLooper())
             val finish = {

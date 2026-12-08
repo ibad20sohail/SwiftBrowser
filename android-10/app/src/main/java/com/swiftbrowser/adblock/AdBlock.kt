@@ -19,11 +19,11 @@ enum class AdLevel(val key: String, val label: String, val summary: String) {
     ),
     BALANCED(
         "balanced", "Balanced",
-        "Blocks ads, trackers, harmful sites and pop-ups that open without a tap. Rarely breaks sites.",
+        "Blocks ads, trackers, harmful and fake login (phishing) sites, and pop-ups that open without a tap. Rarely breaks sites.",
     ),
     HIGH(
         "high", "High",
-        "Also blocks pop-ups and jumps to other sites, ads made for phones, ads laid over pages and fake login (phishing) sites.",
+        "Also blocks pop-ups and jumps to other sites, ads made for phones and ads laid over pages.",
     ),
     EXTREME(
         "extreme", "Extreme",
@@ -84,14 +84,18 @@ object AdBlock {
     private val BALANCED_LISTS = listOf(
         "user-filters", "ublock-filters", "ublock-badware", "ublock-privacy", "ublock-unbreak",
         "ublock-quick-fixes", "easylist", "easyprivacy", "plowe-0",
+        // 3.2.5: fake login (phishing) sites are blocked at the level most people keep, not only from
+        // High. push() sends the lists at every start and the bridge loads any it doesn't have yet,
+        // so it is on after the update without anyone doing anything.
+        "curben-phishing",
     )
     // Every list costs memory and filtering time on a 2 GB phone, so High sticks to ads, pop-ups and
-    // overlays, plus (2.2) the phishing list, so fake login pages are blocked at High too. Annoyance lists are only in Extreme.
+    // overlays. Annoyance lists are only in Extreme.
     // Swift for Android 10: no malware list "urlhaus-1" (uBO's own badware list stays): it was the
     // biggest list (112,000 rules, about 10 MB in memory), almost all links to Windows files
     // (.zip, .rar, .exe, .bat), of no use on a phone.
     private val HIGH_EXTRA = listOf(
-        "adguard-mobile", "adguard-popup-overlays", "adguard-mobile-app-banners", "curben-phishing",
+        "adguard-mobile", "adguard-popup-overlays", "adguard-mobile-app-banners",
     )
     private val EXTREME_EXTRA = listOf(
         "ublock-annoyances", "ublock-cookies-easylist", "fanboy-cookiemonster",

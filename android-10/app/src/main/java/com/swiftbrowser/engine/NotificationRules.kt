@@ -1,5 +1,6 @@
 package com.swiftbrowser.engine
 
+import com.swiftbrowser.core.PermissionRules
 import com.swiftbrowser.core.SiteSettings.Notifications
 import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.tabs.TabRules
@@ -46,15 +47,12 @@ object NotificationRules {
     fun androidId(tag: String): Int = tag.hashCode()
 
     /**
-     * The site a notification or a question is from: of the page's address ([source]) or, without
-     * one, of the origin the engine gives ("https://example.com", at times with "^…" after it).
-     * Null when it isn't a website's (a file's, an extension's): those never ask and never show.
+     * The host a notification or a question is from, which its choice is kept for: of the page's
+     * address ([source]) or, without one, of the origin the engine gives ("https://example.com", at
+     * times with "^…" after it). Null when it isn't a website's (a file's, an extension's): those
+     * never ask and never show. 3.2.5: the exact host, not the site (PermissionRules).
      */
-    fun siteOf(source: String?, origin: String? = null): String? {
-        val url = source?.takeIf { it.isNotBlank() } ?: origin?.substringBefore('^') ?: return null
-        if (!UrlUtils.isHttp(url)) return null
-        return UrlUtils.plainHost(url)?.let { UrlUtils.siteOfHost(it) }
-    }
+    fun hostOf(source: String?, origin: String? = null): String? = PermissionRules.hostOf(source, origin)
 
     /**
      * What a tap on a notification from [source] shows: the tab on that very page, else the tab

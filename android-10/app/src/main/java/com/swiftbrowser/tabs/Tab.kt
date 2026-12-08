@@ -144,6 +144,12 @@ class Tab(
     /** A pop-up allowed by NavPolicy may load exactly this address once without a second check. */
     var approvedUrl: String? = null
 
+    /**
+     * 3.2.5: when its page's question to open another app (or the torrent panel) went up
+     * (currentTimeMillis), 0 once it closed: further ones are dropped meanwhile (NavPolicy.mayAskForApp).
+     */
+    var askingAppAt = 0L
+
     var mediaSession: MediaSession? = null
     var playing = false
 

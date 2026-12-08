@@ -1,6 +1,5 @@
 package com.swiftbrowser.customtabs
 
-import com.swiftbrowser.adblock.AdLevel
 import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.ui.BarTones
 
@@ -60,10 +59,11 @@ object CustomTabRules {
 
     /**
      * Whether a page's link to another app (intent:, market:, tel:, mailto: and the like) may ask to
-     * open it. As in a tab: after a tap ([tapped]), or with ad blocking below High (at High a link
-     * followed without a tap is an ad's trick). And always when it leads back to the app the window is
-     * over ([backToCaller]): a sign-in that hands back to its app does so by itself, without a tap.
+     * open it. As in a tab (NavPolicy.mayAskForApp): 3.2.5: only after a tap ([tapped]) at every
+     * ad-blocking level (a link followed without one is a page's trick), never while the window
+     * already asks ([asking]). And when it leads back to the app the window is over ([backToCaller]):
+     * a sign-in that hands back to its app does so by itself, without a tap.
      */
-    fun mayAskForApp(tapped: Boolean, level: AdLevel, backToCaller: Boolean): Boolean =
-        tapped || level < AdLevel.HIGH || backToCaller
+    fun mayAskForApp(tapped: Boolean, backToCaller: Boolean, asking: Boolean = false): Boolean =
+        !asking && (tapped || backToCaller)
 }

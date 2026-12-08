@@ -1946,7 +1946,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val page = tab != null && !onHome && !tab.isBlank && query == null && !reader && !saved && !blocked
         val site = when {
             blocked -> "Page blocked · " + UrlUtils.siteName(AdBlock.blockedPageTarget(url))
-            reader -> "Reader view · ${tab?.title.orEmpty()}"
+            // 3.2.5: the article's site, not the title its page chose (that could name any site).
+            reader -> "Reader view" + UrlUtils.siteName(com.swiftbrowser.media.HelperRules.readerArticle(url)).let { if (it.isEmpty()) "" else " · $it" }
             saved -> "Saved page · " +
                 Uri.decode(url.orEmpty().substringAfterLast('/')).removeSuffix(".pdf")
             // While reading, just the site (the whole address shows when the bar is tapped).
@@ -3956,9 +3957,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override fun onExternalApp(tab: Tab, url: String) {
         if (tab !== current) return
+        // 3.2.5: who asks, by name; one question at a time (Tab.askingAppAt, SessionFactory drops others).
+        val asker = UrlUtils.siteName(tab.url).ifEmpty { "This page" }
         // 2.9.2: magnet links are torrents, which Swift downloads itself.
         if (url.startsWith("magnet:", ignoreCase = true)) {
-            TorrentSheet.magnet(this, url, tab.incognito) { torrentAdded() }
+            tab.askingAppAt = System.currentTimeMillis()
+            TorrentSheet.magnet(this, url, tab.incognito, from = asker, onClose = { tab.askingAppAt = 0L }) { torrentAdded() }
             return
         }
         val intent = try {
@@ -3991,9 +3995,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             return
         }
         val app = resolved.loadLabel(packageManager)
+        tab.askingAppAt = System.currentTimeMillis()
         MaterialAlertDialogBuilder(this)
             .setTitle("Open in $app?")
-            .setMessage("This page wants to open another app.")
+            .setMessage("$asker wants to open $app.")
             .setPositiveButton("Open") { _, _ ->
                 try {
                     startActivity(intent)
@@ -4002,6 +4007,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 }
             }
             .setNegativeButton("Stay here", null)
+            .setOnDismissListener { tab.askingAppAt = 0L }
             .showImmersive()
     }
 
@@ -4243,7 +4249,14 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (tab !== current) return
         // 3.2.1: in picture-in-picture's small window the bars stay away whatever the page does.
         if (PictureInPicture.onPageFullScreen(this, tab, fullScreen)) return
-        if (fullScreen) enterFullscreen(tab) else exitFullscreen()
+        if (fullScreen) {
+            enterFullscreen(tab)
+            // 3.2.5: each time, as Chrome does: whose page has the whole screen and how to leave, so
+            // a page can't pass off a fake address bar or screen of its own without notice.
+            snack("${UrlUtils.siteName(tab.url).ifEmpty { "This page" }} is full screen · Swipe or press Back to exit")
+        } else {
+            exitFullscreen()
+        }
     }
 
     /**

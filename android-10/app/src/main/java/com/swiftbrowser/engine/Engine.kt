@@ -140,6 +140,9 @@ object Engine {
         }
         // 3.2.1: notifications of the sites the user allowed.
         SiteNotifications.attach(app, runtime)
+        // 3.2.5: a location answered once in a tab closed since (or before Swift was closed) is forgotten
+        // now, and what the engine keeps follows Site settings from the start.
+        SiteNotifications.syncEngine()
         applyPerformancePrefs(prefs)
         // 3.0: the extensions' process started again if the engine gives up on it (see Helper).
         Helper.watchExtensionProcess(runtime)

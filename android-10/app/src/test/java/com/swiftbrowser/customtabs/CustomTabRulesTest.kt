@@ -1,6 +1,5 @@
 package com.swiftbrowser.customtabs
 
-import com.swiftbrowser.adblock.AdLevel
 import com.swiftbrowser.core.BackupSettings
 import com.swiftbrowser.customtabs.CustomTabRules.Mark
 import com.swiftbrowser.customtabs.CustomTabRules.Opens
@@ -112,20 +111,24 @@ class CustomTabRulesTest {
 
     @Test
     fun aTappedLinkMayAskForItsApp() {
-        for (level in AdLevel.entries) assertTrue(level.name, CustomTabRules.mayAskForApp(tapped = true, level = level, backToCaller = false))
+        assertTrue(CustomTabRules.mayAskForApp(tapped = true, backToCaller = false))
     }
 
     @Test
-    fun withoutATapOnlyBelowHigh() {
-        assertTrue(CustomTabRules.mayAskForApp(tapped = false, level = AdLevel.OFF, backToCaller = false))
-        assertTrue(CustomTabRules.mayAskForApp(tapped = false, level = AdLevel.BALANCED, backToCaller = false))
-        assertFalse(CustomTabRules.mayAskForApp(tapped = false, level = AdLevel.HIGH, backToCaller = false))
-        assertFalse(CustomTabRules.mayAskForApp(tapped = false, level = AdLevel.EXTREME, backToCaller = false))
+    fun withoutATapNeverAtAnyLevel() {
+        // 3.2.5: it was allowed below High.
+        assertFalse(CustomTabRules.mayAskForApp(tapped = false, backToCaller = false))
+    }
+
+    @Test
+    fun oneQuestionAtATime() {
+        assertFalse(CustomTabRules.mayAskForApp(tapped = true, backToCaller = false, asking = true))
+        assertFalse(CustomTabRules.mayAskForApp(tapped = false, backToCaller = true, asking = true))
     }
 
     @Test
     fun aSignInMayAlwaysHandBackToItsApp() {
-        for (level in AdLevel.entries) assertTrue(level.name, CustomTabRules.mayAskForApp(tapped = false, level = level, backToCaller = true))
+        assertTrue(CustomTabRules.mayAskForApp(tapped = false, backToCaller = true))
     }
 
     @Test

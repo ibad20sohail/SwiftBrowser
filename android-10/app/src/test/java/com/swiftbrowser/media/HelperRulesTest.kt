@@ -51,4 +51,16 @@ class HelperRulesTest {
         }
         assertFalse(HelperRules.allowed("something-new", Sender.READER))
     }
+
+    @Test
+    fun readerViewKnowsTheArticlesAddressFromItsOwn() {
+        assertEquals(
+            "https://news.example.com/a?b=1",
+            HelperRules.readerArticle(base + "reader/view.html?from=https%3A%2F%2Fnews.example.com%2Fa%3Fb%3D1#lq2x9"),
+        )
+        // An older reader page without it, or something other than a web address: none.
+        assertEquals(null, HelperRules.readerArticle(base + "reader/view.html#lq2x9"))
+        assertEquals(null, HelperRules.readerArticle(base + "reader/view.html?from=javascript%3Aalert(1)#x"))
+        assertEquals(null, HelperRules.readerArticle(null))
+    }
 }

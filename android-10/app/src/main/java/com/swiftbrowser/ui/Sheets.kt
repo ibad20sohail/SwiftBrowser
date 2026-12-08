@@ -1143,10 +1143,15 @@ object Sheets {
      * and its cookies and data. Opened from ⋮ (the settings button next to the page's name) and
      * from Settings → Privacy & storage → Site settings.
      */
-    fun siteSettings(ctx: Context, site: String, tab: Tab? = null, onChanged: (() -> Unit)? = null) {
+    fun siteSettings(ctx: Context, key: String, tab: Tab? = null, onChanged: (() -> Unit)? = null) {
         val col = column(ctx)
         lateinit var dialog: BottomSheetDialog
+        // 3.2.5: sound, location and notifications are kept per exact host (PermissionRules): the tab's
+        // own, or the one listed in Settings (www.example.com); the rest per site (example.com).
+        val site = UrlUtils.siteOfHost(key)
         val onThisSite = tab != null && UrlUtils.site(tab.url) == site
+        val host = (if (onThisSite && tab != null) com.swiftbrowser.core.PermissionRules.hostOf(tab.url) else null) ?: key
+        val onHost = if (host == site) "" else " on $host"
         // 3.0.1: from an incognito tab, the choices last only until incognito ends (SiteSettings).
         val incognito = tab?.incognito == true
         if (incognito) {
@@ -1160,8 +1165,8 @@ object Sheets {
             if (onThisSite && tab != null) TabManager.setDesktop(tab, on)
             onChanged?.invoke()
         })
-        col.addView(switchRow(ctx, R.drawable.ic_volume, "Sound can start by itself", "Videos may play with sound before you tap play", SiteSettings.autoplay(site, incognito)) { on ->
-            SiteSettings.setAutoplay(site, on, incognito)
+        col.addView(switchRow(ctx, R.drawable.ic_volume, "Sound can start by itself", "Videos$onHost may play with sound before you tap play", SiteSettings.autoplay(host, incognito)) { on ->
+            SiteSettings.setAutoplay(host, on, incognito)
             onChanged?.invoke()
         })
         col.addView(switchRow(ctx, R.drawable.ic_reader, "Open articles in reader view", "Pages with an article open as a clean read by themselves", SiteSettings.autoReader(site, incognito)) { on ->
@@ -1177,18 +1182,18 @@ object Sheets {
         })
         col.addView(label(ctx, "Text size", top = 12))
         col.addView(textSizeChips(ctx, site, tab, onChanged))
-        col.addView(label(ctx, "Location", top = 16))
+        col.addView(label(ctx, "Location$onHost", top = 16))
         val places = SiteSettings.Location.entries
-        col.addView(chips(ctx, places.map { it.label }, places.indexOf(SiteSettings.location(site, incognito))) { i ->
-            SiteSettings.setLocation(site, places[i], incognito)
+        col.addView(chips(ctx, places.map { it.label }, places.indexOf(SiteSettings.location(host, incognito))) { i ->
+            SiteSettings.setLocation(host, places[i], incognito)
             onChanged?.invoke()
         })
         // 3.2.1: whether the site may send notifications. Not from an incognito tab: those are always refused.
         if (!incognito) {
-            col.addView(label(ctx, "Notifications", top = 16))
+            col.addView(label(ctx, "Notifications$onHost", top = 16))
             val notify = SiteSettings.Notifications.entries
-            col.addView(chips(ctx, notify.map { it.label }, notify.indexOf(SiteSettings.notifications(site))) { i ->
-                SiteSettings.setNotifications(site, notify[i])
+            col.addView(chips(ctx, notify.map { it.label }, notify.indexOf(SiteSettings.notifications(host))) { i ->
+                SiteSettings.setNotifications(host, notify[i])
                 // Allowed here: Android's own permission for Swift's notifications, if it's missing.
                 if (notify[i] == SiteSettings.Notifications.ALLOW) (ctx as? android.app.Activity)?.let { com.swiftbrowser.engine.SiteNotifications.askAndroid(it) }
                 onChanged?.invoke()
@@ -1232,17 +1237,19 @@ object Sheets {
                 if (onThisSite && tab != null) TabManager.reload(tab)
             }
         })
-        if (SiteSettings.hasSettings(site, incognito)) {
+        // 3.2.5: the host's own answers go with the site's settings.
+        val keys = listOf(site, host).distinct()
+        if (keys.any { SiteSettings.hasSettings(it, incognito) }) {
             col.addView(row(ctx, R.drawable.ic_reset, "Reset this site's settings") {
                 dialog.dismiss()
                 val wasDesktop = SiteSettings.desktop(site, incognito)
-                val saved = SiteSettings.save(site, incognito)
-                SiteSettings.reset(site, incognito)
+                val saved = keys.map { SiteSettings.save(it, incognito) }
+                keys.forEach { SiteSettings.reset(it, incognito) }
                 if (onThisSite && tab != null && wasDesktop) TabManager.setDesktop(tab, false)
                 onChanged?.invoke()
                 (ctx as? android.app.Activity)?.let { a ->
                     Messages.show(a, "$site's settings reset", "Undo") {
-                        SiteSettings.restore(saved, incognito)
+                        saved.forEach { SiteSettings.restore(it, incognito) }
                         if (onThisSite && tab != null && wasDesktop) TabManager.setDesktop(tab, true)
                         onChanged?.invoke()
                     }

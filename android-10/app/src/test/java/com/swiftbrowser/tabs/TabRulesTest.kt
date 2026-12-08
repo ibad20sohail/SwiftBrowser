@@ -281,4 +281,40 @@ class TabRulesTest {
         assertTrue(change.onAddress())
         assertFalse(change.onAddress())
     }
+
+    /** 3.2.5: the address as the engine reports it, the way SessionFactory.onLocationChange takes it. */
+    private fun shown(start: String, reports: List<Pair<String, Boolean>>): String {
+        var url = start
+        for ((reported, loading) in reports) if (!TabRules.keepsAddress(url, reported, loading)) url = reported
+        return url
+    }
+
+    @Test
+    fun aPagesPopUpShowsNoAddressBeforeItsPageIsThere() {
+        val start = TabRules.openingAddress("https://accounts.google.com/", byPage = true)
+        assertEquals("about:blank", start)
+        // The opener stops the load and writes a fake sign-in into the blank window: it stays blank.
+        assertEquals("about:blank", shown(start, listOf("about:blank" to true)))
+        assertEquals("about:blank", shown(start, listOf("about:blank" to true, "about:blank" to false)))
+        // The real page arrives: its address shows.
+        assertEquals("https://accounts.google.com/", shown(start, listOf("about:blank" to true, "https://accounts.google.com/" to true)))
+    }
+
+    @Test
+    fun aPopUpStoppedAfterItsFirstPageKeepsThatPage() {
+        val start = TabRules.openingAddress("https://b.example/", byPage = true)
+        // Its first page came, then another load was stopped before it showed anything.
+        assertEquals("https://a.example/", shown(start, listOf("https://a.example/" to true, "about:blank" to true)))
+    }
+
+    @Test
+    fun swiftsOwnLoadsShowTheirAddressWhileLoading() {
+        // An extension's page, and an address the user typed (or a restore): kept over the engine's blank page.
+        assertEquals("moz-extension://1/dashboard.html", TabRules.openingAddress("moz-extension://1/dashboard.html", byPage = false))
+        assertTrue(TabRules.keepsAddress("https://example.com/", "about:blank", loading = true))
+        // Not once the load is over (a page that really is blank), nor for a tab without an address.
+        assertFalse(TabRules.keepsAddress("https://example.com/", "about:blank", loading = false))
+        assertFalse(TabRules.keepsAddress("about:blank", "about:blank", loading = true))
+        assertFalse(TabRules.keepsAddress("https://example.com/", "https://other.example/", loading = true))
+    }
 }

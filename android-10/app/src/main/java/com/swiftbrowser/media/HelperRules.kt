@@ -56,4 +56,21 @@ object HelperRules {
         Sender.READER -> type in READ_ALOUD || type in FROM_READER
         Sender.OTHER -> false
     }
+
+    /**
+     * 3.2.5: the web address of the article reader view at [readerUrl] shows, or null (an older reader
+     * page, or none). The helper writes it into the reader page's address ("?from=", background.js)
+     * from the address the engine gave the page it read, so the address bar can name the site rather
+     * than the title the page chose for itself.
+     */
+    fun readerArticle(readerUrl: String?): String? {
+        val from = readerUrl?.substringBefore('#')?.substringAfter("?from=", "")?.substringBefore('&')
+        if (from.isNullOrEmpty()) return null
+        val url = try {
+            java.net.URLDecoder.decode(from, "UTF-8")
+        } catch (_: Exception) {
+            return null
+        }
+        return url.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+    }
 }

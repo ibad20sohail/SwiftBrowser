@@ -42,26 +42,33 @@ object TorrentSheet {
      * A magnet link: its file list is asked for first (not while Swift's VPN is on). 3.0: only after
      * a tap on "Look up the files" (asking announces the phone's address to the people sharing it,
      * and a page could open this panel without a tap). [incognito]: from an incognito tab, which the
-     * panel warns about: torrents are kept like other downloads.
+     * panel warns about: torrents are kept like other downloads. 3.2.5: [from], the site whose page
+     * sent the link, is named; [onClose] runs once the panel is gone (or wasn't shown).
      */
-    fun magnet(a: Activity, link: String, incognito: Boolean = false, added: ((Downloads.Item) -> Unit)? = null) {
+    fun magnet(
+        a: Activity, link: String, incognito: Boolean = false, from: String? = null, onClose: (() -> Unit)? = null,
+        added: ((Downloads.Item) -> Unit)? = null,
+    ) {
         val hash = TorrentFiles.magnetHash(link)
         if (hash == null) {
             Messages.show(a, "This magnet link isn't valid")
+            onClose?.invoke()
             return
         }
         Downloads.findTorrent(hash)?.let {
             already(a)
+            onClose?.invoke()
             return
         }
         val col = Sheets.column(a)
-        val head = Head(a, TorrentFiles.magnetName(link) ?: "Torrent", "Torrent from a magnet link")
+        val head = Head(a, TorrentFiles.magnetName(link) ?: "Torrent", if (from != null) "Magnet link from $from" else "Torrent from a magnet link")
         col.addView(head.view)
         val body = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         col.addView(body)
         val dialog = Sheets.sheet(a, col)
         if (incognito) body.addView(incognitoWarning(a))
         if (Torrents.blockReason() == Torrents.PAUSED_VPN) {
+            dialog.setOnDismissListener { onClose?.invoke() }
             body.addView(Sheets.note(a, "Swift's VPN is on, and torrents only download with it off. Add this one now and it starts when you turn the VPN off. Its files are chosen for you then: all but the junk."))
             body.addView(button(a, "Add to downloads") {
                 dialog.dismiss()
@@ -71,7 +78,10 @@ object TorrentSheet {
             return
         }
         var open = true
-        dialog.setOnDismissListener { open = false }
+        dialog.setOnDismissListener {
+            open = false
+            onClose?.invoke()
+        }
         body.addView(Sheets.note(a, "Without the VPN, others sharing this torrent can see your internet address."))
         body.addView(button(a, "Look up the files") {
             body.removeAllViews()

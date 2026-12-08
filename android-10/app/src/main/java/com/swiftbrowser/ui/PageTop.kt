@@ -65,7 +65,8 @@ internal class PageTop(
 
     /** The page on screen is now [y] screen pixels down, on a page box [screen] pixels tall; [byUser]: the user moved it. */
     fun scrolled(y: Float, screen: Float, byUser: Boolean) {
-        val show = rules.scrolled(y, screen, byUser) && allowed()
+        val ruled = rules.scrolled(y, screen, byUser)
+        val show = ruled && allowed()
         if (show) {
             button.translationY = -barRoom()
             button.removeCallbacks(idle)

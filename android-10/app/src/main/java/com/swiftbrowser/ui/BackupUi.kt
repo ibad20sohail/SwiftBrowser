@@ -20,7 +20,7 @@ import java.util.Date
 
 /**
  * 3.0.8: the backup password, the backup to the user's Google account (GoogleBackup), restoring it
- * on a new phone, and the passwords and sign-ins in backup files (BackupLock). Settings → Storage &
+ * on a new phone, and the sign-ins and addresses in backup files (BackupLock). Settings → Storage &
  * data → Backup, and the offer at start when Android put a backup back.
  */
 object BackupUi {
@@ -48,13 +48,13 @@ object BackupUi {
     }
 
     fun passwordSummary(): String = when {
-        !BackupLock.isSet -> "Not set. It locks the Google backup, and passwords and sign-ins in backup files."
+        !BackupLock.isSet -> "Not set. It locks the Google backup, and sign-ins and addresses in backup files."
         BackupLock.hint.isNotBlank() -> "Set · hint: ${BackupLock.hint}"
         else -> "Set"
     }
 
     fun filesSummary(): String =
-        "Added to backup files with your saved addresses, locked with your backup password"
+        "Added to backup files, locked with your backup password"
 
     fun foundSummary(a: Activity): String {
         // Swift for Android 10: Settings asks at every refresh; the file is read again only when it changed.
@@ -124,10 +124,11 @@ object BackupUi {
         MaterialAlertDialogBuilder(a)
             .setTitle("Back up to your Google account")
             .setMessage(
-                "Swift keeps a copy of your bookmarks, history, open tabs, settings, saved passwords and addresses, and sign-ins to sites, and your phone " +
+                "Swift keeps a copy of your bookmarks, history, open tabs, settings, saved addresses and sign-ins to sites, and your phone " +
                     "puts it in your Google account (about once a day, while charging on Wi-Fi). On a new phone, or after installing Swift " +
                     "again, Swift offers to bring it all back.\n\nIt is locked with your backup password: nobody can open it without it, " +
-                    "not even Google. If you forget the password, the backup can't be restored.\n\nThe VPN is never in it.",
+                    "not even Google. If you forget the password, the backup can't be restored.\n\nThe VPN is never in it, and your " +
+                    "passwords are kept by Google Password Manager.",
             )
             .setPositiveButton("Turn on") { _, _ -> withPassword(a, refresh) { turnOn(a, refresh) } }
             .setNegativeButton("Cancel", null)
@@ -217,7 +218,7 @@ object BackupUi {
             .showImmersive()
     }
 
-    /** The switch for passwords and sign-ins in backup files. */
+    /** The switch for sign-ins and addresses in backup files (3.2.5: no passwords: Google Password Manager keeps them). */
     fun filesLocked(a: Activity, on: Boolean, refresh: () -> Unit) {
         val sp = SwiftApp.prefs.sp
         if (!on) {
@@ -228,7 +229,7 @@ object BackupUi {
         withPassword(a, refresh) {
             sp.edit().putBoolean(Backup.FILES_LOCKED, true).apply()
             refresh()
-            Messages.show(a, "Backups you make from now on hold your passwords, addresses and sign-ins, locked with your backup password", long = true)
+            Messages.show(a, "Backups you make from now on hold your sign-ins and addresses, locked with your backup password", long = true)
         }
     }
 
@@ -354,7 +355,7 @@ object BackupUi {
             .setTitle("Restore from your Google backup?")
             .setMessage(
                 "Your phone brought back Swift's backup from ${f.device}, ${day(f.created)}: bookmarks, history, open tabs, settings, " +
-                    "saved passwords and addresses, and sign-ins to sites. You need your backup password.\n\nIt stays in Settings → Storage & data if you want it later.",
+                    "saved addresses and sign-ins to sites. You need your backup password.\n\nIt stays in Settings → Storage & data if you want it later.",
             )
             .setPositiveButton("Restore") { _, _ -> restoreGoogle(a, f) }
             .setNegativeButton("Not now", null)
@@ -432,7 +433,7 @@ object BackupUi {
     }
 
     /**
-     * A backup file's locked part (passwords and sign-ins): opened with this phone's key when it was
+     * A backup file's locked part (sign-ins and addresses; an older one's passwords): opened with this phone's key when it was
      * locked with it, else with the password asked for; [then] gets what it holds, or null (skipped).
      */
     fun openLocked(a: Activity, box: JSONObject, then: (JSONObject?) -> Unit, wrong: Boolean = false) {
@@ -446,7 +447,7 @@ object BackupUi {
                     return@runOnUiThread
                 }
                 askPassword(
-                    a, "Passwords and sign-ins", "This backup also holds saved passwords, addresses and sign-ins, locked with a backup password.",
+                    a, "Sign-ins and addresses", "This backup also holds sign-ins and saved addresses, locked with a backup password.",
                     box.optString("hint").take(BackupLock.MAX_HINT), wrong, skip = "Skip them", onCancel = { then(null) },
                 ) { pw ->
                     val waiting = Messages.sticky(a, "Opening…")

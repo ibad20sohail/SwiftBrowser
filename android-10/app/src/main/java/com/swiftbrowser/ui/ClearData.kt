@@ -271,7 +271,6 @@ object ClearData {
         val (one, many) = when (w) {
             Clearing.What.PLACES -> "place" to "places"
             Clearing.What.SITE_SETTINGS -> "site" to "sites"
-            Clearing.What.PASSWORDS -> "password" to "passwords"
             else -> "entry" to "entries"
         }
         return if (m.count == 1) "1 $one" else "${number(m.count)} $many"

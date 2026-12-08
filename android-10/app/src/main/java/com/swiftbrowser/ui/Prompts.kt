@@ -15,11 +15,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.core.Address
 import com.swiftbrowser.core.AddressRules
-import com.swiftbrowser.core.Passwords
-import com.swiftbrowser.core.PasswordsCsv
 import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.tabs.TabManager
 import org.mozilla.geckoview.AllowOrDeny
@@ -542,134 +539,17 @@ class Prompts : PromptDelegate {
         return result
     }
 
-    /** A sign-in was sent: offer to save it (not from incognito tabs, nor for sites marked Never). */
+    /**
+     * 3.2.5: Swift no longer saves, fills or makes up passwords: Google Password Manager does, through
+     * Android's autofill (GooglePasswords), and asks to save a sign-in itself. Both stay quiet here.
+     */
     override fun onLoginSave(
         session: GeckoSession, request: PromptDelegate.AutocompleteRequest<Autocomplete.LoginSaveOption>,
-    ): GeckoResult<PromptResponse> {
-        val option = request.options.firstOrNull() ?: return GeckoResult.fromValue(request.dismiss())
-        val entry = option.value
-        val tab = TabManager.bySession(session)
-        if (tab == null || tab.incognito || !SwiftApp.prefs.offerPasswords || Passwords.never(entry.origin) ||
-            !com.swiftbrowser.core.GooglePasswords.swiftAsks(SwiftApp.prefs.passwordsWithGoogle)
-        ) {
-            return GeckoResult.fromValue(request.dismiss())
-        }
-        return show(session, request) { ctx, result ->
-            val site = UrlUtils.siteName(entry.origin).ifBlank { entry.origin }
-            // 3.0.11: a strong password Swift made was saved as it was filled in, without a user name;
-            // the form sent now brings that, which reads as saving the sign-in, not as a change.
-            val update = entry.guid != null && made[entry.origin] != entry.password?.hashCode()
-            builder(ctx, if (update) "Update your password for $site?" else "Save your password for $site?")
-                .setMessage(
-                    (entry.username?.ifBlank { null } ?: "(no user name)") +
-                        "\n\nSwift keeps it on your phone, locked by Android, and fills it in next time.",
-                )
-                .setPositiveButton(if (update) "Update" else "Save") { _, _ -> result.complete(request.confirm(option)) }
-                .setNegativeButton("Not now") { _, _ -> result.complete(request.dismiss()) }
-                .setNeutralButton("Never for this site") { _, _ ->
-                    Passwords.setNever(entry.origin, true)
-                    result.complete(request.dismiss())
-                }
-                .create()
-        }
-    }
+    ): GeckoResult<PromptResponse> = GeckoResult.fromValue(request.dismiss())
 
-    /**
-     * Several sign-ins saved for the site: which one to fill in. 3.0.11: on a sign-up or change of
-     * password form the engine also offers a strong password it made (hint GENERATED: 15 random
-     * characters without look-alikes, within the field's limits). Swift asks first; using it fills
-     * it in, and in the field asking for it again, and the engine hands it straight to Swift to save
-     * with the site (Engine's onLoginSave), so it is never lost; the user name follows when the form
-     * is sent ([onLoginSave]). Not offered in incognito tabs (they never save passwords), with saving
-     * off or for a site marked Never, nor again on a page where it was turned down.
-     */
     override fun onLoginSelect(
         session: GeckoSession, request: PromptDelegate.AutocompleteRequest<Autocomplete.LoginSelectOption>,
-    ): GeckoResult<PromptResponse> {
-        // Google Password Manager fills in and suggests strong passwords itself (GooglePasswords).
-        if (!com.swiftbrowser.core.GooglePasswords.swiftAsks(SwiftApp.prefs.passwordsWithGoogle)) return GeckoResult.fromValue(request.dismiss())
-        val generated = request.options.firstOrNull { it.hint and Autocomplete.SelectOption.Hint.GENERATED != 0 }
-        val options = request.options.filter { it.hint and Autocomplete.SelectOption.Hint.GENERATED == 0 }
-        val tab = TabManager.bySession(session)
-        val origin = tab?.let { PasswordsCsv.originOf(it.url) }
-        val strong = generated?.takeIf {
-            tab != null && origin != null && !tab.incognito && SwiftApp.prefs.offerPasswords && !Passwords.never(origin) &&
-                !it.value.password.isNullOrEmpty() && turnedDown[session] != origin
-        }
-        if (strong == null && options.isEmpty()) return GeckoResult.fromValue(request.dismiss())
-        return show(session, request) { ctx, result ->
-            if (strong != null && origin != null) {
-                strongPassword(ctx, session, request, strong, origin, options, result)
-            } else {
-                builder(ctx, "Sign in as")
-                    .setItems(options.map { it.value.username?.ifBlank { null } ?: "(no user name)" }.toTypedArray()) { _, which ->
-                        result.complete(request.confirm(options[which]))
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .create()
-            }
-        }
-    }
-
-    /** 3.0.11: the pages where the strong password was turned down (by site), so it isn't offered at every tap there. */
-    private val turnedDown = java.util.WeakHashMap<GeckoSession, String>()
-
-    /** 3.0.11: the strong passwords used, by site (their hash only), for the save question's words ([onLoginSave]). */
-    private val made = object : LinkedHashMap<String, Int>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?) = size > 20
-    }
-
-    /**
-     * 3.0.11: "Use a strong password?" with the password the engine made for [origin]'s form, or,
-     * when the site has saved sign-ins too ([saved]: a form the engine took for a new password may be
-     * a sign-in one), a list with it first.
-     */
-    private fun strongPassword(
-        ctx: Context,
-        session: GeckoSession,
-        request: PromptDelegate.AutocompleteRequest<Autocomplete.LoginSelectOption>,
-        generated: Autocomplete.LoginSelectOption,
-        origin: String,
-        saved: List<Autocomplete.LoginSelectOption>,
-        result: GeckoResult<PromptResponse>,
-    ): AlertDialog {
-        val password = generated.value.password
-        val site = UrlUtils.siteName(origin).ifBlank { origin }
-        val use = {
-            // Saved with the page's site and no form address (any form there), as Swift's imports are;
-            // the hint stays, so the engine saves it and fills the field asking for it again too.
-            val entry = Autocomplete.LoginEntry.Builder().origin(origin).formActionOrigin("").username("").password(password).build()
-            made[origin] = password.hashCode()
-            result.complete(request.confirm(Autocomplete.LoginSelectOption(entry, generated.hint)))
-            TabManager.ui?.showMessage("Strong password saved for $site")
-        }
-        val turnDown = { turnedDown[session] = origin }
-        if (saved.isNotEmpty()) {
-            val labels = listOf("Use a strong password") + saved.map { it.value.username?.ifBlank { null } ?: "(no user name)" }
-            return builder(ctx, "Fill in a password")
-                .setItems(labels.toTypedArray()) { _, which -> if (which == 0) use() else result.complete(request.confirm(saved[which - 1])) }
-                .setNegativeButton(android.R.string.cancel) { _, _ -> turnDown() }
-                .create()
-        }
-        val shown = EditText(ctx).apply {
-            setText(password)
-            keyListener = null
-            isFocusable = false
-            isLongClickable = false
-            setTextIsSelectable(false)
-            Ui.field(this)
-        }
-        val d = builder(ctx, "Use a strong password?")
-            .setMessage("Swift made one for $site. It fills it in and keeps it with your passwords, so you don't have to remember it.")
-            .setView(padded(ctx, shown))
-            .setPositiveButton("Use password") { _, _ -> use() }
-            .setNegativeButton("Not now") { _, _ -> turnDown() }
-            .create()
-        d.setOnCancelListener { turnDown() }
-        // Kept out of screenshots and the recent-apps picture, as the saved passwords are.
-        d.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        return d
-    }
+    ): GeckoResult<PromptResponse> = GeckoResult.fromValue(request.dismiss())
 
     /**
      * 3.0.11: a form with an address: which saved address to fill in (Addresses), as a sheet. Never

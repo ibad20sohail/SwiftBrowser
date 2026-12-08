@@ -41,6 +41,16 @@ class BackupFormatTest {
         )
     }
 
+    /** 3.2.5: an older backup's saved passwords come back to be moved to Google, and the message says where. */
+    @Test
+    fun anOlderBackupsPasswordsArePointedToGoogle() {
+        val r = Backup.Restored(profiles = 0, bookmarks = 2, history = 0, tabs = 0, siteLevels = 0, settings = 3).apply { passwords = 7 }
+        assertEquals(
+            "Added 2 bookmarks. 3 settings restored. 7 saved passwords are back too: move them to Google in Settings → Privacy & security → Move my passwords to Google.",
+            Backup.restoredText(r),
+        )
+    }
+
     @Test
     fun settingsThatCouldNotGoInAreNotHidden() {
         // Before 3.0.1 this case said "Nothing on your phone was changed" although the data was in.

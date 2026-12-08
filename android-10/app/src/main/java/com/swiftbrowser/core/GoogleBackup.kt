@@ -13,7 +13,7 @@ import java.util.UUID
 /**
  * 3.0.8: the backup Android keeps in the user's Google account (Settings → Storage & data → Back up
  * to your Google account). Swift writes one file, the only one Android may take (res/xml backup and
- * data extraction rules): what a backup file holds, with the history, the saved passwords and the
+ * data extraction rules): what a backup file holds, with the history, the saved addresses and the
  * sign-ins to sites, all of it locked with the backup password (Google can read Android 7's backups;
  * it can't read this). Android sends it about once a day while the phone charges on Wi-Fi, and puts
  * it back when Swift is installed again or on a new phone; Swift then offers to restore it.
@@ -147,9 +147,9 @@ object GoogleBackup {
         val key = BackupLock.key() ?: return false.also { L.w("Google backup: no key (the backup password needs setting again)") }
         val salt = BackupLock.salt ?: return false
         return try {
+            // 3.2.5: no saved passwords (Google Password Manager keeps them); an older copy's still come back (BackupSecrets.restore).
             val root = Backup.contents(ctx, history = true)
-                .put("logins", BackupSecrets.logins())
-                // 3.0.11: the saved addresses, locked as the passwords are.
+                // 3.0.11: the saved addresses, locked as the rest is.
                 .put("addresses", Addresses.forBackup())
             BackupSecrets.cookies(ctx)?.let { root.put("cookies", it) }
             val header = JSONObject()

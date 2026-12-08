@@ -787,9 +787,9 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "swift.db", null, 9) {
             count("SELECT COUNT(*) FROM reading_positions WHERE updated >= ? AND updated <= ?", range)
     }
 
-    /** Sign-ins of [profileId] saved from [from] to [to]. */
-    fun countLogins(profileId: Long, from: Long, to: Long): Int =
-        count("SELECT COUNT(*) FROM logins WHERE profile_id = ? AND created >= ? AND created <= ?", arrayOf("$profileId", "$from", "$to"))
+    /** 3.2.5: the passwords an older Swift saved for [profileId], still waiting to be moved to Google. */
+    fun countLogins(profileId: Long): Int =
+        count("SELECT COUNT(*) FROM logins WHERE profile_id = ?", arrayOf("$profileId"))
 
     // ---------------------------------------------------------------- bookmarks
 
@@ -852,16 +852,9 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "swift.db", null, 9) {
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun loginUsed(guid: String, time: Long) {
-        writableDatabase.execSQL("UPDATE logins SET used = ?, times = times + 1 WHERE guid = ?", arrayOf<Any>(time, guid))
-    }
-
-    fun deleteLogin(guid: String) {
-        writableDatabase.delete("logins", "guid=?", arrayOf(guid))
-    }
-
-    fun deleteLoginsSince(profileId: Long, since: Long, until: Long = Long.MAX_VALUE) {
-        writableDatabase.delete("logins", "profile_id=? AND created>=? AND created<=?", arrayOf("$profileId", "$since", "$until"))
+    /** 3.2.5: every password saved in Swift for [profileId] (once they are moved to Google). */
+    fun deleteLogins(profileId: Long) {
+        writableDatabase.delete("logins", "profile_id=?", arrayOf("$profileId"))
     }
 
     fun isBookmarked(profileId: Long, url: String): Boolean =

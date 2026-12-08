@@ -15,8 +15,8 @@ import java.util.zip.ZipInputStream
  * 3.0.11: "Bring in from Chrome". Chrome's own sync is closed to other browsers and Google has no way
  * for them to read Chrome's bookmarks or history, but Google Takeout gives them as a .zip (choose
  * Chrome there): Chrome/Bookmarks.html (the file every browser exports) and Chrome/BrowserHistory.json
- * (each visit: its address, title and time in microseconds). Passwords come as a .csv from Google
- * Password Manager (PasswordsCsv). [HistoryTally] is plain Kotlin, tested on the PC.
+ * (each visit: its address, title and time in microseconds). 3.2.5: passwords stay in Google Password
+ * Manager, which fills them in Swift. [HistoryTally] is plain Kotlin, tested on the PC.
  */
 object ChromeImport {
     private const val DAY = 24L * 3600 * 1000

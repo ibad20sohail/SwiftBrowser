@@ -79,13 +79,14 @@ class SettingsActivity : AppCompatActivity() {
         ABOUT("About Swift", R.drawable.ic_info),
     }
 
-    /** One setting: where it goes, words it can be found by, and how its row is built. */
+    /** One setting: where it goes, words it can be found by, and how its row is built. 3.2.5: [shown], whether it is there now. */
     private class Def(
         val topic: Topic,
         val section: String?,
         val title: String,
         val keywords: String,
         val build: Section.() -> Unit,
+        val shown: () -> Boolean = { true },
     )
 
     private lateinit var prefs: Prefs
@@ -452,7 +453,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         // Everyday words find the settings they are about ("battery" finds Lite mode and Data saver).
         // 3.0: whole words, every word of the search, and what the rows say (SettingsSearch).
-        val found = defs.filter { d -> SettingsSearch.matches(query, SettingsSearch.Entry(d.title, rowTexts[d].orEmpty(), d.keywords, d.topic.title)) }
+        val found = defs.filter { d -> d.shown() && SettingsSearch.matches(query, SettingsSearch.Entry(d.title, rowTexts[d].orEmpty(), d.keywords, d.topic.title)) }
         // Another letter that finds the same settings changes nothing (the colours panel and the ad
         // bars aren't made again, and nothing blinks).
         if (found.isNotEmpty() && found == shownResults) {
@@ -498,7 +499,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun topicPage(t: Topic): View {
         val col = column()
         if (t == Topic.ABOUT) addGroup(col, card().also { Section(it).custom(aboutHeader()) }, null)
-        addDefs(col, defs.filter { it.topic == t })
+        addDefs(col, defs.filter { it.topic == t && it.shown() })
         return col
     }
 
@@ -597,8 +598,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildDefs(): List<Def> {
         val list = ArrayList<Def>()
-        fun def(t: Topic, section: String?, title: String, keywords: String = "", build: Section.() -> Unit) {
-            list += Def(t, section, title, keywords, build)
+        fun def(t: Topic, section: String?, title: String, keywords: String = "", shown: () -> Boolean = { true }, build: Section.() -> Unit) {
+            list += Def(t, section, title, keywords, build, shown)
         }
 
         // Look & screen
@@ -1020,7 +1021,7 @@ class SettingsActivity : AppCompatActivity() {
         def(Topic.PRIVACY, null, "Private site lookups", "secure dns doh dns over https cloudflare quad9 google lookup private encrypted provider isp") {
             action(R.drawable.ic_globe, "Private site lookups", { secureDnsText() }) { chooseSecureDns() }
         }
-        // 3.2.1: Swift, its incognito tabs and its saved passwords behind the phone's own fingerprint,
+        // 3.2.1: Swift and its incognito tabs behind the phone's own fingerprint,
         // face or screen lock (AppLock). Each switch asks for it before it changes, on or off, so nobody
         // else can change it: the row goes back at once (refreshAll) and only moves once that is given.
         def(Topic.PRIVACY, "Lock", "Lock incognito tabs when you leave Swift", "lock unlock incognito private tabs hide fingerprint face pin pattern biometric screen lock") {
@@ -1047,18 +1048,6 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
         }
-        def(Topic.PRIVACY, "Lock", "Lock saved passwords", "lock unlock password passwords login sign in hide fingerprint face pin pattern biometric screen lock") {
-            switch(
-                R.drawable.ic_password, "Lock saved passwords",
-                { "Ask before showing the passwords saved in Swift" },
-                checked = { prefs.lockPasswords },
-            ) { on ->
-                AppLock.change(this@SettingsActivity, "Lock saved passwords", on) {
-                    prefs.lockPasswords = on
-                    refreshAll()
-                }
-            }
-        }
         // 3.0: websites without the engine's fast script compilers (Engine.saferPrefs).
         def(
             Topic.PRIVACY, "Security", "Safer browsing",
@@ -1078,54 +1067,30 @@ class SettingsActivity : AppCompatActivity() {
                 confirmRestart(if (it) "Websites run the safer way after Swift restarts." else "Websites run at full speed again after Swift restarts.")
             }
         }
-        // Google Password Manager (Android's autofill) or Swift itself (GooglePasswords).
-        def(Topic.PRIVACY, "Passwords", "Save and fill passwords with", "password passwords google password manager autofill fill in save keep chrome") {
-            action(R.drawable.ic_password, "Save and fill passwords with", { if (prefs.passwordsWithGoogle) "Google Password Manager" else "Swift, on this phone" }) {
-                choose(
-                    "Save and fill passwords with",
-                    listOf("Google Password Manager: your Google passwords, on all your devices", "Swift: kept on this phone only"),
-                    if (prefs.passwordsWithGoogle) 0 else 1,
-                ) { which ->
-                    prefs.passwordsWithGoogle = which == 0
-                    Engine.applyPasswordMode()
-                    refreshAll()
-                }
-            }
-        }
-        def(Topic.PRIVACY, "Passwords", "Google on this phone", "password google autofill service autofill with google phone settings") {
+        // Google Password Manager (Android's autofill) saves and fills passwords (GooglePasswords). 3.2.5: Swift
+        // no longer keeps its own; those an older Swift saved can be moved to Google, then deleted here.
+        def(Topic.PRIVACY, "Passwords", "Google on this phone", "password passwords google password manager autofill service autofill with google fill in save phone settings") {
             action(R.drawable.ic_info, "Google on this phone", { googlePasswordsText() }) {
                 if (!com.swiftbrowser.core.GooglePasswords.openPhoneSettings(this@SettingsActivity)) {
                     snack("In Settings, search for \"Autofill service\" and choose Google")
                 }
             }
         }
-        def(Topic.PRIVACY, "Passwords", "Move my passwords to Google", "password passwords move export import google password manager csv file") {
-            action(R.drawable.ic_upload, "Move my passwords to Google", { "Saves Swift's passwords in a file for Google's page to bring in" }) {
-                PasswordsUi.toGoogle(this@SettingsActivity, ::checkScreenLock) { openInBrowser(com.swiftbrowser.core.GooglePasswords.IMPORT_PAGE) }
+        def(
+            Topic.PRIVACY, "Passwords", "Move my passwords to Google", "password passwords move export import google password manager saved old",
+            shown = { com.swiftbrowser.core.GooglePasswords.showMove(storedPasswords) },
+        ) {
+            action(R.drawable.ic_upload, "Move my passwords to Google", { passwordsText() }) {
+                PasswordsUi.toGoogle(this@SettingsActivity, ::checkScreenLock, { openInBrowser(com.swiftbrowser.core.GooglePasswords.IMPORT_PAGE) }) { countPasswords() }
             }
         }
-        def(Topic.PRIVACY, "Passwords", "Offer to save passwords", "password login sign in autofill fill in remember") {
-            switch(
-                R.drawable.ic_password, "Offer to save passwords",
-                { if (prefs.passwordsWithGoogle) "Google asks instead" else "Swift asks after you sign in, and fills them in next time" },
-                details = "Passwords stay on your phone, locked safely by Android. They go into backups only when " +
-                    "locked with your backup password, and incognito tabs never save one.",
-                enabled = { !prefs.passwordsWithGoogle },
-                checked = { prefs.offerPasswords },
-            ) {
-                prefs.offerPasswords = it
-                Engine.applyPasswordMode()
+        def(
+            Topic.PRIVACY, "Passwords", "Delete Swift's saved passwords", "password passwords delete remove old saved",
+            shown = { com.swiftbrowser.core.GooglePasswords.offerDelete(storedPasswords, Profiles.currentId.toString() in prefs.passwordsMoved) },
+        ) {
+            action(R.drawable.ic_delete, "Delete Swift's saved passwords", { "Once they are in Google Password Manager" }) {
+                PasswordsUi.deleteAll(this@SettingsActivity) { countPasswords() }
             }
-        }
-        def(Topic.PRIVACY, "Passwords", "Saved passwords", "password login sign in see show copy delete") {
-            action(R.drawable.ic_key, "Saved passwords", { passwordsText }) {
-                PasswordsUi.list(this@SettingsActivity, ::checkScreenLock) { countPasswords() }
-            }
-        }
-        def(Topic.PRIVACY, "Passwords", "Never saved for", "password never sites") {
-            action(R.drawable.ic_block, "Never saved for", {
-                Passwords.neverSites().size.let { if (it == 0) "No sites" else if (it == 1) "1 site" else "$it sites" }
-            }) { PasswordsUi.never(this@SettingsActivity) { refreshAll() } }
         }
         // 3.0.11: addresses Swift fills in on forms (AddressesUi).
         def(Topic.PRIVACY, "Passwords", "Addresses", "address addresses autofill fill in forms name phone email street city postcode zip shipping checkout delivery") {
@@ -1227,7 +1192,7 @@ class SettingsActivity : AppCompatActivity() {
         def(Topic.STORAGE, "Backup", "Back up", "export save copy backup") {
             action(R.drawable.ic_download, "Back up", {
                 "Settings, bookmarks, history, open tabs and site settings, to one file" +
-                    if (prefs.sp.getBoolean(Backup.FILES_LOCKED, false)) ", with passwords and sign-ins locked" else ""
+                    if (prefs.sp.getBoolean(Backup.FILES_LOCKED, false)) ", with sign-ins and addresses locked" else ""
             }) { backUp() }
         }
         def(Topic.STORAGE, "Backup", "Restore from a backup", "import restore backup new phone") {
@@ -1235,13 +1200,13 @@ class SettingsActivity : AppCompatActivity() {
                 chooseBackup()
             }
         }
-        // 3.0.11: Chrome's bookmarks, history and passwords, from the files Google makes (ChromeImportUi).
-        def(Topic.STORAGE, "Backup", "Bring in from Chrome", "chrome google import takeout bookmarks history passwords csv zip move switch") {
-            action(R.drawable.ic_download, "Bring in from Chrome", { "Its bookmarks, history and passwords, from files Google makes for you" }) {
+        // 3.0.11: Chrome's bookmarks and history, from the file Google makes (ChromeImportUi). 3.2.5: its
+        // passwords stay in Google Password Manager (the sheet says so).
+        def(Topic.STORAGE, "Backup", "Bring in from Chrome", "chrome google import takeout bookmarks history passwords zip move switch") {
+            action(R.drawable.ic_download, "Bring in from Chrome", { "Its bookmarks and history, from a file Google makes for you" }) {
                 ChromeImportUi.sheet(
                     this@SettingsActivity, open = { openInBrowser(it) },
                     chooseZip = { pickFile(chromeZipPicker, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-                    chooseCsv = { pickFile(passwordsCsvPicker, arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/octet-stream")) },
                 )
             }
         }
@@ -1259,9 +1224,9 @@ class SettingsActivity : AppCompatActivity() {
         def(Topic.STORAGE, "Backup", "Backup password", "backup password lock hint encrypt") {
             action(R.drawable.ic_key, "Backup password", { BackupUi.passwordSummary() }) { BackupUi.password(this@SettingsActivity) { refreshAll() } }
         }
-        def(Topic.STORAGE, "Backup", "Passwords and sign-ins in backup files", "backup passwords sign-ins cookies logins file lock") {
+        def(Topic.STORAGE, "Backup", "Sign-ins and addresses in backup files", "backup sign-ins cookies logins addresses file lock") {
             switch(
-                R.drawable.ic_password, "Passwords and sign-ins in backup files", { BackupUi.filesSummary() },
+                R.drawable.ic_password, "Sign-ins and addresses in backup files", { BackupUi.filesSummary() },
                 checked = { prefs.sp.getBoolean(Backup.FILES_LOCKED, false) },
             ) { on -> BackupUi.filesLocked(this@SettingsActivity, on) { refreshAll() } }
         }
@@ -2328,7 +2293,6 @@ class SettingsActivity : AppCompatActivity() {
 
     /** Whether Google fills passwords here: it has to be the phone's autofill service. */
     private fun googlePasswordsText(): String = when {
-        !prefs.passwordsWithGoogle -> "Not used: Swift keeps your passwords"
         com.swiftbrowser.core.GooglePasswords.googleFills(this) -> "Google fills and saves passwords on this phone"
         else -> "Google isn't this phone's autofill service. Tap to choose it"
     }
@@ -2542,12 +2506,9 @@ class SettingsActivity : AppCompatActivity() {
         if (uri != null) confirmRestore(uri)
     }
 
-    /** 3.0.11: Bring in from Chrome: Google Takeout's .zip, and Google Password Manager's .csv. */
+    /** 3.0.11: Bring in from Chrome: Google Takeout's .zip. */
     private val chromeZipPicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) ChromeImportUi.takeout(this, uri)
-    }
-    private val passwordsCsvPicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) ChromeImportUi.passwords(this, uri)
     }
 
     private fun pickFile(picker: androidx.activity.result.ActivityResultLauncher<Array<String>>, types: Array<String>) {
@@ -2571,7 +2532,7 @@ class SettingsActivity : AppCompatActivity() {
                 return@launch
             }
             val s = Backup.summary(root)
-            // 3.0.8: its saved passwords and sign-ins, locked with a backup password.
+            // 3.0.8: its sign-ins and addresses (an older one's passwords too), locked with a backup password.
             val locked = root.optJSONObject("locked")
             val d = MaterialAlertDialogBuilder(this@SettingsActivity)
                 .setTitle("Restore this backup?")
@@ -2579,7 +2540,7 @@ class SettingsActivity : AppCompatActivity() {
                     "Made on ${s.created}: ${s.profiles} ${if (s.profiles == 1) "profile" else "profiles"}, ${s.bookmarks} ${if (s.bookmarks == 1) "bookmark" else "bookmarks"}, " +
                         "${s.tabs} ${if (s.tabs == 1) "tab" else "tabs"} and ${s.history} ${if (s.history == 1) "history entry" else "history entries"}.\n\nThey are added to what is on your phone, its settings " +
                         "replace these, and Swift restarts. " +
-                        if (locked != null) "It also holds saved passwords and sign-ins, locked with a backup password. The VPN is never in backups."
+                        if (locked != null) "It also holds sign-ins and saved addresses, locked with a backup password. The VPN is never in backups."
                         else "Passwords and the VPN are never in backups.",
                 )
                 .setPositiveButton("Restore") { _, _ ->
@@ -2705,18 +2666,9 @@ class SettingsActivity : AppCompatActivity() {
             .showImmersive()
     }
 
-    /** Settings → Privacy & security → Security status (3.0.1). The keystore is read off the main thread. */
+    /** Settings → Privacy & security → Security status (3.0.1). 3.2.5: no saved passwords line (Google Password Manager keeps them). */
     private fun showSecurityStatus() {
         lifecycleScope.launch {
-            val profile = com.swiftbrowser.core.Profiles.currentId
-            val passwords = withContext(Dispatchers.IO) {
-                try {
-                    com.swiftbrowser.core.Passwords.count(profile).readable
-                } catch (_: Exception) {
-                    null
-                }
-            }
-            if (isFinishing || isDestroyed) return@launch
             val vpn = when (com.swiftbrowser.vpn.Vpn.state) {
                 com.swiftbrowser.vpn.Vpn.State.ON -> com.swiftbrowser.core.SecurityStatus.Vpn.ON
                 com.swiftbrowser.vpn.Vpn.State.CONNECTING -> com.swiftbrowser.core.SecurityStatus.Vpn.CONNECTING
@@ -2729,8 +2681,6 @@ class SettingsActivity : AppCompatActivity() {
                 secureDns = prefs.secureDns,
                 httpsOnly = prefs.httpsOnly,
                 saferBrowsing = prefs.saferBrowsing,
-                passwords = passwords,
-                offerPasswords = prefs.offerPasswords,
                 vpn = vpn,
                 vpnServer = com.swiftbrowser.vpn.Vpn.current()?.server?.takeIf { vpn == com.swiftbrowser.core.SecurityStatus.Vpn.ON },
                 locationSites = com.swiftbrowser.core.SiteSettings.locationAllowedCount(),
@@ -2996,32 +2946,38 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private var passwordsText = "Sign-ins Swift fills in"
+    /** 3.2.5: the passwords an older Swift saved for this profile, still to move to Google (0 until counted). */
+    private var storedPasswords = 0
 
+    /** 3.2.5: whether the move and delete rows were there when the page was made. */
+    private var passwordRowsShown = false to false
+
+    private fun passwordsText() = (if (storedPasswords == 1) "1 password" else "$storedPasswords passwords") + " saved in Swift, for Google Password Manager"
+
+    /** 3.2.5: the passwords left in Swift; the rows for them come and go with them (the page is made again, where it was). */
     private fun countPasswords() {
         lifecycleScope.launch {
-            // 3.0: sign-ins that can't be read any more aren't counted as ones (the list didn't show them).
-            val c = withContext(Dispatchers.IO) { try { Passwords.count(Profiles.currentId) } catch (e: Exception) { Passwords.Count(0, 0) } }
-            val n = c.readable
-            val text = listOfNotNull(
-                when {
-                    n == 0 && c.unreadable == 0 -> "None yet"
-                    n == 0 -> null
-                    n == 1 -> "1 sign-in"
-                    else -> "$n sign-ins"
-                },
-                if (c.unreadable > 0) "${c.unreadable} can't be read any more" else null,
-            ).joinToString(" · ")
-            if (text != passwordsText) {
-                passwordsText = text
-                refreshAll()
+            val n = withContext(Dispatchers.IO) { try { Passwords.count(Profiles.currentId) } catch (e: Exception) { 0 } }
+            if (isFinishing || isDestroyed) return@launch
+            storedPasswords = n
+            val rows = com.swiftbrowser.core.GooglePasswords.showMove(n) to
+                com.swiftbrowser.core.GooglePasswords.offerDelete(n, Profiles.currentId.toString() in prefs.passwordsMoved)
+            if (rows != passwordRowsShown) {
+                passwordRowsShown = rows
+                if (topic == Topic.PRIVACY) {
+                    val y = pageScroll?.scrollY ?: 0
+                    show(Topic.PRIVACY, animate = false)
+                    pageScroll?.let { s -> s.post { s.scrollTo(0, y) } }
+                    return@launch
+                }
             }
+            refreshAll()
         }
     }
 
     private var settingsSearch: EditText? = null
 
-    /** The screen lock check before saved passwords show (2.6); one check lasts a minute. */
+    /** The screen lock check before saved passwords are moved (2.6); one check lasts a minute. */
     private var afterUnlock: (() -> Unit)? = null
     private var unlockedAt = 0L
     private val unlock = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
@@ -3038,13 +2994,10 @@ class SettingsActivity : AppCompatActivity() {
             then()
             return
         }
-        // 3.2.1: with "Lock saved passwords" on, Swift's own question (a fingerprint or a face unlocks
-        // too, and there is no "Show anyway"); one answer lasts the same minute.
-        if (AppLock.forPasswords(this) { unlockedAt = android.os.SystemClock.elapsedRealtime(); then() }) return
         val km = getSystemService(android.app.KeyguardManager::class.java)
         val intent = if (km?.isKeyguardSecure == true) {
             @Suppress("DEPRECATION")
-            km.createConfirmDeviceCredentialIntent("Saved passwords", "Enter your screen lock to see them")
+            km.createConfirmDeviceCredentialIntent("Saved passwords", "Enter your screen lock to move them")
         } else {
             null
         }
@@ -3059,7 +3012,7 @@ class SettingsActivity : AppCompatActivity() {
                         snack("Open Android's Settings → Security")
                     }
                 }
-                .setNegativeButton("Show anyway") { _, _ -> then() }
+                .setNegativeButton("Continue anyway") { _, _ -> then() }
                 .showImmersive()
             return
         }

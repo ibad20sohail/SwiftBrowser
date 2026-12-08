@@ -151,26 +151,22 @@ updates itself (Settings → About Swift → Check for updates) with the release
   connections. They pause on low battery and while Swift's VPN is on.
 ### Privacy and security
 
-- **Lock** (Settings → Privacy & security): incognito tabs when you leave Swift, saved passwords,
-  or all of Swift, opened with your fingerprint, face or screen lock.
+- **Lock** (Settings → Privacy & security): incognito tabs when you leave Swift, or all of Swift,
+  opened with your fingerprint, face or screen lock.
 - **Secure connections**: each site's protected version when it has one.
 - **Private site lookups**: your internet provider can't see which sites you visit (Cloudflare,
   Quad9 or Google).
 - **Security status**: what is on, and what Swift has actually checked.
 - **Safer browsing**: closes a common way browsers are attacked: websites run without the
   engine's fast script compilers.
-- **Google Password Manager** (the default) saves and fills passwords through Android's autofill:
-  your Google passwords, on all your devices; never in incognito tabs. Or Swift keeps them itself
-  (Settings → Privacy & security → Passwords), and moves them to Google in one step.
-- **Saved passwords**, locked by Android, each profile with its own, and shown only after your
-  screen lock. They go into backups only when locked with your backup password.
-- **Strong passwords**: on sign-up and change-password forms Swift offers a strong password, fills
-  it in (also where it is asked for again) and saves it with the site. Never in incognito.
+- **Google Password Manager** saves and fills passwords through Android's autofill: your Google
+  passwords, on all your devices; never in incognito tabs. Swift keeps no passwords itself.
+  Passwords an older Swift saved move to Google in one step (Settings → Privacy & security →
+  Move my passwords to Google), then can be deleted from Swift.
 - **Saved addresses** (Settings → Passwords → Addresses): your name, phone, email and address,
   filled in on forms in any country. After you send a new address Swift offers to save it. Locked
-  like the passwords, each profile its own, and never in incognito.
-- **Export** bookmarks (Bookmarks → Export) and passwords (Saved passwords → Export, after your
-  screen lock) as files Chrome and Firefox can bring in.
+  by Android, each profile its own, and never in incognito.
+- **Export** bookmarks (Bookmarks → Export) as a file Chrome and Firefox can bring in.
 - **Address bar safety**: it can't be faked by pages posing as a search engine, lookalike names
   show as they really are, and QR codes show where they lead first.
 - **Delete browsing data** by time or by dates, seeing how much each thing takes. **Quit** can
@@ -243,13 +239,12 @@ VPN. Only Swift's traffic goes through it; other apps keep their own connection.
 - **Settings** in plain words, laid out as Chrome's, in eleven topics that show what is set in each, with a search box
   that understands everyday words ("battery", "ads", "music") and marks the words you typed.
 - **Back up and restore** settings, profiles, bookmarks, history, open tabs and groups, and site
-  settings in one file. Saved passwords and sign-ins to sites can be
-  added, locked with your backup password; the VPN is never in it.
-- **Bring in from Chrome**: Chrome's bookmarks and history from Google Takeout's .zip, and its
-  passwords from Google Password Manager's .csv export (a file downloaded in Swift is offered at
-  once; the passwords file can be deleted right after).
+  settings in one file. Sign-ins to sites and saved addresses can be
+  added, locked with your backup password; passwords and the VPN are never in it.
+- **Bring in from Chrome**: Chrome's bookmarks and history from Google Takeout's .zip (a file
+  downloaded in Swift is offered at once). Its passwords stay in Google Password Manager.
 - **Google backup**: Android's own backup to your Google account keeps a copy of all of this, with
-  history, saved passwords and sign-ins, locked with a backup password only you know (with a hint
+  history, saved addresses and sign-ins, locked with a backup password only you know (with a hint
   you choose). It's off until you turn it on, and Swift on a new phone offers to restore it.
 - **Storage**: what Swift keeps on the phone, part by part, the sites that stored data (clear each
   one) and clearing sites you haven't visited for 30 days.

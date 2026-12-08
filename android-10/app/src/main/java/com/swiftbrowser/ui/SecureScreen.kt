@@ -5,28 +5,18 @@ import android.view.WindowManager
 import com.swiftbrowser.core.L
 
 /**
- * Keeps a screen out of screenshots and Android's recent-apps picture while it shows something
- * private (3.0): the Private folder and saved sign-ins (3.0.11: no longer incognito pages, which was a
- * setting). Android 7 also saves the recent-apps picture to disk, so this keeps it off the phone's
- * storage too.
- *
- * 3.2.1: and while Swift is locked there ([lock], for AppLock). Each of the two has its own say, so a
- * password dialog closing doesn't uncover a locked screen, nor an unlocking a password still on show;
- * and a window that was secure before either asked stays so once both have gone.
+ * Keeps a screen out of screenshots and Android's recent-apps picture while Swift is locked there
+ * (3.2.1, [lock], for AppLock). A window that was secure before it asked stays so once it has gone.
+ * 3.2.5: the saved sign-ins' say went with them (Google Password Manager keeps passwords).
  */
 object SecureScreen {
-    /** Why a screen is kept out: for what it shows, or for the lock. */
-    private const val SHOWN = 1
+    /** Why a screen is kept out: for the lock. */
     private const val LOCK = 2
 
-    /** It was secure already when the first of those asked (something else's doing): left as it was. */
+    /** It was secure already when the lock asked (something else's doing): left as it was. */
     private const val ITS_OWN = 4
 
     private val reasons = java.util.WeakHashMap<Activity, Int>()
-
-    fun set(activity: Activity, on: Boolean) {
-        keep(activity, SHOWN, on)
-    }
 
     /**
      * 3.2.1: the lock's say. From Android 13 Android is also told to take no picture of the screen

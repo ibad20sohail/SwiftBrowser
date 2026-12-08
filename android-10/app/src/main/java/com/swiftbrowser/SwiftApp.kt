@@ -75,7 +75,7 @@ class SwiftApp : Application() {
         com.swiftbrowser.core.Storage.trimOwnCache(this)
         // Swift for Android 10: a passwords file exported more than an hour ago goes.
         com.swiftbrowser.ui.ExportUi.clean(this)
-        // 3.2.1: Swift, its incognito tabs and its saved passwords behind the phone's fingerprint or screen lock, when set to.
+        // 3.2.1: Swift and its incognito tabs behind the phone's fingerprint or screen lock, when set to.
         com.swiftbrowser.ui.AppLock.start(this)
         // 3.0.2: whether any of Swift's screens shows (the browser, Settings, Files, the player...).
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {

@@ -19,9 +19,10 @@ import java.util.Locale
  * Backup and restore (Settings → Privacy & storage): one JSON file in the download folder with the
  * settings, profiles, bookmarks, history, open tabs and groups, and per-site settings. Restoring adds
  * to what is there (nothing is deleted), the backup's settings replace these, and then Swift restarts.
- * Passwords and cookies aren't in it: sign in again after restoring on a new phone. 3.0.8: unless the
- * user chose to add them, locked with the backup password ("locked", BackupLock); and the backup in
- * the Google account (GoogleBackup) holds the same contents, all of it locked.
+ * Cookies aren't in it: sign in again after restoring on a new phone. 3.0.8: unless the user chose to
+ * add them, locked with the backup password ("locked", BackupLock); and the backup in the Google
+ * account (GoogleBackup) holds the same contents, all of it locked. 3.2.5: passwords never go in
+ * (Google Password Manager keeps them).
  *
  * 3.0: only the user's own settings go in (BackupSettings), never secrets or what only the phone
  * knows. A backup is read as something that may be broken or made by someone else: every item is
@@ -58,15 +59,15 @@ object Backup {
         /** 3.0.8: the backup's profile ids → this phone's, for its passwords and sign-ins. */
         val profileIds: Map<Long, Long> = emptyMap(),
     ) {
-        /** 3.0.8: saved passwords added, and sign-ins to sites put back at the next start. */
+        /** 3.0.8: saved passwords added (3.2.5: an older backup's, to move to Google), and sign-ins to sites put back at the next start. */
         var passwords = 0
         var signIns = 0
 
-        /** 3.0.11: saved addresses added (they travel with the passwords). */
+        /** 3.0.11: saved addresses added (they travel with the sign-ins). */
         var addresses = 0
     }
 
-    /** 3.0.8: backup files also carry the passwords and sign-ins, locked with the backup password. */
+    /** 3.0.8: backup files also carry the sign-ins and addresses (3.2.5: no passwords), locked with the backup password. */
     const val FILES_LOCKED = "backup_files_locked"
 
     /**
@@ -75,10 +76,10 @@ object Backup {
      */
     fun write(ctx: Context): File {
         val root = contents(ctx, history = true)
-        // 3.0.8: the passwords and sign-ins, locked with the backup password, if the user chose so.
+        // 3.0.8: the sign-ins and addresses, locked with the backup password, if the user chose so.
         if (SwiftApp.prefs.sp.getBoolean(FILES_LOCKED, false)) {
             BackupLock.lockBox(BackupSecrets.forFile(ctx))?.let { root.put("locked", it) }
-                ?: L.w("Backup: passwords and sign-ins left out (the backup password needs setting again)")
+                ?: L.w("Backup: sign-ins and addresses left out (the backup password needs setting again)")
         }
         return saveToDownloads(ctx, "Swift backup", "json", root.toString())
     }
@@ -305,8 +306,6 @@ object Backup {
             n(r.history, "history entry", "history entries").takeIf { r.history > 0 },
             n(r.tabs, "tab", "tabs").takeIf { r.tabs > 0 },
             n(r.siteLevels, "site's ad blocking level", "sites' ad blocking levels").takeIf { r.siteLevels > 0 },
-
-            n(r.passwords, "saved password", "saved passwords").takeIf { r.passwords > 0 },
             n(r.addresses, "saved address", "saved addresses").takeIf { r.addresses > 0 },
             n(r.signIns, "sign-in to sites", "sign-ins to sites").takeIf { r.signIns > 0 },
         )
@@ -320,7 +319,13 @@ object Backup {
             r.settings == 0 -> "It had no settings to restore."
             else -> "${n(r.settings, "setting", "settings")} restored."
         }
-        return "$data $settings"
+        // 3.2.5: an older backup's passwords wait in Swift for Google Password Manager (Swift no longer fills them).
+        val passwords = if (r.passwords > 0) {
+            " ${n(r.passwords, "saved password is", "saved passwords are")} back too: move them to Google in Settings → Privacy & security → Move my passwords to Google."
+        } else {
+            ""
+        }
+        return "$data $settings$passwords"
     }
 
     /**

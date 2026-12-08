@@ -24,6 +24,13 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.2.5 (versionCode 42).
+        Item(R.drawable.ic_shield, "Safer", "Pop-ups can't show another site's address, full screen always says which site it is, fake login sites are blocked at Balanced, and a location you allowed once isn't kept. Pages can't open other apps without a tap.", version = 42),
+        Item(R.drawable.ic_key, "Passwords by Google", "Swift saves and fills passwords only through Google Password Manager. If you had passwords saved in Swift, Settings → Privacy & security moves them to Google.", version = 42),
+        Item(R.drawable.ic_vpn, "Buttons that say more", "The VPN button shows the country you're in, and Ad blocker how many it blocked this week.", version = 42),
+        Item(R.drawable.ic_speed, "Quicker start", "The ad blocker is ready sooner, so your first page opens sooner. News on the new tab page stays readable without a connection.", version = 42),
+        Item(R.drawable.ic_palette, "Livelier", "Buttons give a little as you press them, the menu's rows fade in one after another, and long pages have a button back to the top.", version = 42),
+        Item(R.drawable.ic_storage, "A weekly tidy-up", "Once a week Swift clears its own leftover files and tells you if it starts using much more space.", version = 42),
         // 3.2.4 (versionCode 41).
         Item(R.drawable.ic_search, "Suggestions as you type", "Search suggestions stay while you type and change as you go, instead of disappearing at every letter.", version = 41),
         Item(R.drawable.ic_history, "A tab's history from the menu", "Hold ← or → at the top of the ⋮ menu to see the pages before or after, and go straight to one.", version = 41),

@@ -54,7 +54,7 @@ class LinkActivity : Activity() {
                 L.w("Couldn't open the small window", e)
             }
         }
-        startActivity(browser(from, extras))
+        startActivity(browser(from))
     }
 
     /**
@@ -79,15 +79,16 @@ class LinkActivity : Activity() {
         }
 
     /**
-     * The link for the browser, as the app sent it (the browser reads what kind it is, its address and
-     * what came with it). The browser is in Swift's own task; and it never opens again a link that
-     * Android hands back from the recent apps, so that mark stays on it.
+     * The link for the browser, as the app sent it (the browser reads what kind it is and its address).
+     * The browser is in Swift's own task; and it never opens again a link that Android hands back from
+     * the recent apps, so that mark stays on it. 3.2.5: without what came with it: the browser reads
+     * nothing else of a link, and the app could otherwise pass on Swift's own extras (a tab to bring
+     * to the front, a file to open) as if Swift had sent them.
      */
-    private fun browser(from: Intent, extras: Bundle?): Intent =
+    private fun browser(from: Intent): Intent =
         Intent(from.action).apply {
             setDataAndType(from.data, from.type)
             setClass(this@LinkActivity, MainActivity::class.java)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or (from.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
-            if (extras != null) putExtras(extras)
         }
 }

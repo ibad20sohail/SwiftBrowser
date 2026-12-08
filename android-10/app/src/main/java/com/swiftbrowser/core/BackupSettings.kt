@@ -173,6 +173,43 @@ object BackupSettings {
         }
     }
 
+    /** 3.2.5: the ad blocking levels from weakest to strongest (AdLevel's keys). */
+    private val AD_LEVELS = listOf("off", "balanced", "high", "extreme")
+
+    /** 3.2.5: [level] blocks less than [than]; a level not known (or none set) counts as Balanced, the default. */
+    fun lowerAdLevel(level: String?, than: String?): Boolean = adRank(level) < adRank(than)
+
+    private fun adRank(level: String?): Int = AD_LEVELS.indexOf(level).let { if (it < 0) 1 else it }
+
+    /** 3.2.5: what the guarded settings are on a phone that never changed them (Prefs' defaults). */
+    private val GUARDED_DEFAULTS: Map<String, Any> = mapOf(
+        "search_custom_url" to "", "search_custom_name" to "", "secure_dns" to "cloudflare",
+        "https_only" to false, "safer_browsing" to false, "ad_level" to "balanced",
+        "site_location_allow" to emptySet<String>(), "site_notifications_allow" to emptySet<String>(),
+    )
+
+    /**
+     * 3.2.5: whether [key]'s [value] from an unlocked backup file stays out, the phone keeping [current]
+     * (its value now, null when never set). The file lies in the download folder, where any app with
+     * storage access can make or change one: it mustn't send searches or the DNS elsewhere, turn off
+     * HTTPS-Only or Safer browsing, lower ad blocking, or let a site have the location or send
+     * notifications. Only a change counts (a backup with the phone's own values passes). A file locked
+     * with the backup password restores them all.
+     */
+    fun heldBackFromUnlocked(key: String, value: Any?, current: Any?): Boolean {
+        val now = current ?: GUARDED_DEFAULTS[key]
+        return when (key) {
+            "search_custom_url", "search_custom_name", "secure_dns" -> value != now
+            "https_only", "safer_browsing" -> value == false && now != false
+            "ad_level" -> lowerAdLevel(value as? String, now as? String)
+            "site_location_allow", "site_notifications_allow" -> {
+                val have = (now as? Set<*>).orEmpty()
+                (value as? Set<*>).orEmpty().any { it !in have }
+            }
+            else -> false
+        }
+    }
+
     /** A whole number (JSON gives Integer, Long or Double), or null. */
     private fun whole(value: Any?): Long? = when (value) {
         is Int -> value.toLong()

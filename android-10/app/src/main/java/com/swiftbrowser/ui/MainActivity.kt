@@ -378,7 +378,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** 3.0.13: the tab this start shows: the one a notification asks for, or the one open last. */
     private fun tabOpening(i: Intent?, opening: Tab?): Tab? {
-        val id = i?.getLongExtra(EXTRA_TAB_ID, Long.MIN_VALUE) ?: Long.MIN_VALUE
+        // 3.2.5: only Swift's own notifications may pick the tab (TabIntents).
+        val id = TabIntents.tabOf(i)
         if (id == Long.MIN_VALUE) return opening
         return TabManager.tabs.firstOrNull { it.id == id } ?: opening
     }
@@ -1377,9 +1378,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     private fun handleIntent(intent: Intent?) {
         intent ?: return
-        val tabId = intent.getLongExtra(EXTRA_TAB_ID, Long.MIN_VALUE)
+        // 3.2.5: a tab asked for by another app (without this run's key) is passed by (TabIntents).
+        val tabId = TabIntents.tabOf(intent)
+        TabIntents.clear(intent)
         if (tabId != Long.MIN_VALUE) {
-            intent.removeExtra(EXTRA_TAB_ID)
             TabManager.tabs.firstOrNull { it.id == tabId }?.let { t ->
                 switcherView?.close()
                 if (t !== current) TabManager.select(t)
@@ -5003,13 +5005,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 if (ready != null) "\n\nIt has downloaded already. Tabs and settings are kept." else "\n\nThe update$size downloads now; then Android asks to install it. Tabs and settings are kept.")
             .setPositiveButton(if (ready != null) "Install" else "Download") { _, _ ->
                 if (ready != null) {
-                    Updates.whenGenuine(this, ready) {
-                        DownloadsActivity.openFileIntent(this, ready)?.let { intent ->
-                            try {
-                                startActivity(intent)
-                            } catch (_: Exception) {
-                                snack("Open the downloaded update from Downloads to install it")
-                            }
+                    // 3.2.5: the installer gets Swift's own checked copy (Updates.whenGenuine).
+                    Updates.whenGenuine(this, ready) { intent ->
+                        try {
+                            startActivity(intent)
+                        } catch (_: Exception) {
+                            snack("Open the downloaded update from Downloads to install it")
                         }
                     }
                     return@setPositiveButton
@@ -5091,13 +5092,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             updateBar?.dismiss()
             updateBar = null
             // 3.0: only a genuine Swift update (signed like this one) goes to Android's installer.
-            Updates.whenGenuine(this, item) {
-                DownloadsActivity.openFileIntent(this, item)?.let { intent ->
-                    try {
-                        startActivity(intent)
-                    } catch (_: Exception) {
-                        snack("Open the downloaded update from Downloads to install it")
-                    }
+            // 3.2.5: from Swift's own checked copy, which no other app can swap.
+            Updates.whenGenuine(this, item) { intent ->
+                try {
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    snack("Open the downloaded update from Downloads to install it")
                 }
             }
         }

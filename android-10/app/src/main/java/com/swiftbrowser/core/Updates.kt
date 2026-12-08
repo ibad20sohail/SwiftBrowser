@@ -230,23 +230,47 @@ object Updates {
     /** The same keys signed both (and there are some). */
     fun sameSigners(mine: List<String>, theirs: List<String>): Boolean = mine.isNotEmpty() && mine.toSet() == theirs.toSet()
 
+    /** 3.2.5: the folder in Swift's own storage the update is installed from (file_paths.xml "updates"). */
+    private fun privateDir(ctx: Context) = File(ctx.cacheDir, "updates")
+
     /**
-     * 3.0: the update [item] finished downloading: [install] runs (on the main thread) only when the
-     * file is a genuine Swift update; otherwise it is deleted, and [a] says why.
+     * 3.0: the update [item] finished downloading: [install] runs (on the main thread) with the
+     * installer's intent only when the file is a genuine Swift update; otherwise it is deleted, and
+     * [a] says why. 3.2.5: the download lies in the download folder, where another app with storage
+     * access could swap it between the check and the install; so it is copied into Swift's own
+     * storage first, the copy is checked, and the installer gets the copy ([deleteOldApks] deletes it
+     * once installed).
      */
-    fun whenGenuine(a: Activity, item: com.swiftbrowser.download.Downloads.Item, install: () -> Unit) {
+    fun whenGenuine(a: Activity, item: com.swiftbrowser.download.Downloads.Item, install: (android.content.Intent) -> Unit) {
         val path = item.filePath
         // Android reads the whole file to check it: a few seconds on a slow phone.
         val checkingFile = com.swiftbrowser.ui.Messages.sticky(a, "Checking the update…")
         io.execute {
-            val genuine = isGenuine(a, File(path))
+            val copy = try {
+                val dir = privateDir(a).apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                File(dir, "Swift-update.apk").also { File(path).copyTo(it, overwrite = true) }
+            } catch (e: Exception) {
+                L.w("The update couldn't be copied into Swift's storage", e)
+                null
+            }
+            val genuine = copy != null && isGenuine(a, copy)
+            val intent = copy?.takeIf { genuine }?.let { installIntent(a, it) }
             main.post {
                 checkingFile?.dismiss()
-                if (genuine) {
+                if (intent != null) {
                     noteFile(path)
-                    install()
+                    install(intent)
                     return@post
                 }
+                if (copy == null || genuine) {
+                    copy?.delete()
+                    if (!a.isFinishing && !a.isDestroyed) {
+                        com.swiftbrowser.ui.Messages.show(a, "Swift couldn't get the update ready. Free some space, then check for updates again in Settings → About Swift.", long = true)
+                    }
+                    return@post
+                }
+                copy.delete()
                 L.w("A downloaded update isn't signed like Swift: deleted")
                 com.swiftbrowser.download.Downloads.remove(item.id, deleteFile = true)
                 if (!a.isFinishing && !a.isDestroyed) {
@@ -254,6 +278,17 @@ object Updates {
                 }
             }
         }
+    }
+
+    /** 3.2.5: Android's installer for [apk] in Swift's own storage, allowed to read it through Swift's FileProvider; null if it can't be shared. */
+    private fun installIntent(ctx: Context, apk: File): android.content.Intent? = try {
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", apk)
+        android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    } catch (e: Exception) {
+        L.w("The update can't be handed to the installer", e)
+        null
     }
 
     private const val RELEASE_DOWNLOADS = "https://github.com/ibad20sohail/SwiftBrowser/releases/download/"
@@ -301,7 +336,9 @@ object Updates {
         val noted = prefs.updateFiles
         val downloads = listOf(com.swiftbrowser.download.Downloads.directory(), com.swiftbrowser.download.Downloads.defaultDirectory())
             .flatMap { listOf(it, File(it, "Apps")) }.distinct()
-        val candidates = noted.map { File(it) } + downloads.flatMap { dir -> dir.listFiles { f -> f.isFile && APK_NAME.matches(f.name) }.orEmpty().toList() }
+        val candidates = noted.map { File(it) } + downloads.flatMap { dir -> dir.listFiles { f -> f.isFile && APK_NAME.matches(f.name) }.orEmpty().toList() } +
+            // 3.2.5: the copy the installer was given (whenGenuine), once it is installed.
+            privateDir(ctx).listFiles { f -> f.isFile }.orEmpty().toList()
         val active = downloadId.takeIf { it >= 0 }?.let { com.swiftbrowser.download.Downloads.get(it)?.filePath }
         val keep = HashSet<String>()
         for (f in candidates.distinctBy { it.absolutePath }) {

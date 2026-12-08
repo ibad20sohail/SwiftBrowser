@@ -2531,20 +2531,36 @@ class SettingsActivity : AppCompatActivity() {
                 snack("That backup was made by a newer Swift. Update Swift, then restore it.")
                 return@launch
             }
+            // 3.2.5: a file locked whole with the backup password opens first; all of it is trusted then.
+            val sealed = Backup.sealedBox(root)
+            if (sealed != null) {
+                BackupUi.openSealed(this@SettingsActivity, sealed) { inside -> confirmRestore(inside, sealed = true) }
+            } else {
+                confirmRestore(root, sealed = false)
+            }
+        }
+    }
+
+    private fun confirmRestore(root: org.json.JSONObject, sealed: Boolean) {
+        run {
             val s = Backup.summary(root)
             // 3.0.8: its sign-ins and addresses (an older one's passwords too), locked with a backup password.
-            val locked = root.optJSONObject("locked")
+            // 3.2.5: in a file locked whole, they are inside it, open already.
+            val locked = if (sealed) null else root.optJSONObject("locked")
+            val hasSecrets = locked != null || (sealed && Backup.hasSecrets(root))
             val d = MaterialAlertDialogBuilder(this@SettingsActivity)
                 .setTitle("Restore this backup?")
                 .setMessage(
                     "Made on ${s.created}: ${s.profiles} ${if (s.profiles == 1) "profile" else "profiles"}, ${s.bookmarks} ${if (s.bookmarks == 1) "bookmark" else "bookmarks"}, " +
                         "${s.tabs} ${if (s.tabs == 1) "tab" else "tabs"} and ${s.history} ${if (s.history == 1) "history entry" else "history entries"}.\n\nThey are added to what is on your phone, its settings " +
                         "replace these, and Swift restarts. " +
-                        if (locked != null) "It also holds sign-ins and saved addresses, locked with a backup password. The VPN is never in backups."
+                        if (hasSecrets) "It also holds sign-ins and saved addresses, locked with a backup password. The VPN is never in backups."
                         else "Passwords and the VPN are never in backups.",
                 )
                 .setPositiveButton("Restore") { _, _ ->
-                    if (locked != null) {
+                    if (sealed) {
+                        restoreNow(root, root.takeIf { hasSecrets }, locked = true)
+                    } else if (locked != null) {
                         BackupUi.openLocked(this@SettingsActivity, locked, then = { secrets -> restoreNow(root, secrets) })
                     } else {
                         restoreNow(root, null)
@@ -2557,10 +2573,10 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /** 3.0.8: the restore itself, with the locked part's passwords and sign-ins if it was opened. */
-    private fun restoreNow(root: org.json.JSONObject, secrets: org.json.JSONObject?) {
+    private fun restoreNow(root: org.json.JSONObject, secrets: org.json.JSONObject?, locked: Boolean = false) {
         // 3.0: a backup that can't be restored changes nothing, and says so. 3.0.1: one
         // that was says exactly what went in, then Swift restarts to load it.
-        Backup.restoreThen(this@SettingsActivity, root, secrets) { restored ->
+        Backup.restoreThen(this@SettingsActivity, root, secrets, locked) { restored ->
             if (isFinishing || isDestroyed) {
                 if (restored != null) SwiftApp.restart(this@SettingsActivity)
             } else if (restored == null) {

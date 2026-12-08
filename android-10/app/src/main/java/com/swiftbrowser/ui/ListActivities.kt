@@ -1263,6 +1263,18 @@ class DownloadsActivity : ListActivity() {
             TorrentSheet.magnet(this, data.toString()) { added() }
             return
         }
+        // 3.2.5: this screen opens the file with Swift's own access: never one of Swift's private
+        // files (another app could point it at the saved sign-ins), only a file or another app's file link.
+        val own = when (data.scheme?.lowercase()) {
+            "file" -> data.path.let { it == null || com.swiftbrowser.core.AppFiles.isPrivate(this, java.io.File(it)) }
+            // Swift's FileProvider ("<package>.files") and any other provider of Swift's.
+            "content" -> data.authority.let { it == null || it.startsWith("$packageName.", ignoreCase = true) || it.equals(packageName, ignoreCase = true) }
+            else -> true
+        }
+        if (own) {
+            Messages.show(this, "Couldn't read this torrent file")
+            return
+        }
         lifecycleScope.launch {
             val bytes = withContext(Dispatchers.IO) {
                 runCatching {

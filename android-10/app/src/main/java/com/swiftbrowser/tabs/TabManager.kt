@@ -1282,15 +1282,19 @@ object TabManager {
 
     /** Web content called window.open() or followed a target=_blank link, and the policy allowed it. */
     fun openPopup(opener: Tab, uri: String): GeckoSession {
-        val tab = createTab(uri, opener.profileId, opener, opener.desktop, opener.incognito)
+        // 3.2.5: blank until the engine says its page is there: its opener could stop the load and
+        // write a fake page under the address it asked for (TabRules.openingAddress).
+        val tab = createTab(TabRules.openingAddress(uri, byPage = true), opener.profileId, opener, opener.desktop, opener.incognito)
         tab.approvedUrl = uri
         tab.lastClick = opener.lastClick
-        return openedByEngine(tab)
+        return openedByEngine(tab, uri)
     }
 
     /** An extension (uBlock Origin) opened a page such as its dashboard or logger. */
-    fun openForExtension(url: String?): GeckoSession =
-        openedByEngine(createTab(url ?: "about:blank", Profiles.currentId, current, false, false))
+    fun openForExtension(url: String?): GeckoSession {
+        val address = url ?: "about:blank"
+        return openedByEngine(createTab(TabRules.openingAddress(address, byPage = false), Profiles.currentId, current, false, false), address)
+    }
 
     /**
      * 3.0: a new tab whose session the engine opens itself, as the new window of a page (or an
@@ -1302,31 +1306,33 @@ object TabManager {
      * and the engine's window stayed open, hidden, for good: its alerts showed over other pages, and
      * window.close() or uBlock Origin closing an ad pop-up did nothing.
      */
-    private fun openedByEngine(tab: Tab): GeckoSession {
+    private fun openedByEngine(tab: Tab, address: String): GeckoSession {
         tab.popup = true
         val session = SessionFactory.create(tab)
         tab.sessionOpening = true
         // Its progress shows at once, and the engine's first blank page doesn't take its address.
-        if (!tab.isBlank) {
+        if (!UrlUtils.isBlank(address)) {
             tab.loading = true
             tab.progress = 5
         }
         select(tab)
-        watchOpening(tab, session, 0)
+        watchOpening(tab, session, 0, address)
         return session
     }
 
     /** Waits for the engine to open [session] (see [openedByEngine]): a couple of passes, then 50 ms at a time, for 2 s at most. */
-    private fun watchOpening(tab: Tab, session: GeckoSession, tries: Int) {
+    private fun watchOpening(tab: Tab, session: GeckoSession, tries: Int, address: String) {
         main.postDelayed({
             when {
                 session.isOpen -> onOpenedByEngine(tab, session)
-                tries < 40 -> watchOpening(tab, session, tries + 1)
+                tries < 40 -> watchOpening(tab, session, tries + 1, address)
                 tab.session === session -> {
                     // Never opened (its opener closed first, say): the tab loads its address itself.
                     L.w("Tab ${tab.id}: the engine didn't open its new window; loading it again")
                     tab.sessionOpening = false
                     tab.loading = false
+                    // 3.2.5: Swift's own load in a new window no page can reach: it may show the address.
+                    if (tab.isBlank) tab.url = address
                     if (tab === current) {
                         val s = ensureLive(tab)
                         if (s.isOpen) activate(tab, s)

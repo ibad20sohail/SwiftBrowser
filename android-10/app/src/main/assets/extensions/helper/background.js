@@ -287,7 +287,9 @@ function keepArticle(id, article) {
   }).catch(() => { });
 }
 
-async function startReader(tabId, incognito) {
+// 3.2.5: [page] is the tab's address as the engine reports it: the reader page's own address carries
+// it ("?from="), so Swift's address bar names the article's site, not the title the page chose.
+async function startReader(tabId, incognito, page) {
   try {
     await browser.tabs.executeScript(tabId, { file: '/reader/Readability.js' });
     const results = await browser.tabs.executeScript(tabId, { file: '/reader/parse.js' });
@@ -301,7 +303,8 @@ async function startReader(tabId, incognito) {
     while (articles.size > 6) { articles.delete(articles.keys().next().value); }
     // An incognito tab's article is never written down (2.6): it lives only in memory.
     if (!incognito) { keepArticle(id, article); }
-    post({ type: 'reader-ready', tabId, url: browser.runtime.getURL('reader/view.html') + '#' + id });
+    const from = page ? '?from=' + encodeURIComponent(String(page).split('#')[0]) : '';
+    post({ type: 'reader-ready', tabId, url: browser.runtime.getURL('reader/view.html') + from + '#' + id });
   } catch (e) {
     post({ type: 'reader-failed', tabId });
   }
@@ -401,7 +404,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
     return Promise.resolve({ tabId: sender.tab ? sender.tab.id : -1 });
   }
   if (msg && msg.type === 'reader-start' && sender.tab && /^https?:/i.test(from)) {
-    startReader(sender.tab.id, sender.tab.incognito === true);
+    startReader(sender.tab.id, sender.tab.incognito === true, sender.tab.url || from);
     return undefined;
   }
   if (msg && msg.type === 'reader-get') {

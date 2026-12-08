@@ -49,6 +49,9 @@ object NavPolicy {
     /** How long after typing an address (or Back, reload) the page may still send you on by itself. */
     private const val USER_NAV_MS = 3000L
 
+    /** 3.2.5: how long a question to open another app counts as on screen at most (see [mayAskForApp]). */
+    private const val ASKING_MAX_MS = 120_000L
+
     private fun site(url: String?): String? = UrlUtils.plainHost(url)?.let { UrlUtils.siteOfHost(it) }
 
     /** 3.0: [url] is a sign-in or payment page (see [SIGN_IN_HOSTS]). */
@@ -108,6 +111,23 @@ object NavPolicy {
             !waited && clickMayBePending(click, now) -> Decision.WAIT
             else -> Decision.BLOCK
         }
+    }
+
+    /**
+     * 3.2.5: whether a page's link to another app (intent:, market:, tel:, a magnet link…) may ask
+     * to open it, at every ad-blocking level (it was any at Balanced): only when the user started
+     * it: a tap ([gesture]); an address Swift loads itself ([direct]: typed, or sent by another
+     * app); or a redirect ([redirect]) right after the user tapped a link on the page ([clickAt])
+     * or went somewhere ([userNavAt]). And never while the tab already asks ([askingSince], when the
+     * question went up, 0 for none): a page can't stack questions to wear you down. One that never
+     * said it closed (its screen went) stops counting after a while.
+     */
+    fun mayAskForApp(
+        gesture: Boolean, direct: Boolean, redirect: Boolean, clickAt: Long?, userNavAt: Long, now: Long, askingSince: Long,
+    ): Boolean {
+        if (askingSince > 0 && now - askingSince in 0 until ASKING_MAX_MS) return false
+        if (gesture || direct) return true
+        return redirect && ((clickAt != null && now - clickAt in 0..CLICK_WINDOW_MS) || now - userNavAt < USER_NAV_MS)
     }
 
     /**

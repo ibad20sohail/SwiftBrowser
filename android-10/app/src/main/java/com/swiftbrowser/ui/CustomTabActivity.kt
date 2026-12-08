@@ -753,7 +753,11 @@ class CustomTabActivity : AppCompatActivity() {
         val local = UrlUtils.isLocalFile(intent.scheme)
         val resolved = if (local) null else packageManager.resolveActivity(intent, 0)
         val backToCaller = caller != null && resolved?.activityInfo?.packageName == caller
-        if (!CustomTabRules.mayAskForApp(tapped, AdBlock.levelFor(page.url), backToCaller)) return
+        // 3.2.5: after a tap at every level, and one question at a time.
+        if (!CustomTabRules.mayAskForApp(tapped, backToCaller, askingApp)) {
+            L.d("Small window: a page's link to an app ${if (askingApp) "while it already asks" else "without a tap"}: ignored")
+            return
+        }
         val fallback = try {
             intent.getStringExtra("browser_fallback_url")?.takeIf { UrlUtils.isHttp(it) }
         } catch (_: RuntimeException) {
@@ -766,9 +770,12 @@ class CustomTabActivity : AppCompatActivity() {
             else say(if (local) "This link can't be opened" else "No app on your phone can open this link")
             return
         }
+        val app = resolved.loadLabel(packageManager)
+        askingApp = true
         MaterialAlertDialogBuilder(this)
-            .setTitle("Open in ${resolved.loadLabel(packageManager)}?")
-            .setMessage("This page wants to open another app.")
+            .setTitle("Open in $app?")
+            // 3.2.5: who asks, by name.
+            .setMessage("${UrlUtils.siteName(page.url).ifEmpty { "This page" }} wants to open $app.")
             .setPositiveButton("Open") { _, _ ->
                 try {
                     startActivity(intent)
@@ -777,8 +784,12 @@ class CustomTabActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton("Stay here", null)
+            .setOnDismissListener { askingApp = false }
             .showImmersive()
     }
+
+    /** 3.2.5: a page's question to open another app is on screen; others meanwhile are dropped. */
+    private var askingApp = false
 
     // ------------------------------------------------------------------ the engine's reports
 
@@ -1068,7 +1079,8 @@ class CustomTabActivity : AppCompatActivity() {
                 GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE ->
                     liteAtLeast(perm.uri, LiteLevel.HIGH) || SwiftApp.prefs.autoplayMuted
                 GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS -> true
-                GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE -> SiteSettings.autoplay(UrlUtils.site(perm.uri))
+                // 3.2.5: by exact host, as in a tab.
+                GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE -> SiteSettings.autoplay(com.swiftbrowser.core.PermissionRules.hostOf(perm.uri))
                 GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> {
                     sayOpenInSwift()
                     false

@@ -67,17 +67,18 @@ class NotificationRulesTest {
     }
 
     @Test
-    fun theSiteIsThePagesOrTheOrigins() {
-        assertEquals("example.com", NotificationRules.siteOf("https://www.example.com/inbox?x=1"))
-        assertEquals("example.co.uk", NotificationRules.siteOf("https://mail.example.co.uk/"))
+    fun theHostIsThePagesOrTheOrigins() {
+        // 3.2.5: the exact host, not the site.
+        assertEquals("www.example.com", NotificationRules.hostOf("https://www.example.com/inbox?x=1"))
+        assertEquals("mail.example.co.uk", NotificationRules.hostOf("https://mail.example.co.uk/"))
         // Without the page's address: the origin, as the engine writes it.
-        assertEquals("example.com", NotificationRules.siteOf(null, "https://chat.example.com"))
-        assertEquals("example.com", NotificationRules.siteOf("", "https://chat.example.com^userContextId=3"))
+        assertEquals("chat.example.com", NotificationRules.hostOf(null, "https://chat.example.com"))
+        assertEquals("chat.example.com", NotificationRules.hostOf("", "https://chat.example.com^userContextId=3"))
         // Not a website's.
-        assertNull(NotificationRules.siteOf(null, "moz-extension://0f3a-11"))
-        assertNull(NotificationRules.siteOf("file:///sdcard/page.html"))
-        assertNull(NotificationRules.siteOf(null, ""))
-        assertNull(NotificationRules.siteOf(null))
+        assertNull(NotificationRules.hostOf(null, "moz-extension://0f3a-11"))
+        assertNull(NotificationRules.hostOf("file:///sdcard/page.html"))
+        assertNull(NotificationRules.hostOf(null, ""))
+        assertNull(NotificationRules.hostOf(null))
     }
 
     @Test

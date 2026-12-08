@@ -7,7 +7,8 @@ import com.swiftbrowser.adblock.AdBlock
 /**
  * What the user chose for one site (by its registrable domain, see UrlUtils.site): desktop
  * version, sound that starts by itself, location, notifications (3.2.1), its own Lite mode level. The ad-blocking level per site is kept by
- * AdBlock; together they make the site settings page.
+ * AdBlock; together they make the site settings page. 3.2.5: sound, location and notifications are
+ * kept per exact host instead ([BY_HOST], PermissionRules).
  *
  * 3.0.1: what is chosen from an incognito tab (the `incognito` arguments) is kept in memory only and
  * goes when the last incognito tab closes ([onIncognitoEnded]): incognito leaves nothing behind.
@@ -61,7 +62,34 @@ object SiteSettings {
 
     private val sp get() = SwiftApp.prefs.sp
 
-    private fun set(key: String): Set<String> = sp.getStringSet(key, emptySet())?.toSet() ?: emptySet()
+    /**
+     * 3.2.5: the answers kept per exact host, not per site (PermissionRules): sound that starts by
+     * itself, location and notifications. Their functions here take a host (PermissionRules.hostOf).
+     */
+    private val BY_HOST = setOf(AUTOPLAY, LOCATION_ALLOW, LOCATION_BLOCK, NOTIFY_ALLOW, NOTIFY_BLOCK)
+
+    @Volatile
+    private var byHostChecked = false
+
+    /**
+     * 3.2.5: once, the answers kept per site before become their site's own name and its "www."
+     * (PermissionRules.hostsOfOldSites), so that nobody is asked again on the pages they used.
+     */
+    private fun toHostsOnce() {
+        if (byHostChecked) return
+        byHostChecked = true
+        if (sp.getBoolean("site_permissions_by_host", false)) return
+        sp.edit {
+            for (key in BY_HOST) putStringSet(key, PermissionRules.hostsOfOldSites(sp.getStringSet(key, emptySet())?.toSet() ?: emptySet()))
+            putBoolean("site_permissions_by_host", true)
+        }
+        L.d("Site settings: answers about location, notifications and sound are kept per host now")
+    }
+
+    private fun set(key: String): Set<String> {
+        if (key in BY_HOST) toHostsOnce()
+        return sp.getStringSet(key, emptySet())?.toSet() ?: emptySet()
+    }
 
     private fun isOn(key: String, site: String?, incognito: Boolean): Boolean {
         site ?: return false
@@ -86,11 +114,16 @@ object SiteSettings {
 
     fun setDesktop(site: String, on: Boolean, incognito: Boolean = false) = put(DESKTOP, site, on, incognito)
 
-    /** Videos on the site may start with sound by themselves (blocked everywhere else). */
-    fun autoplay(site: String?, incognito: Boolean = false): Boolean = isOn(AUTOPLAY, site, incognito)
+    /** Videos on the host may start with sound by themselves (blocked everywhere else). 3.2.5: by host. */
+    fun autoplay(host: String?, incognito: Boolean = false): Boolean = isOn(AUTOPLAY, host, incognito)
 
-    fun setAutoplay(site: String, on: Boolean, incognito: Boolean = false) = put(AUTOPLAY, site, on, incognito)
+    fun setAutoplay(host: String, on: Boolean, incognito: Boolean = false) {
+        put(AUTOPLAY, host, on, incognito)
+        // 3.2.5: the engine keeps the answer it was given last; it follows the switch now.
+        com.swiftbrowser.engine.SiteNotifications.syncEngine()
+    }
 
+    /** 3.2.5: by host ([site] is one, see PermissionRules.hostOf). */
     fun location(site: String?, incognito: Boolean = false): Location {
         site ?: return Location.ASK
         val saved = when (site) {
@@ -194,15 +227,18 @@ object SiteSettings {
     fun setLocation(site: String, value: Location, incognito: Boolean = false) {
         if (incognito) {
             incognitoLocation.set(site, value)
-            return
+        } else {
+            incognitoLocation.drop(site)
+            put(LOCATION_ALLOW, site, value == Location.ALLOW)
+            put(LOCATION_BLOCK, site, value == Location.BLOCK)
         }
-        incognitoLocation.drop(site)
-        put(LOCATION_ALLOW, site, value == Location.ALLOW)
-        put(LOCATION_BLOCK, site, value == Location.BLOCK)
+        // 3.2.5: the engine keeps what it was told and stops asking: a Block chosen here (or Ask
+        // again) has to reach it, or a site allowed once would keep the location.
+        com.swiftbrowser.engine.SiteNotifications.syncEngine()
     }
 
-    /** How many sites may use the location without asking (saved), for the security status (3.0.1). */
-    fun locationAllowedCount(): Int = set(LOCATION_ALLOW).size
+    /** How many sites may use the location without asking (saved), for the security status (3.0.1; 3.2.5: hosts of one site count once). */
+    fun locationAllowedCount(): Int = set(LOCATION_ALLOW).map { UrlUtils.siteOfHost(it) }.distinct().size
 
     /** 3.2.1: whether [site] may send notifications: Ask until the user answers the site's question, or chooses in its Site settings. */
     fun notifications(site: String?): Notifications {
@@ -251,10 +287,10 @@ object SiteSettings {
             AdBlock.setOverride(site, null, incognito = true)
             if (liteLevel(site) != null) setLiteLevel(site, null, incognito = true)
         } else {
-            // 3.2.1: the engine hears when a notifications choice goes (see setNotifications).
-            val notified = notifications(site) != Notifications.ASK
+            // 3.2.1: the engine hears when a notifications choice goes (see setNotifications); 3.2.5:
+            // and a location or sound one.
             for (key in KEYS) put(key, site, false)
-            if (notified) com.swiftbrowser.engine.SiteNotifications.syncEngine()
+            com.swiftbrowser.engine.SiteNotifications.syncEngine()
             incognitoLocation.drop(site)
             setTextScale(site, null)
             AdBlock.setOverride(site, null)
@@ -313,5 +349,7 @@ object SiteSettings {
         sp.edit {
             for ((key, sites) in data) if (key in KEYS) putStringSet(key, set(key) + sites)
         }
+        // 3.2.5: what the engine keeps follows what came back.
+        com.swiftbrowser.engine.SiteNotifications.syncEngine()
     }
 }

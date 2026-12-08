@@ -5,9 +5,9 @@ import android.os.Handler
 import android.os.Looper
 import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.adblock.AdBlock
-import com.swiftbrowser.adblock.AdLevel
 import com.swiftbrowser.adblock.NavPolicy
 import com.swiftbrowser.core.L
+import com.swiftbrowser.core.PermissionRules
 import com.swiftbrowser.core.Profiles
 import com.swiftbrowser.core.SiteSettings
 import com.swiftbrowser.core.UrlUtils
@@ -159,12 +159,19 @@ class TabDelegates(private val tab: Tab) :
         // playlist) is over, and this one says its own. Not at the start of a load: one that turns
         // into a download, is stopped or has no page leaves the page there, still playing, and the
         // engine doesn't say again what that page offers.
-        if (pageChange.onAddress()) Playback.onFeatures(tab, 0)
+        if (pageChange.onAddress()) {
+            Playback.onFeatures(tab, 0)
+            // 3.2.5: a location answered just for the page before is forgotten with it.
+            locationOnce?.let { SiteNotifications.forgetOnce(it) }
+            locationOnce = null
+        }
         if (url == null) return
         // 3.2.1: what the engine remembers about notifications for this page follows Site settings.
-        SiteNotifications.keepInStep(perms)
+        // 3.2.5: its location and sound too, but the answer this page was just given.
+        SiteNotifications.keepInStep(perms, locationOnce?.let { PermissionRules.hostOf(it.uri) })
         // The engine's own blank page while a tab starts up; the tab keeps the address it is loading.
-        if (url == "about:blank" && !tab.isBlank && tab.loading) return
+        // 3.2.5: a page's pop-up has none of its own until its page is there (TabRules.openingAddress).
+        if (TabRules.keepsAddress(tab.url, url, tab.loading)) return
         tab.url = url
         TabManager.scheduleSave(tab)
         changed()
@@ -184,8 +191,16 @@ class TabDelegates(private val tab: Tab) :
         val url = request.uri
         if (!UrlUtils.isWebScheme(url)) {
             // intent://, market://, tel:, whatsapp: ... Ask first; silent attempts are ad tricks.
-            val level = AdBlock.levelFor(tab.url)
-            if (request.hasUserGesture || level < AdLevel.HIGH) ui?.onExternalApp(tab, url)
+            // 3.2.5: at every level (NavPolicy.mayAskForApp), and one question at a time.
+            val asks = NavPolicy.mayAskForApp(
+                request.hasUserGesture, request.isDirectNavigation, request.isRedirect, tab.lastClick?.time, tab.userNavAt,
+                System.currentTimeMillis(), tab.askingAppAt,
+            )
+            if (asks) {
+                ui?.onExternalApp(tab, url)
+            } else if (!tab.incognito) {
+                L.d("Tab ${tab.id}: ${UrlUtils.siteName(tab.url)} tried to open ${TabRules.logKind(url)} without a tap, or while it already asks: ignored")
+            }
             return GeckoResult.deny()
         }
         // Sites set to their desktop version get it from the first request on (and others don't).
@@ -575,6 +590,12 @@ class TabDelegates(private val tab: Tab) :
 
     // ------------------------------------------------------------------ permissions
 
+    /**
+     * 3.2.5: the location question the tab's page asked last, while its answer (not one Site settings
+     * keeps) still holds for that page; the engine is made to forget it when the page goes.
+     */
+    private var locationOnce: ContentPermission? = null
+
     /** 3.0.7: the page at [uri] is at Lite mode [level] or above (its site's own level, or all sites'). */
     private fun liteAtLeast(uri: String?, level: com.swiftbrowser.core.LiteLevel): Boolean =
         com.swiftbrowser.core.LiteLevel.effective(
@@ -597,25 +618,33 @@ class TabDelegates(private val tab: Tab) :
             GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE -> GeckoResult.fromValue(ContentPermission.VALUE_DENY)
             GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS -> storageAccess(session, perm)
             // Sound only after the user presses play (stops noisy auto-playing ads), unless the site is allowed.
+            // 3.2.5: by exact host (PermissionRules).
             GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE -> GeckoResult.fromValue(
-                if (SiteSettings.autoplay(UrlUtils.site(perm.uri), tab.incognito)) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY,
+                PermissionRules.autoplayValue(SiteSettings.autoplay(PermissionRules.hostOf(perm.uri), tab.incognito)),
             )
             // 3.2.1: a site may ask to send notifications (it was always refused).
             GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> notifications(session, perm)
             GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> {
-                val site = UrlUtils.site(perm.uri)
-                when (SiteSettings.location(site, tab.incognito)) {
+                // 3.2.5: kept for the exact host that asks, not its whole site.
+                val host = PermissionRules.hostOf(perm.uri)
+                when (SiteSettings.location(host, tab.incognito)) {
                     SiteSettings.Location.ALLOW -> GeckoResult.fromValue(ContentPermission.VALUE_ALLOW)
                     SiteSettings.Location.BLOCK -> GeckoResult.fromValue(ContentPermission.VALUE_DENY)
                     // 3.0: the answer can be kept for the site (not from incognito, which leaves nothing behind).
                     SiteSettings.Location.ASK -> SessionFactory.prompts.askPermission(
                         session,
-                        "Allow ${UrlUtils.host(perm.uri) ?: "this site"} to use your location?",
-                        rememberable = site != null && !tab.incognito,
+                        "Allow ${host ?: "this site"} to use your location?",
+                        rememberable = host != null && !tab.incognito,
                     ) { allowed, remember ->
-                        if (remember && site != null) {
-                            SiteSettings.setLocation(site, if (allowed) SiteSettings.Location.ALLOW else SiteSettings.Location.BLOCK)
+                        if (remember && host != null) {
+                            SiteSettings.setLocation(host, if (allowed) SiteSettings.Location.ALLOW else SiteSettings.Location.BLOCK)
                         }
+                    }.also {
+                        // 3.2.5: the engine keeps whatever it is told, for ever: an answer that wasn't
+                        // to be remembered (or none, the question closed) is forgotten when this page
+                        // goes (onLocationChange); one remembered stays, as Site settings says it.
+                        locationOnce?.takeIf { old -> PermissionRules.hostOf(old.uri) != host }?.let { old -> SiteNotifications.forgetOnce(old) }
+                        locationOnce = perm
                     }
                 }
             }
@@ -634,7 +663,7 @@ class TabDelegates(private val tab: Tab) :
      * without an answer, sites not allowed to ask) is "not now", which it doesn't keep.
      */
     private fun notifications(session: GeckoSession, perm: ContentPermission): GeckoResult<Int> {
-        val site = NotificationRules.siteOf(perm.uri)
+        val site = NotificationRules.hostOf(perm.uri)
         val choice = site?.let { SiteSettings.notifications(it) }
         val answer = NotificationRules.answer(SwiftApp.prefs.siteNotifications, choice, tab.incognito || perm.privateMode)
         if (!tab.incognito && site != null) L.d("$site asks to send notifications: ${answer.name.lowercase().replace('_', ' ')}")

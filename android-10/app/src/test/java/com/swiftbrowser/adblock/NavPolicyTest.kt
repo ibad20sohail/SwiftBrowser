@@ -102,4 +102,25 @@ class NavPolicyTest {
             NavPolicy.navigation(AdLevel.BALANCED, "https://ads.example/", page, false, false, false, null, now, 0, false, true),
         )
     }
+
+    @Test
+    fun anAppIsAskedForOnlyAfterATapOrSwiftsOwnLoad() {
+        // 3.2.5: at every level (the rule no longer looks at it).
+        assertTrue(NavPolicy.mayAskForApp(gesture = true, direct = false, redirect = false, clickAt = null, userNavAt = 0, now = now, askingSince = 0))
+        assertTrue(NavPolicy.mayAskForApp(gesture = false, direct = true, redirect = false, clickAt = null, userNavAt = 0, now = now, askingSince = 0))
+        // A page's script, without a tap: dropped.
+        assertFalse(NavPolicy.mayAskForApp(gesture = false, direct = false, redirect = false, clickAt = now - 100, userNavAt = 0, now = now, askingSince = 0))
+        // A link that redirects to the app right after a tap, or after going somewhere: asked.
+        assertTrue(NavPolicy.mayAskForApp(gesture = false, direct = false, redirect = true, clickAt = now - 1_000, userNavAt = 0, now = now, askingSince = 0))
+        assertTrue(NavPolicy.mayAskForApp(gesture = false, direct = false, redirect = true, clickAt = null, userNavAt = now - 1_000, now = now, askingSince = 0))
+        // A redirect long after any tap: dropped.
+        assertFalse(NavPolicy.mayAskForApp(gesture = false, direct = false, redirect = true, clickAt = now - 60_000, userNavAt = now - 60_000, now = now, askingSince = 0))
+    }
+
+    @Test
+    fun oneQuestionToOpenAnAppAtATime() {
+        assertFalse(NavPolicy.mayAskForApp(gesture = true, direct = false, redirect = false, clickAt = null, userNavAt = 0, now = now, askingSince = now - 5_000))
+        // One whose screen went without saying it closed stops counting after a while.
+        assertTrue(NavPolicy.mayAskForApp(gesture = true, direct = false, redirect = false, clickAt = null, userNavAt = 0, now = now, askingSince = now - 600_000))
+    }
 }

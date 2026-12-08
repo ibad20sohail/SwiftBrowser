@@ -21,6 +21,7 @@ import androidx.core.content.edit
 import com.swiftbrowser.R
 import com.swiftbrowser.core.Background
 import com.swiftbrowser.core.L
+import com.swiftbrowser.core.PermissionRules
 import com.swiftbrowser.core.SiteSettings
 import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.tabs.TabManager
@@ -108,7 +109,7 @@ object SiteNotifications : WebNotificationDelegate {
     // ------------------------------------------------------------------ showing
 
     override fun onShowNotification(notification: WebNotification) {
-        val site = NotificationRules.siteOf(notification.source, notification.origin)
+        val site = NotificationRules.hostOf(notification.source, notification.origin)
         if (site == null || !NotificationRules.shows(SiteSettings.notifications(site), notification.privateBrowsing) || !allowedByAndroid()) {
             // Not shown: the page hears that (as when the engine has nobody to show it).
             gone(notification)
@@ -324,20 +325,54 @@ object SiteNotifications : WebNotificationDelegate {
      * that the site can ask. That also puts right what older versions and a restored backup leave
      * behind: before 3.2.1 every site that asked was refused, and the engine still remembers each
      * of them as blocked.
+     *
+     * 3.2.5: the location and sound that starts by itself too (the engine keeps every answer for
+     * ever and stops asking): an Allow given once, without "Remember", or a Block chosen in Site
+     * settings since, would otherwise hold for good. [answeredOnce]: the host whose location the
+     * calling tab's page was given just for itself (TabDelegates), left until that page goes.
      */
-    fun keepInStep(perms: List<ContentPermission>?) {
+    fun keepInStep(perms: List<ContentPermission>?, answeredOnce: String? = null) {
         for (p in perms ?: return) {
-            // Incognito tabs are always refused, and the engine forgets theirs when incognito ends.
-            if (p.permission != GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION || p.privateMode) continue
-            val site = NotificationRules.siteOf(p.uri) ?: continue
-            val wanted = NotificationRules.engineValue(SiteSettings.notifications(site))
-            if (p.value == wanted) continue
-            try {
-                Engine.storage.setPermission(p, wanted)
-                L.d("Notifications: what the engine remembers of $site follows Site settings again")
-            } catch (e: Exception) {
-                L.w("Couldn't tell the engine about $site's notifications", e)
+            val host = NotificationRules.hostOf(p.uri) ?: continue
+            val wanted = when (p.permission) {
+                // Incognito tabs are always refused, and the engine forgets theirs when incognito ends.
+                GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION ->
+                    if (p.privateMode) continue else NotificationRules.engineValue(SiteSettings.notifications(host))
+                GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION ->
+                    if (host == answeredOnce) continue else PermissionRules.locationValue(SiteSettings.location(host, p.privateMode))
+                GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ->
+                    PermissionRules.autoplayValue(SiteSettings.autoplay(host, p.privateMode))
+                else -> continue
             }
+            if (p.value == wanted) continue
+            set(p, wanted, host)
+        }
+    }
+
+    /**
+     * 3.2.5: [perm] (as a page asked for it) was answered for that page only: the engine forgets the
+     * answer once the page goes, so the site asks again next time, unless Site settings keeps an
+     * answer for it by now.
+     */
+    fun forgetOnce(perm: ContentPermission) {
+        val host = NotificationRules.hostOf(perm.uri) ?: return
+        if (perm.permission != GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION) return
+        set(perm, PermissionRules.locationValue(SiteSettings.location(host, perm.privateMode)), host)
+    }
+
+    private fun set(p: ContentPermission, value: Int, host: String) {
+        val what = when (p.permission) {
+            GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> "notifications"
+            GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> "location"
+            else -> "sound"
+        }
+        // Nothing of incognito tabs in the log.
+        val who = if (p.privateMode) "an incognito site" else host
+        try {
+            Engine.storage.setPermission(p, value)
+            L.d("What the engine remembers of $who's $what follows Site settings again")
+        } catch (e: Exception) {
+            L.w("Couldn't tell the engine about $who's $what", e)
         }
     }
 }

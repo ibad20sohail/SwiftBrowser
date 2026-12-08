@@ -40,8 +40,8 @@ object SecurityStatus {
         }
         out += when {
             i.adLevel == AdLevel.OFF -> Line("Fake login (phishing) sites", State.OFF, "Not blocked while ad blocking is off.")
-            i.adLevel >= AdLevel.HIGH -> Line("Fake login (phishing) sites", State.ON, "Blocked by a list at ${i.adLevel.label}.")
-            else -> Line("Fake login (phishing) sites", State.OFF, "The list is on at High and Extreme. Malware sites are blocked at every level.")
+            // 3.2.5: the list is on from Balanced (AdBlock.BALANCED_LISTS).
+            else -> Line("Fake login (phishing) sites", State.ON, "Blocked by a list at ${i.adLevel.label}, as are malware sites.")
         }
         val dns = when (i.secureDns) {
             "off" -> null

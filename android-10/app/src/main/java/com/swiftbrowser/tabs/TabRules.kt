@@ -214,6 +214,26 @@ object TabRules {
         else -> Strip.SHOWN
     }
 
+    // ------------------------------------------------------------------ addresses
+
+    /**
+     * 3.2.5: the address a tab the engine opens itself has before its first page is there. A page's
+     * pop-up ([byPage]) starts blank: until the engine says another page took the window over
+     * (onLocationChange), the page that opened it can stop the load and write its own content into it
+     * (a fake sign-in under accounts.google.com, with the secure mark). An extension's page (uBlock
+     * Origin's dashboard) is Swift's own and shows its address at once.
+     */
+    fun openingAddress(asked: String, byPage: Boolean): String = if (byPage) "about:blank" else asked
+
+    /**
+     * Whether the tab keeps [tabUrl] when the engine reports [reported] as its page's address: only
+     * for the engine's own blank page while the tab starts loading an address Swift gave it (one the
+     * user typed, a restore). 3.2.5: a page's pop-up has no such address (see [openingAddress]), so
+     * it shows whatever the engine reports, and a load stopped before its page came keeps the last.
+     */
+    fun keepsAddress(tabUrl: String, reported: String, loading: Boolean): Boolean =
+        reported == "about:blank" && !com.swiftbrowser.core.UrlUtils.isBlank(tabUrl) && loading
+
     // ------------------------------------------------------------------ links from other apps
 
     /** A tab showing [tabUrl] shows exactly [url] (a link another app sent): the same, or with the slash a site's address gets. */

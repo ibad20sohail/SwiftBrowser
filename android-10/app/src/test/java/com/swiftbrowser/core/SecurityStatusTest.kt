@@ -35,7 +35,8 @@ class SecurityStatusTest {
     fun thePhishingListFollowsTheLevel() {
         assertEquals(State.ON, state(inputs(adLevel = AdLevel.HIGH), "Fake login (phishing) sites"))
         assertEquals(State.ON, state(inputs(adLevel = AdLevel.EXTREME), "Fake login (phishing) sites"))
-        assertEquals(State.OFF, state(inputs(adLevel = AdLevel.BALANCED), "Fake login (phishing) sites"))
+        // 3.2.5: on from Balanced, the level most people keep.
+        assertEquals(State.ON, state(inputs(adLevel = AdLevel.BALANCED), "Fake login (phishing) sites"))
         assertEquals(State.OFF, state(inputs(adLevel = AdLevel.OFF), "Fake login (phishing) sites"))
         assertEquals(State.OFF, state(inputs(adLevel = AdLevel.OFF), "Ad blocking"))
     }

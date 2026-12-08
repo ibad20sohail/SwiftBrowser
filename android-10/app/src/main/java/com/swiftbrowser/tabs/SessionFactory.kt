@@ -514,6 +514,7 @@ class TabDelegates(private val tab: Tab) :
         } catch (_: Exception) {
         }
         tab.session = null
+        tab.history = null
         tab.restoreToken = 0
         tab.loading = false
         tab.playing = false
@@ -559,6 +560,17 @@ class TabDelegates(private val tab: Tab) :
         if (!UrlUtils.isHttp(url) || tab.incognito) return null
         TabManager.recordVisit(tab, url)
         return GeckoResult.fromValue(true)
+    }
+
+    /** 3.2.4: the tab's back and forward pages, for the lists holding the menu's Back or Forward shows. */
+    override fun onHistoryStateChange(session: GeckoSession, historyList: GeckoSession.HistoryDelegate.HistoryList) {
+        if (tab.session !== session) return
+        tab.history = try {
+            TabHistory.Snapshot(historyList.map { TabHistory.Page(it.uri, it.title) }, historyList.currentIndex)
+        } catch (e: Exception) {
+            L.w("Couldn't read the tab's history", e)
+            null
+        }
     }
 
     // ------------------------------------------------------------------ permissions

@@ -65,6 +65,12 @@ class Tab(
 
     var canGoBack = false
     var canGoForward = false
+
+    /**
+     * 3.2.4: the tab's back and forward pages as its engine session last said them (holding the
+     * menu's Back or Forward lists them); null while it has no session to have said them.
+     */
+    var history: TabHistory.Snapshot? = null
     var progress = 100
     var loading = false
     var secure = false

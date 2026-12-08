@@ -125,7 +125,7 @@ class GroupStrip(context: Context) : FrameLayout(context) {
             })
         }
         while (chips.childCount > tabs.size) chips.removeViewAt(chips.childCount - 1)
-        groupColour = color(TabGroup.colorRes(group.color))
+        groupColour = shade(group)
         openTab = current
         openFade?.cancel()
         val fading = ArrayList<TextView>()
@@ -142,6 +142,7 @@ class GroupStrip(context: Context) : FrameLayout(context) {
     fun paint(c: BarColours) {
         openFade?.cancel()
         colours = c
+        group?.let { groupColour = shade(it) }
         setBackgroundColor(c.bar)
         line.setBackgroundColor(c.line)
         add.imageTintList = ColorStateList.valueOf(c.icon)
@@ -284,6 +285,13 @@ class GroupStrip(context: Context) : FrameLayout(context) {
     }
 
     private fun color(res: Int) = Palette.color(context, res)
+
+    /**
+     * 3.2.4: [group]'s colour as it reads on the bar: on a dark bar (incognito's, also in the light
+     * look) its dark look's lighter shade, else the look's own.
+     */
+    private fun shade(group: TabGroup): Int =
+        Palette.colorFor(context, colours?.dark ?: Palette.isNight(context), TabGroup.colorRes(group.color))
 
     private fun dp(v: Int) = Ui.dp(context, v)
 }

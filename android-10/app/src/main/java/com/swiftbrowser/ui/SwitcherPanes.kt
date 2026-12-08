@@ -74,6 +74,14 @@ object SwitcherPanes {
      */
     fun canArrange(pane: Pane, mode: Mode): Boolean = (mode == Mode.PANE && pane != Pane.GROUPS) || mode == Mode.GROUP
 
+    /**
+     * 3.2.4: whether pinned tabs are a strip of their own under the search box (PinnedStrip), as in
+     * Chrome 144, rather than the first cards: in a pane of tabs, in the grid and in the list alike.
+     * Not in the Tab groups pane (pinned tabs are in no group), a group, the inactive tabs (pinned
+     * ones never become inactive) or a search, which lists every tab it finds as a card.
+     */
+    fun pinnedStrip(pane: Pane, mode: Mode): Boolean = mode == Mode.PANE && pane != Pane.GROUPS
+
     /** What the search box says while it is empty. */
     fun searchHint(pane: Pane): String = if (pane == Pane.INCOGNITO) "Search your incognito tabs" else "Search your tabs"
 }

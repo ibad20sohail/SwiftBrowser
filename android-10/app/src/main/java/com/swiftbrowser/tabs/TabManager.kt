@@ -469,6 +469,8 @@ object TabManager {
         // 3.2.2: nor does a page that is gone offer anything to go to.
         tab.mediaFeatures = 0
         tab.uboAction = null
+        // 3.2.4: the next session says its own history.
+        tab.history = null
         Helper.detachTab(tab)
         SwiftApp.instance?.let { Playback.onMediaGone(it, tab) }
     }
@@ -1219,6 +1221,18 @@ object TabManager {
         tab.userNavAt = System.currentTimeMillis()
         tab.waitingForConnection = false
         tab.session?.goForward()
+    }
+
+    /** 3.2.4: to the page at [index] of the tab's history (one chosen from the menu's Back or Forward held). */
+    fun goToHistory(tab: Tab, index: Int) {
+        val session = tab.session ?: return
+        tab.userNavAt = System.currentTimeMillis()
+        tab.waitingForConnection = false
+        try {
+            session.gotoHistoryIndex(index)
+        } catch (e: Exception) {
+            L.w("Couldn't go to a page of the tab's history", e)
+        }
     }
 
     /** Re-creates the current tab after its content process crashed or was killed. */

@@ -91,6 +91,8 @@ object Clearing {
      */
     fun clear(ctx: Context, profileId: Long, span: Span, what: Set<What>, files: Set<Long>, done: () -> Unit) {
         val app = ctx.applicationContext
+        // 3.2.4: the search suggestions kept from earlier typing go too, whatever was chosen.
+        com.swiftbrowser.ui.SearchSuggest.forget()
         val all = span.isAll
         val since = span.from
         val until = span.to

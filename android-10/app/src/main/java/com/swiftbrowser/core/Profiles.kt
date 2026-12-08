@@ -76,6 +76,8 @@ object Profiles {
 
     fun setCurrent(id: Long) {
         prefs.currentProfileId = id
+        // 3.2.4: one profile's typed searches don't come back as suggestions in another.
+        com.swiftbrowser.ui.SearchSuggest.forget()
     }
 
     fun initial(p: ProfileRow): String = p.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"

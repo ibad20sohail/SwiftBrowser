@@ -1713,6 +1713,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     fun stopEditing() {
         if (!editing) return
         editing = false
+        // 3.2.4: the next typing starts with no suggestions of the last one.
+        engineShown = emptyList()
         // 3.0.4: back to the website's colour, if it has one.
         updateBarColours(animate = true)
         showGroupStrip()

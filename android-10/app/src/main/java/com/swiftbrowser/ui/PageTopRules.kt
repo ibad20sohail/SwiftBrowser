@@ -36,6 +36,7 @@ internal class PageTopRules {
             shown = false
             sending = false
             lowest = y
+            upSoFar = 0f
             return false
         }
         // On its way up after a tap: not again on the way, unless the user takes the page down.

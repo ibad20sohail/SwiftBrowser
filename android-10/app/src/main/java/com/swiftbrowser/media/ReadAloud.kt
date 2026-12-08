@@ -363,7 +363,8 @@ class ReadAloudService : Service() {
             .createNotificationChannel(NotificationChannel(CHANNEL, "Reading aloud", NotificationManager.IMPORTANCE_LOW))
         // Its own request code (the media notification has 0), so the two don't swap their tabs (2.6).
         val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (ReadAloud.tabId != Long.MIN_VALUE) intent.putExtra(MainActivity.EXTRA_TAB_ID, ReadAloud.tabId)
+        // 3.2.5: with this run's key, or the browser doesn't follow the tab (TabIntents).
+        if (ReadAloud.tabId != Long.MIN_VALUE) com.swiftbrowser.ui.TabIntents.put(intent, ReadAloud.tabId)
         val open = PendingIntent.getActivity(this, REQUEST_OPEN, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val speaking = ReadAloud.speaking
         // An incognito article's title never shows, on the lock screen least of all.

@@ -38,9 +38,17 @@ object Backup {
 
     /**
      * The backup file's format (3.0.1). Backups made before have none and count as 1; a higher one
-     * comes from a newer Swift, and is refused rather than half understood.
+     * comes from a newer Swift, and is refused rather than half understood. 3.2.5: 2 is a file locked
+     * whole with the backup password ([SEALED]); what it holds inside is format 1 as before, and an
+     * unlocked file stays format 1, so an older Swift still reads it.
      */
-    const val FORMAT = 1
+    const val FORMAT = 2
+
+    /** 3.2.5: the format of what a backup holds (an unlocked file, and the inside of a locked one). */
+    private const val CONTENTS_FORMAT = 1
+
+    /** 3.2.5: a backup file locked whole: {"app", "format": 2, "created", "sealed": BackupLock's box}. */
+    const val SEALED = "sealed"
 
     /** Whether a backup of [format] can be restored by this Swift. */
     fun readable(format: Int): Boolean = format in 1..FORMAT
@@ -64,6 +72,12 @@ object Backup {
 
         /** 3.0.11: saved addresses added (they travel with the passwords). */
         var addresses = 0
+
+        /**
+         * 3.2.5: security settings (and sites' lower ad blocking levels) an unlocked backup file had
+         * but that weren't put back: anyone could have made or changed that file.
+         */
+        var heldBack = 0
     }
 
     /** 3.0.8: backup files also carry the passwords and sign-ins, locked with the backup password. */
@@ -75,8 +89,24 @@ object Backup {
      */
     fun write(ctx: Context): File {
         val root = contents(ctx, history = true)
+        val withSecrets = SwiftApp.prefs.sp.getBoolean(FILES_LOCKED, false)
+        // 3.2.5: with a backup password set, the whole file is locked with it (as the Google backup
+        // is): the download folder is open to other apps, which could read the history and tabs, or
+        // plant a backup that turns off HTTPS-Only or points searches somewhere else.
+        if (BackupLock.key() != null) {
+            val secrets = if (withSecrets) BackupSecrets.forFile(ctx) else null
+            for (name in SECRET_PARTS) secrets?.opt(name)?.let { root.put(name, it) }
+            BackupLock.lockBox(root)?.let { box ->
+                val outer = JSONObject().put("app", "Swift").put("format", FORMAT).put("version", BuildConfig.VERSION_NAME)
+                    .put("created", root.optLong("created")).put(SEALED, box)
+                return saveToDownloads(ctx, "Swift backup", "json", outer.toString())
+            }
+            // Never written unlocked with the passwords inside.
+            for (name in SECRET_PARTS) root.remove(name)
+            L.w("Backup: the file couldn't be locked; written unlocked without passwords")
+        }
         // 3.0.8: the passwords and sign-ins, locked with the backup password, if the user chose so.
-        if (SwiftApp.prefs.sp.getBoolean(FILES_LOCKED, false)) {
+        if (withSecrets) {
             BackupLock.lockBox(BackupSecrets.forFile(ctx))?.let { root.put("locked", it) }
                 ?: L.w("Backup: passwords and sign-ins left out (the backup password needs setting again)")
         }
@@ -108,7 +138,7 @@ object Backup {
         val db = SwiftApp.db
         val root = JSONObject()
             .put("app", "Swift")
-            .put("format", FORMAT)
+            .put("format", CONTENTS_FORMAT)
             .put("version", BuildConfig.VERSION_NAME)
             .put("created", System.currentTimeMillis())
 
@@ -171,13 +201,25 @@ object Backup {
      */
     fun read(ctx: Context, uri: Uri): JSONObject? = try {
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { Storage.readAtMost(it, MAX_BYTES) }
-        bytes?.let { JSONObject(String(it, Charsets.UTF_8)) }
-            ?.takeIf { it.optString("app") == "Swift" && (it.opt("profiles") == null || it.opt("profiles") is JSONArray) }
+        bytes?.let { shaped(JSONObject(String(it, Charsets.UTF_8))) }
     } catch (_: Exception) {
         null
     } catch (_: OutOfMemoryError) {
         null
     }
+
+    /** [root] when it has the shape of a Swift backup (3.2.5: also the inside of a locked file), else null. */
+    fun shaped(root: JSONObject): JSONObject? =
+        root.takeIf { it.optString("app") == "Swift" && (it.opt("profiles") == null || it.opt("profiles") is JSONArray) }
+
+    /** 3.2.5: the locked box of a backup file locked whole ([SEALED]), or null for an unlocked file. */
+    fun sealedBox(root: JSONObject): JSONObject? = root.optJSONObject(SEALED)
+
+    /** 3.2.5: the parts of a locked file's inside that are passwords, addresses and sign-ins (BackupSecrets.forFile). */
+    private val SECRET_PARTS = listOf("logins", "addresses", "cookies")
+
+    /** 3.2.5: whether the inside of a locked file holds saved passwords, addresses or sign-ins. */
+    fun hasSecrets(inside: JSONObject): Boolean = SECRET_PARTS.any { inside.has(it) }
 
     fun summary(root: JSONObject): Summary {
         val profiles = root.optJSONArray("profiles") ?: JSONArray()
@@ -210,9 +252,13 @@ object Backup {
      * write instead of 5,000), then the settings. Null when the data couldn't go in (nothing was
      * changed); otherwise what was added (3.0.1).
      */
-    fun restore(ctx: Context, root: JSONObject): Restored? {
+    fun restore(ctx: Context, root: JSONObject, locked: Boolean = false): Restored? {
         // 3.0.1: a backup from a newer Swift is not half understood.
         if (!readable(root.optInt("format", 1))) return null
+        // 3.2.5: an unlocked file may have been made or changed by another app: a site's ad blocking
+        // level below the phone's own isn't taken from it.
+        val phoneLevel = SwiftApp.prefs.sp.getString(Prefs.AD_LEVEL, null)
+        var heldBack = 0
         val db = SwiftApp.db
         val profiles = root.optJSONArray("profiles") ?: JSONArray()
         // The backup's profile ids (backups since 2.6) and the ones they get here.
@@ -273,7 +319,12 @@ object Backup {
                 root.optJSONObject("siteLevels")?.let { levels ->
                     for (site in levels.keys()) {
                         if (site.isBlank() || site.length > 253) continue
-                        db.setSiteLevel(site, AdLevel.fromKey(levels.optString(site)).key)
+                        val level = AdLevel.fromKey(levels.optString(site)).key
+                        if (!locked && BackupSettings.lowerAdLevel(level, phoneLevel)) {
+                            heldBack++
+                            continue
+                        }
+                        db.setSiteLevel(site, level)
                         siteLevels++
                     }
                 }
@@ -287,13 +338,16 @@ object Backup {
         // The settings go in as one edit (all of them or none), after the data. 3.0.1: if they fail,
         // the data stays in and the message says the settings didn't change.
         val settings = try {
-            restoreSettings(ctx, root, ids)
+            restoreSettings(ctx, root, ids, locked).let { (count, held) ->
+                heldBack += held
+                count
+            }
         } catch (e: Exception) {
             L.w("Restoring a backup's settings failed; they stay as they were", e)
             -1
         }
-        L.d("Backup restored: ${profiles.length()} profiles, $bookmarks bookmarks, $history history, $tabs tabs, $settings settings")
-        return Restored(newProfiles, bookmarks, history, tabs, siteLevels, settings, ids)
+        L.d("Backup restored: ${profiles.length()} profiles, $bookmarks bookmarks, $history history, $tabs tabs, $settings settings, $heldBack held back")
+        return Restored(newProfiles, bookmarks, history, tabs, siteLevels, settings, ids).also { it.heldBack = heldBack }
     }
 
     /** The message after a restore (3.0.1): exactly what went in. */
@@ -320,18 +374,25 @@ object Backup {
             r.settings == 0 -> "It had no settings to restore."
             else -> "${n(r.settings, "setting", "settings")} restored."
         }
-        return "$data $settings"
+        // 3.2.5: what an unlocked file had that wasn't put back (BackupSettings.heldBackFromUnlocked).
+        val held = if (r.heldBack > 0) " $HELD_BACK" else ""
+        return "$data $settings$held"
     }
+
+    const val HELD_BACK = "Some security settings weren't restored from an unlocked backup file."
 
     /**
      * The backup's settings (3.0: last, once the data is in): only those Swift restores, of the kind
      * each one holds. A list setting replaces the phone's (merged, an old backup could add
      * "Saved passwords" to what Quit clears).
      */
-    private fun restoreSettings(ctx: Context, root: JSONObject, ids: Map<Long, Long>): Int {
-        val settings = root.optJSONObject("settings") ?: return 0
-        val edit = SwiftApp.prefs.sp.edit()
+    private fun restoreSettings(ctx: Context, root: JSONObject, ids: Map<Long, Long>, locked: Boolean): Pair<Int, Int> {
+        val settings = root.optJSONObject("settings") ?: return 0 to 0
+        val sp = SwiftApp.prefs.sp
+        val now = sp.all
+        val edit = sp.edit()
         var count = 0
+        var heldBack = 0
         val madeBy = root.optString("version")
         for (backupKey in settings.keys()) {
             // 3.2.2: an older Swift's colours stay behind (they made Swift look grey next to the phone's own).
@@ -350,6 +411,11 @@ object Backup {
                 "$prefix$here"
             } else {
                 backupKey
+            }
+            // 3.2.5: from an unlocked file (anyone could have made it), never a weaker security setting.
+            if (!locked && BackupSettings.heldBackFromUnlocked(key, value, now[key])) {
+                heldBack++
+                continue
             }
             when (key) {
                 // Another phone's download folder may not exist here; and never Swift's own data folder.
@@ -379,7 +445,7 @@ object Backup {
         // choose the level (Prefs.liteLevel), not the one this phone had.
         if (!settings.has(Prefs.LITE_LEVEL) && (settings.has(Prefs.LITE_MODE) || settings.has(Prefs.SITES_AS_DESIGNED))) edit.remove(Prefs.LITE_LEVEL)
         edit.commit()
-        return count
+        return count to heldBack
     }
 
     private const val QUIT_CLEAR = "quit_clear"
@@ -388,12 +454,12 @@ object Backup {
      * Runs [restore] after the app's pending database writes; [done] on the main thread with what
      * was added, or null when nothing was changed.
      */
-    fun restoreThen(ctx: Context, root: JSONObject, secrets: JSONObject? = null, done: (Restored?) -> Unit) {
+    fun restoreThen(ctx: Context, root: JSONObject, secrets: JSONObject? = null, locked: Boolean = false, done: (Restored?) -> Unit) {
         val app = ctx.applicationContext
         TabManager.flushSaves()
         TabManager.io.execute {
             val restored = try {
-                restore(app, root)
+                restore(app, root, locked)
             } catch (e: Exception) {
                 L.w("Restoring a backup failed", e)
                 null

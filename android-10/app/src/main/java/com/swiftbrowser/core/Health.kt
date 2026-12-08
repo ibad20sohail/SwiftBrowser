@@ -217,6 +217,12 @@ object Health {
 
     private val URL = Regex("(https?://[^/\\s\"'<>]+)[^\\s\"'<>]*")
 
+    /**
+     * 3.2.5: what a web address in the engine's lines becomes in Swift's logs. It kept the site's name
+     * ("https://host/…"), also of incognito tabs, and the logs go into problem reports.
+     */
+    private const val A_SITE = "(a site)"
+
     private val NOISY_TAGS = setOf("Swift", "chatty", "linker", "eglCodecCommon", "GeckoLibLoad", "ResourceType", "InputMethodManager")
     /**
      * 3.0.13: Android's own lines that come by the thousand while videos play and say nothing new
@@ -277,7 +283,7 @@ object Health {
                     val (level, tag, msg) = parsed
                     if (noise(tag, msg)) return@forEachLine
                     if (quiet && level != "F") return@forEachLine
-                    val text = "$tag: ${URL.replace(msg, "$1/…")}"
+                    val text = "$tag: ${URL.replace(msg, A_SITE)}"
                     if (text == last) {
                         repeats++
                         return@forEachLine
@@ -351,7 +357,7 @@ object Health {
                 if (lines.isEmpty()) return@Thread
                 endedOutOfGraphicsMemory = LogLines.graphicsOutOfMemory(lines)
                 L.w("Engine errors before the last run ended (${lines.size} lines):")
-                lines.forEach { L.engine("E", URL.replace(it, "$1/…")) }
+                lines.forEach { L.engine("E", URL.replace(it, A_SITE)) }
                 if (endedOutOfGraphicsMemory) L.w("The last run ended with Android's drawing out of graphics memory")
             } catch (e: Exception) {
                 L.w("The engine's errors of the last run can't be read", e)

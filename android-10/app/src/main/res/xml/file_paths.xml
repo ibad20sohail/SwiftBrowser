@@ -9,6 +9,8 @@
     <cache-path name="shared" path="share/" />
     <!-- Swift for Android 10: a passwords file exported into Swift's own storage (ExportUi). -->
     <cache-path name="exports" path="exports/" />
+    <!-- 3.2.5: the update's copy in Swift's own storage, for Android's installer (Updates.whenGenuine). -->
+    <cache-path name="updates" path="updates/" />
     <!-- 2.6: downloads on a memory card (/storage/XXXX-XXXX/...). -->
     <root-path name="cards" path="storage/" />
 </paths>

@@ -48,7 +48,8 @@ object BackupUi {
     }
 
     fun passwordSummary(): String = when {
-        !BackupLock.isSet -> "Not set. It locks the Google backup, and passwords and sign-ins in backup files."
+        // 3.2.5: a backup file is locked whole once the password is set.
+        !BackupLock.isSet -> "Not set. It locks the Google backup and your backup files."
         BackupLock.hint.isNotBlank() -> "Set · hint: ${BackupLock.hint}"
         else -> "Set"
     }
@@ -398,7 +399,8 @@ object BackupUi {
                         Messages.show(a, "That backup was made by a newer Swift. Update Swift, then restore it.", long = true)
                         return@runOnUiThread
                     }
-                    Backup.restoreThen(a, root, secrets = root) { restored ->
+                    // 3.2.5: locked with the backup password, so its security settings come back too.
+                    Backup.restoreThen(a, root, secrets = root, locked = true) { restored ->
                         if (restored == null) {
                             if (!a.isFinishing) Messages.show(a, "That backup couldn't be restored. Nothing on your phone was changed.", long = true)
                             return@restoreThen
@@ -429,6 +431,46 @@ object BackupUi {
             .setPositiveButton("Restart Swift") { _, _ -> SwiftApp.restart(a) }
             .setCancelable(false)
             .showImmersive()
+    }
+
+    /**
+     * 3.2.5: a backup file locked whole with a backup password (Backup.SEALED): opened with this
+     * phone's key when it was locked with it, else with the password asked for; [then] gets what it
+     * holds. Cancelled, nothing happens.
+     */
+    fun openSealed(a: Activity, box: JSONObject, wrong: Boolean = false, then: (JSONObject) -> Unit) {
+        fun opened(inside: JSONObject) {
+            when {
+                Backup.shaped(inside) == null -> Messages.show(a, "That file isn't a Swift backup")
+                Backup.isNewer(inside) -> Messages.show(a, "That backup was made by a newer Swift. Update Swift, then restore it.", long = true)
+                else -> then(inside)
+            }
+        }
+        io.execute {
+            val mine = !wrong && BackupLock.opensWithoutPassword(box)
+            val inside = if (mine) BackupLock.openBox(box, null) else null
+            a.runOnUiThread {
+                if (a.isFinishing) return@runOnUiThread
+                if (inside != null) {
+                    opened(inside)
+                    return@runOnUiThread
+                }
+                askPassword(
+                    a, "Restore this backup?", "This backup is locked with a backup password.",
+                    box.optString("hint").take(BackupLock.MAX_HINT), wrong, skip = null, onCancel = {},
+                ) { pw ->
+                    val waiting = Messages.sticky(a, "Opening your backup…")
+                    io.execute {
+                        val result = BackupLock.openBox(box, pw)
+                        a.runOnUiThread {
+                            waiting?.dismiss()
+                            if (a.isFinishing) return@runOnUiThread
+                            if (result == null) openSealed(a, box, wrong = true, then = then) else opened(result)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**

@@ -1777,15 +1777,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         suggestJob = lifecycleScope.launch {
             // A pause in typing first (2.6): fast typing doesn't look up every letter.
             if (text.isNotBlank()) delay(70)
+            // 3.2.3: no row repeating what is typed (it read as an echo under the address bar): Enter
+            // goes to it, or searches it, straight from the bar.
             val head = ArrayList<Suggestion>()
-            if (full.isNotBlank()) {
-                val target = UrlUtils.toUrlOrSearch(full)
-                head += if (UrlUtils.addressOf(full) == null) {
-                    Suggestion(Suggestion.Kind.SEARCH, full, target)
-                } else {
-                    Suggestion(Suggestion.Kind.GO, full, target)
-                }
-            }
             if (text.isBlank()) copiedLink()?.let { head += Suggestion(Suggestion.Kind.CLIPBOARD, "Link you copied", it) }
             val tabs = openTabMatches(text)
             val local = withContext(suggestThread) { Suggestions.local(pid, text) }

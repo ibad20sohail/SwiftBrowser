@@ -54,6 +54,9 @@ class PermissionRulesTest {
         assertEquals("", PermissionRules.hostsLabel("example.com", listOf("example.com", "www.example.com")))
         assertEquals(" on maps.example.com", PermissionRules.hostsLabel("example.com", listOf("maps.example.com")))
         assertEquals(" on example.com, mail.example.com", PermissionRules.hostsLabel("example.com", listOf("example.com", "mail.example.com")))
+        // Two rows (www. blocked, the site allowed): both named.
+        assertEquals(" on www.example.com", PermissionRules.hostsLabel("example.com", listOf("www.example.com"), onlyGroup = false))
+        assertEquals(" on example.com", PermissionRules.hostsLabel("example.com", listOf("example.com"), onlyGroup = false))
     }
 
     @Test

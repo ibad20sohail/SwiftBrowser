@@ -39,6 +39,14 @@ object BackupSettings {
      */
     fun sitesToHosts(key: String, madeBy: String): Boolean = key in PER_HOST && older(madeBy, "3.2.5")
 
+    /**
+     * 3.2.5: whether a restored [key] of [sitesToHosts] also goes to the other hosts of its sites
+     * (SiteSettings.adoptHosts): from a locked file all of them, from an unlocked one (anyone could
+     * have made it) only the Blocks, which can't let a site have anything.
+     */
+    fun adoptsHosts(key: String, locked: Boolean): Boolean =
+        key in PER_HOST && (locked || key == "site_location_block" || key == "site_notifications_block")
+
     /** 3.2.5: the settings kept per exact host since 3.2.5 (SiteSettings.BY_HOST). */
     private val PER_HOST = setOf(
         "site_autoplay", "site_location_allow", "site_location_block", "site_notifications_allow", "site_notifications_block",

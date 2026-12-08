@@ -430,10 +430,11 @@ object Backup {
                 heldBack++
                 continue
             }
-            // 3.2.5: from a locked file, the other hosts the engine holds an answer for (or a tab shows)
-            // under those sites keep it too, once the engine's list is read (SiteNotifications.syncEngine).
-            if (oldSites != null && locked) {
-                SiteSettings.keepForAdoption(edit, key, oldSites)
+            // 3.2.5: the other hosts the engine holds an answer for (or a tab shows) under those sites
+            // get the backup's answer too, once the engine's list is read (SiteNotifications.syncEngine).
+            // From an unlocked file only a Block (it can't let a site have anything).
+            if (oldSites != null && BackupSettings.adoptsHosts(key, locked)) {
+                SiteSettings.keepForAdoption(edit, key, oldSites, restored = true)
                 adopt = true
             }
             when (key) {

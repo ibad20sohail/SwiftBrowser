@@ -94,9 +94,11 @@ object SiteSettings {
      * 3.2.5: [sites], answers [key] kept per site (before 3.2.5, or in such a backup), wait for the
      * engine's list ([adoptHosts]): the site's other hosts it holds an answer for keep theirs.
      */
-    fun keepForAdoption(edit: android.content.SharedPreferences.Editor, key: String, sites: Set<String>) {
-        val have = sp.getStringSet("site_permissions_old_$key", emptySet())?.toSet() ?: emptySet()
-        edit.putStringSet("site_permissions_old_$key", have + sites)
+    fun keepForAdoption(edit: android.content.SharedPreferences.Editor, key: String, sites: Set<String>, restored: Boolean = false) {
+        // 3.2.5: [restored], from a backup: its answer goes to the site's hosts whatever the engine holds now.
+        val name = if (restored) "site_permissions_restored_$key" else "site_permissions_old_$key"
+        val have = sp.getStringSet(name, emptySet())?.toSet() ?: emptySet()
+        edit.putStringSet(name, have + sites)
         edit.putBoolean("site_permissions_hosts_adopted", false)
     }
 
@@ -112,34 +114,47 @@ object SiteSettings {
      * holds an answer for ([held]: its permission, value and host), or an open tab shows ([seen]),
      * whose site had an answer kept, keeps it (web.whatsapp.com's notifications, kept as
      * whatsapp.com before). An Allow from what the engine holds as allowed, a Block from what it
-     * holds as blocked; one the host has the other way round already stays.
+     * holds as blocked; one the host has the other way round already stays. From a restored backup
+     * ([keepForAdoption] restored), the backup's answer, whatever the engine holds for the host now.
      */
     fun adoptHosts(held: List<Triple<Int, Int, String>>, seen: Collection<String>) {
         toHostsOnce()
         if (hostsAdopted) return
         fun heldAs(permission: Int, value: Int) = held.filter { it.first == permission && it.second == value }.map { it.third }
+        fun heldAny(permission: Int) = held.filter { it.first == permission }.map { it.third }
         val allow = org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
         val deny = org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
         val notify = org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION
         val where = org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION
         val sound = org.mozilla.geckoview.GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE
-        // Each kept answer, the engine's answers it comes from, and the answer the other way round.
+        // Each kept answer, its kind's permission, the engine's answer it comes from, and the answer the other way round.
         val sources = listOf(
-            Triple(NOTIFY_ALLOW, heldAs(notify, allow), NOTIFY_BLOCK), Triple(NOTIFY_BLOCK, heldAs(notify, deny), NOTIFY_ALLOW),
-            Triple(LOCATION_ALLOW, heldAs(where, allow), LOCATION_BLOCK), Triple(LOCATION_BLOCK, heldAs(where, deny), LOCATION_ALLOW),
-            Triple(AUTOPLAY, heldAs(sound, allow), null),
+            Triple(NOTIFY_ALLOW, notify to allow, NOTIFY_BLOCK), Triple(NOTIFY_BLOCK, notify to deny, NOTIFY_ALLOW),
+            Triple(LOCATION_ALLOW, where to allow, LOCATION_BLOCK), Triple(LOCATION_BLOCK, where to deny, LOCATION_ALLOW),
+            Triple(AUTOPLAY, sound to allow, null),
         )
         var added = 0
         sp.edit {
-            for ((key, fromEngine, opposite) in sources) {
+            // What each kept answer is now, as this pass changes it.
+            val now = HashMap<String, Set<String>>()
+            fun current(key: String) = now.getOrPut(key) { set(key) }
+            for ((key, engine, opposite) in sources) {
                 val old = sp.getStringSet("site_permissions_old_$key", emptySet())?.toSet() ?: emptySet()
-                val have = set(key)
-                val other = opposite?.let { set(it) }.orEmpty()
-                val add = PermissionRules.adoptedHosts(old, fromEngine + seen) - have - other
-                if (add.isNotEmpty()) putStringSet(key, have + add)
+                val restored = sp.getStringSet("site_permissions_restored_$key", emptySet())?.toSet() ?: emptySet()
+                val have = current(key)
+                val other = opposite?.let { current(it) }.orEmpty()
+                // The phone's own: as the engine holds it, never against an answer the host has.
+                val own = PermissionRules.adoptedHosts(old, heldAs(engine.first, engine.second) + seen) - have - other
+                // A backup's: whatever the engine holds; it takes the host's other answer's place.
+                val back = PermissionRules.adoptedHosts(restored, heldAny(engine.first) + seen) - have
+                val add = own + back
+                if (add.isNotEmpty()) now[key] = have + add
+                if (opposite != null && back.isNotEmpty()) now[opposite] = other - back
                 added += add.size
                 remove("site_permissions_old_$key")
+                remove("site_permissions_restored_$key")
             }
+            for ((key, hosts) in now) putStringSet(key, hosts)
             putBoolean("site_permissions_hosts_adopted", true)
         }
         if (added > 0) L.d("Site settings: $added more host${if (added == 1) "" else "s"} kept the answer of their site")

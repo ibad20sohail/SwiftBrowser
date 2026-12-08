@@ -161,6 +161,8 @@ class TabDelegates(private val tab: Tab) :
         // engine doesn't say again what that page offers.
         if (pageChange.onAddress()) {
             Playback.onFeatures(tab, 0)
+            // 3.2.5: the new page may offer a link to an app once (NavPolicy.appLink).
+            tab.appOffered = false
             // 3.2.5: a location answered just for the page before is forgotten with it.
             locationOnce?.let { SiteNotifications.forgetOnce(it) }
             locationOnce = null
@@ -196,17 +198,17 @@ class TabDelegates(private val tab: Tab) :
             when (
                 NavPolicy.appLink(
                     request.hasUserGesture, request.isDirectNavigation, request.isRedirect, tab.lastClick?.time, tab.userNavAt,
-                    now, tab.askingAppAt, tab.appOfferAt,
+                    now, tab.askingAppAt, tab.appOffered,
                 )
             ) {
                 NavPolicy.AppLink.ASK -> ui?.onExternalApp(tab, url)
-                // Without a tap: offered in a message, opened only if the user taps it.
+                // Without a tap: offered in a message, opened only if the user taps it; once per page.
                 NavPolicy.AppLink.OFFER -> {
-                    tab.appOfferAt = now
+                    tab.appOffered = true
                     ui?.onExternalApp(tab, url, offer = true)
                 }
                 NavPolicy.AppLink.DROP -> if (!tab.incognito) {
-                    L.d("Tab ${tab.id}: ${UrlUtils.siteName(tab.url)} tried to open ${TabRules.logKind(url)} while it already asks: ignored")
+                    L.d("Tab ${tab.id}: ${UrlUtils.siteName(tab.url)} tried to open ${TabRules.logKind(url)} while it already asks, or again without a tap: ignored")
                 }
             }
             return GeckoResult.deny()

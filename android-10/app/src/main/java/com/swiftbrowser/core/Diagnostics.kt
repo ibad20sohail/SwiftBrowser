@@ -51,6 +51,22 @@ object Diagnostics {
     val thisRunStart: Long get() = runStart
     private val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
+    /**
+     * 3.2.6: Swift's last run was ended on purpose (Force stop in the phone's settings, or by a PC
+     * over USB), not by Android for memory: nothing to warn about then. Android 11 and newer say why.
+     */
+    private fun stoppedOnPurpose(ctx: Context, since: Long): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 30) return false
+        return try {
+            val am = ctx.getSystemService(android.app.ActivityManager::class.java) ?: return false
+            am.getHistoricalProcessExitReasons(ctx.packageName, 0, 10)
+                .firstOrNull { it.processName == ctx.packageName && it.timestamp >= since }
+                ?.reason == android.app.ApplicationExitInfo.REASON_USER_REQUESTED
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Main process only, early in Application.onCreate. */
     fun onAppStart(ctx: Context) {
         app = ctx.applicationContext
@@ -70,7 +86,7 @@ object Diagnostics {
             } catch (_: Exception) {
                 false
             }
-            if (wasOnScreen && sameBoot && sameVersion && !reinstalled && !File(dir, "last_crash.txt").exists()) {
+            if (wasOnScreen && sameBoot && sameVersion && !reinstalled && !File(dir, "last_crash.txt").exists() && !stoppedOnPurpose(ctx, oldStart)) {
                 // The app's own crashes have their own report (Crash); this is everything else.
                 val crash = engineCrashes(ctx).lastOrNull { it.time >= oldStart && it.fatal }
                 if (crash != null) {

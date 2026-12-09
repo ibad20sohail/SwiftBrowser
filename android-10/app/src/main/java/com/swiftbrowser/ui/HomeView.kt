@@ -391,8 +391,11 @@ class HomeView @JvmOverloads constructor(
         // The two take what room the pill has (the icon keeps its own), and are cut short at their end.
         val words = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(Ui.text(context, Ui.Type.LABEL, label, lines = LargeText.lines(context, 1)))
-            addView(Ui.text(context, Ui.Type.CAPTION, null, lines = LargeText.lines(context, 1)).apply { visibility = View.GONE })
+            // As wide as their words, not the column's width: a text as wide as its column keeps
+            // that width when its words change, so "VPN · Japan" was cut to the width of "VPN off".
+            val ownWidth = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
+            addView(Ui.text(context, Ui.Type.LABEL, label, lines = LargeText.lines(context, 1)), ownWidth())
+            addView(Ui.text(context, Ui.Type.CAPTION, null, lines = LargeText.lines(context, 1)).apply { visibility = View.GONE }, ownWidth())
         }
         addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(HomeMeasures.PILL_ICON_GAP)

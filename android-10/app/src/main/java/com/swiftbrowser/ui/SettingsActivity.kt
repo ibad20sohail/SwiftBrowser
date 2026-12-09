@@ -743,8 +743,8 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         // 3.0.4: a strip of the open group's tabs by the address bar (GroupStrip).
-        def(Topic.BROWSING, "Tabs", "Group's tabs by the address bar", "group tabs strip bar switch chips") {
-            switch(R.drawable.ic_tab, "Group's tabs by the address bar", {
+        def(Topic.BROWSING, "Tabs", "A group's tabs by the address bar", "group tabs strip bar switch chips") {
+            switch(R.drawable.ic_tab, "A group's tabs by the address bar", {
                 "In a group, its tabs in a strip by the bar, to switch between them"
             }, checked = { prefs.groupStrip }) {
                 prefs.groupStrip = it

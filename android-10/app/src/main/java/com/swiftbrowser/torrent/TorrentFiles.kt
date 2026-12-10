@@ -1,7 +1,5 @@
 package com.swiftbrowser.torrent
 
-import android.media.MediaCodecInfo
-import android.media.MediaCodecList
 import android.net.Uri
 import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.download.MediaKinds
@@ -12,8 +10,7 @@ import java.util.Locale
 
 /**
  * 2.9.2: what Swift knows about the files inside a torrent: which are junk (left unticked when it is
- * added), which are Windows programs (a warning), which is the film (Play), and whether a video
- * looks like 10-bit HEVC, which older phones' chips can't decode.
+ * added), which are Windows programs (a warning), and which is the film (Play).
  */
 object TorrentFiles {
     /** A file of a torrent: [index] in the torrent, [path] inside the download folder. */
@@ -26,7 +23,6 @@ object TorrentFiles {
     /** Windows programs: they can't run on a phone and in a film's torrent they are often malware. */
     private val PROGRAMS = setOf("exe", "bat", "cmd", "scr", "msi", "vbs", "pif")
     private val SAMPLE = Regex("(?i)(^|[^a-z])sample([^a-z]|$)")
-    private val TEN_BIT = Regex("(?i)(10[ ._-]?bit|hi10p?|main ?10)")
 
     /** Public trackers that have been up for years (some may be down: a dead one is simply skipped). */
     val TRACKERS = listOf(
@@ -71,24 +67,6 @@ object TorrentFiles {
     fun main(entries: List<Entry>, wanted: (Entry) -> Boolean): Entry? {
         val chosen = entries.filter(wanted)
         return chosen.filter { it.video }.maxByOrNull { it.size } ?: chosen.maxByOrNull { it.size }
-    }
-
-    fun looks10Bit(name: String) = TEN_BIT.containsMatchIn(name)
-
-    /**
-     * The phone's chip decodes 10-bit HEVC. Android's own decoders (OMX.google, c2.android) don't
-     * count: in software it is far too slow for older phones.
-     */
-    val phonePlays10Bit: Boolean by lazy {
-        try {
-            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
-                !info.isEncoder && !info.name.startsWith("OMX.google.") && !info.name.startsWith("c2.android.") &&
-                    info.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) } &&
-                    info.getCapabilitiesForType("video/hevc").profileLevels.any { it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 }
-            }
-        } catch (_: Exception) {
-            false
-        }
     }
 
     /**

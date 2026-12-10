@@ -10,11 +10,11 @@ phone is.
 
 ## Download
 
-Swift 3.2.6 for Android 10 and newer comes in two files:
+Swift 3.2.7 for Android 10 and newer comes in two files:
 
-- **[Swift-Android10-64bit-3.2.6.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.6-android10/Swift-Android10-64bit-3.2.6.apk)**
+- **[Swift-Android10-64bit-3.2.7.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.7-android10/Swift-Android10-64bit-3.2.7.apk)**
   (64-bit ARM, about 209 MB): for almost every Android 10 phone.
-- **[Swift-Android10-3.2.6.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.6-android10/Swift-Android10-3.2.6.apk)**
+- **[Swift-Android10-3.2.7.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.7-android10/Swift-Android10-3.2.7.apk)**
   (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
 
 Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift
@@ -146,7 +146,7 @@ updates itself (Settings → About Swift → Check for updates) with the release
 - **Save videos from pages**, including HLS and DASH streams, choosing the quality with its size,
   as one MP4 when possible.
 - **Torrents**: magnet links, .torrent files and "Open with Swift", with a panel of the files (junk
-  unticked, a warning for Windows programs and 10-bit videos, a free space check). Speed limits, how
+  unticked, a warning for Windows programs, a free space check). Speed limits, how
   many at once, Wi-Fi only, extra sources, and protected
   connections. They pause on low battery and while Swift's VPN is on.
 ### Privacy and security

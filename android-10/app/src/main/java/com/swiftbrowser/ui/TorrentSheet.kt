@@ -28,7 +28,7 @@ import java.io.File
 /**
  * 2.9.2: the panel that adds a torrent (a magnet link tapped on a page or copied, a .torrent file
  * downloaded or opened from another app), and the one that changes a torrent's files later. It
- * lists the files with tick boxes (junk unticked), warns about Windows programs and 10-bit videos,
+ * lists the files with tick boxes (junk unticked), warns about Windows programs,
  * and checks there is room for what is ticked.
  */
 object TorrentSheet {
@@ -231,9 +231,6 @@ object TorrentSheet {
         if (programs.isNotEmpty()) {
             val names = programs.take(2).joinToString(", ") { it.name } + if (programs.size > 2) " and ${programs.size - 2} more" else ""
             body.addView(warning(a, "It has a Windows program ($names). Programs can't run on a phone, and in a torrent they are often malware, so they are left unticked."))
-        }
-        if (!TorrentFiles.phonePlays10Bit && (TorrentFiles.looks10Bit(ti.name()) || entries.any { it.video && TorrentFiles.looks10Bit(it.name) })) {
-            body.addView(warning(a, "Its videos look like 10-bit HEVC (the name says so). Your phone's chip can't play that kind of video: look for an x264 or 8-bit version instead."))
         }
 
         val boxes = ArrayList<Pair<TorrentFiles.Entry, CheckBox>>()

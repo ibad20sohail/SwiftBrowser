@@ -706,6 +706,18 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     /**
+     * 3.2.6: the empty address bar's hint, as long as its room takes: a text field can't end a hint
+     * with "…", so a narrow bar (the new tab page scrolled down, upright) showed "Search or type wet".
+     */
+    private fun fitUrlHint() {
+        val room = urlEdit.width - urlEdit.paddingLeft - urlEdit.paddingRight
+        val full = com.swiftbrowser.core.SearchEngine.current.hint
+        val hint = if (room <= 0) full else listOf(full, "Search or type URL", "Search")
+            .firstOrNull { urlEdit.paint.measureText(it) <= room } ?: "Search"
+        if (urlEdit.hint?.toString() != hint) urlEdit.hint = hint
+    }
+
+    /**
      * Puts the chosen buttons on their sides of the address: at start, and after Settings changed them.
      * 3.2.1: in the bar's two groups, with the places of the two that come and go by themselves (the
      * video button, and the profile's when it isn't arranged into the bar: ToolbarButtons.places).
@@ -1156,7 +1168,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.0.4: Settings → Browsing & tabs may have turned the group strip on or off.
         updateGroupStrip()
         // Settings → Browsing may have changed the search engine, Look & screen the address bar's buttons.
-        urlEdit.hint = com.swiftbrowser.core.SearchEngine.current.hint
+        fitUrlHint()
         applyToolbarButtons()
         bookmarkShownFor = null
         updateToolbarExtras()
@@ -1293,6 +1305,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         incognitoIcon = findViewById(R.id.incognito_icon)
         urlBox = findViewById(R.id.url_box)
         urlEdit = findViewById(R.id.url_edit)
+        // 3.2.6: the hint as long as fits, again when the bar's width changes (turning the phone).
+        urlEdit.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) urlEdit.post { fitUrlHint() } }
         urlIcon = findViewById(R.id.url_icon)
         urlIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         urlIcon.contentDescription = "Site settings"
@@ -4649,7 +4663,13 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val flags = if (backwards) GeckoSession.FINDER_FIND_BACKWARDS else 0
         finder.find(if (again) null else text, flags).accept({ r ->
             if (r != null) {
-                findCount.text = if (r.total > 0) "${r.current}/${r.total}" else "0/0"
+                // 3.2.6: found more often than the engine counts (1,000 times): it gives no count then,
+                // which showed as "0/0" in red, as if nothing was found.
+                findCount.text = when {
+                    r.total > 0 -> "${r.current.coerceAtLeast(1)}/${r.total}"
+                    r.found -> "1000+"
+                    else -> "0/0"
+                }
                 styleFindCount()
             }
         }, { _ -> })

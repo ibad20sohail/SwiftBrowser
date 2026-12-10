@@ -328,7 +328,11 @@ object Immersive {
                 })
             }
         })
-        if (window == null || flags and View.SYSTEM_UI_FLAG_FULLSCREEN == 0) {
+        // 3.2.6: Android 11 and newer don't keep the old flag when the bars are hidden the new way
+        // (FullScreen.apply), so every sheet brought the status bar back there: ask the screen itself too.
+        val barsHidden = flags and View.SYSTEM_UI_FLAG_FULLSCREEN != 0 ||
+            activity?.window?.decorView?.let { ViewCompat.getRootWindowInsets(it) }?.isVisible(WindowInsetsCompat.Type.statusBars()) == false
+        if (window == null || !barsHidden) {
             d.show()
             paintColors(d)
             // 3.2.1: one that opens over a locked screen waits under the lock's cover (AppLock).
@@ -346,6 +350,11 @@ object Immersive {
         val layout = if (sheet) View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN else 0
         window.decorView.systemUiVisibility = flags or layout or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        // ... and the new way, as the screen behind hides them.
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         paintColors(d)
         AppLock.onDialog(activity, d)

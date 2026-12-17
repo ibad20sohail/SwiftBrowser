@@ -10,11 +10,11 @@ phone is.
 
 ## Download
 
-Swift 3.2.7 for Android 10 and newer comes in two files:
+Swift 3.2.8 for Android 10 and newer comes in two files:
 
-- **[Swift-Android10-64bit-3.2.7.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.7-android10/Swift-Android10-64bit-3.2.7.apk)**
+- **[Swift-Android10-64bit-3.2.8.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.8-android10/Swift-Android10-64bit-3.2.8.apk)**
   (64-bit ARM, about 209 MB): for almost every Android 10 phone.
-- **[Swift-Android10-3.2.7.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.7-android10/Swift-Android10-3.2.7.apk)**
+- **[Swift-Android10-3.2.8.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.8-android10/Swift-Android10-3.2.8.apk)**
   (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
 
 Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift
@@ -128,11 +128,12 @@ updates itself (Settings → About Swift → Check for updates) with the release
   that pause themselves when you leave them. One tab plays at a time.
 - Notification and lock-screen controls with the picture, play and pause, skip, sleep timer and
   close. Headset and Bluetooth buttons work, and playing pauses when headphones are unplugged.
-- In full screen: double-tap a side to skip (keep tapping to skip more), hold for double speed,
-  and swipe for brightness and volume.
+- In full screen, with nothing over the video: double-tap a side to skip (5 to 30 seconds, keep
+  tapping to skip more), hold to play faster (1.5x to 3x), and swipe for volume and brightness,
+  which is remembered.
 - **Continue watching** where you left off, even after a reload.
 - **Sleep timer**: stops after 15 to 90 minutes or at the end of the video, fading the sound out.
-- Playback speed from 0.5x to 3x. Sites get H.264 video, which the phone's hardware can play.
+- Playback speed from 0.5x to 3x, remembered for each site. Sites get H.264 video, which the phone's hardware can play.
 - **Picture-in-picture**: leave Swift while a video with sound plays and it carries on in a small
   window, filling it, with Pause and Play; closing the window pauses it.
 
@@ -140,7 +141,8 @@ updates itself (Settings → About Swift → Check for updates) with the release
 
 - **Downloads** with pause and resume, progress on the menu button and in notifications, and a
   folder of your choice. Big ones can wait for Wi-Fi. Downloads cut off by closing Swift go on by
-  themselves, and failed ones try again when the connection comes back. A finished download opens
+  themselves, and those that lose the connection or wait for Wi-Fi go on when it is back, also with
+  Swift in the background. A notification says when one fails. A finished download opens
   in the app on your phone that is for it; a page Swift saved as PDF opens in a tab.
 - **Sort downloads into folders** by kind: Videos, Music, Pictures, Documents and Apps.
 - **Save videos from pages**, including HLS and DASH streams, choosing the quality with its size,

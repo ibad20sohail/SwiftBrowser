@@ -227,6 +227,17 @@ object Updates {
         }
     }
 
+    /** 3.2.8: [r]'s file, downloaded before but not installed (the installer was left); null: none. */
+    fun ready(r: Release): com.swiftbrowser.download.Downloads.Item? = com.swiftbrowser.download.Downloads.all().firstOrNull {
+        it.status == com.swiftbrowser.download.Downloads.DONE && it.fileName == r.apkName && File(it.filePath).isFile
+    }
+
+    /** 3.2.8: [r] is downloading (or waits to, or is paused): a second copy isn't wanted; null: it isn't. */
+    fun coming(r: Release): com.swiftbrowser.download.Downloads.Item? = com.swiftbrowser.download.Downloads.all().firstOrNull {
+        (it.id == downloadId || it.url == r.apkUrl) &&
+            it.status != com.swiftbrowser.download.Downloads.DONE && it.status != com.swiftbrowser.download.Downloads.FAILED
+    }
+
     /** The same keys signed both (and there are some). */
     fun sameSigners(mine: List<String>, theirs: List<String>): Boolean = mine.isNotEmpty() && mine.toSet() == theirs.toSet()
 

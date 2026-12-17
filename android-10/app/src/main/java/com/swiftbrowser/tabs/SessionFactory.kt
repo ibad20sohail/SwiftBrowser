@@ -175,6 +175,7 @@ class TabDelegates(private val tab: Tab) :
         // 3.2.5: a page's pop-up has none of its own until its page is there (TabRules.openingAddress).
         if (TabRules.keepsAddress(tab.url, url, tab.loading)) return
         tab.url = url
+        com.swiftbrowser.media.Helper.followSiteSpeed(tab, url)
         TabManager.scheduleSave(tab)
         changed()
     }
@@ -513,7 +514,7 @@ class TabDelegates(private val tab: Tab) :
         }
         val result = GeckoResult<org.mozilla.geckoview.SlowScriptResponse>()
         val answered = java.util.concurrent.atomic.AtomicBoolean(false)
-        ui?.showMessage("${if (tab.incognito) "This page" else site} isn't responding", "Stop", long = true) {
+        ui?.showMessage("${if (tab.incognito) "This page" else site} isn't responding", "Stop", long = true, urgent = true) {
             if (answered.compareAndSet(false, true)) {
                 L.w("Tab ${tab.id}: the page's script was stopped")
                 result.complete(org.mozilla.geckoview.SlowScriptResponse.STOP)

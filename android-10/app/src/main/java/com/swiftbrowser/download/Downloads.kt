@@ -70,6 +70,15 @@ object Downloads {
 
     /** Shown on a download that waits for Wi-Fi (see Prefs.wifiOnlyDownloads). */
     const val WAITING_FOR_WIFI = "Waiting for Wi-Fi"
+
+    /** 3.2.8: shown on a download whose connection is gone: it goes on by itself when there is one. */
+    const val WAITING_FOR_CONNECTION = "Waiting for a connection"
+
+    /** 3.2.8: Swift's VPN should be on and isn't: nothing loads until it is (Engine.networkBlocked). */
+    const val WAITING_FOR_VPN = "Waiting for the VPN"
+
+    /** 3.2.8: what a file or stream can wait for outside Swift. */
+    private val WAITS = setOf(WAITING_FOR_WIFI, WAITING_FOR_CONNECTION, WAITING_FOR_VPN)
     private const val HLS_PARALLEL = 4
 
     /**
@@ -210,7 +219,7 @@ object Downloads {
             items[item.id] = item
         }
         com.swiftbrowser.engine.DataSaver.networkListeners += { onNetworkChanged() }
-        com.swiftbrowser.engine.DataSaver.onlineListeners += { retryFailed() }
+        com.swiftbrowser.engine.DataSaver.onlineListeners += { connectionBack() }
         // A moment after starting, so the app comes up first.
         main.postDelayed({ schedule() }, 4000)
         main.postDelayed({ dropMissing() }, 6000)
@@ -519,9 +528,13 @@ object Downloads {
     }
 
     /** A page response the engine couldn't display (an attachment, an APK, a video file...). */
-    fun startFromResponse(profileId: Long, response: WebResponse, fileName: String, mime: String?, pageUrl: String?, incognito: Boolean = false): Item {
+    fun startFromResponse(
+        profileId: Long, response: WebResponse, fileName: String, mime: String?, pageUrl: String?, incognito: Boolean = false,
+        /** 3.2.8: what its page would say when it is asked for again (a resume, a later try): where from, and the browser's name. */
+        headers: Map<String, String> = emptyMap(),
+    ): Item {
         val total = response.headers["Content-Length"]?.toLongOrNull() ?: -1
-        val item = create(profileId, KIND_FILE, response.uri, fileName, mime, total, emptyMap(), pageUrl, JSONObject(), incognito)
+        val item = create(profileId, KIND_FILE, response.uri, fileName, mime, total, headers, pageUrl, JSONObject(), incognito)
         firstResponses[item.id] = response
         schedule()
         return item
@@ -628,6 +641,8 @@ object Downloads {
         item.error = null
         item.extra.remove("retries")
         item.extra.remove("retryAt")
+        item.extra.remove("far")
+        DownloadService.cancelDone(app, item)
         // 3.0: a torrent no one shared starts its tries again (Torrents).
         item.extra.remove("idle")
         // 3.0.6: resumed, it is no longer one that Android's limit paused.
@@ -646,6 +661,7 @@ object Downloads {
         val item = get(id) ?: return
         stopJob(id)
         firstResponses.remove(id)?.let { GeckoFetch.close(it) }
+        DownloadService.cancelDone(app, item)
         synchronized(items) { items.remove(id) }
         // 2.9.2: a torrent's files are its own list (a folder may hold others'), deleted by Torrents.
         if (item.kind == KIND_TORRENT) Torrents.remove(item, deleteFiles = deleteFile)
@@ -710,6 +726,36 @@ object Downloads {
         }
     }
 
+    /** 3.2.8: there is a connection again: what failed for lack of one, and what waited for one, go on. */
+    fun connectionBack() {
+        if (!::app.isInitialized) return
+        retryFailed()
+        schedule()
+    }
+
+    /** 3.2.8: Swift is on screen again: what ran out of sight without the service or its job gets them now. */
+    fun holdProperly() {
+        if (!::app.isInitialized || !transferring()) return
+        if (!DownloadService.holding && !DownloadJob.holding) startService()
+    }
+
+    /** 3.2.8: a download (not a torrent) waits for [why] ([WAITING_FOR_WIFI] or [WAITING_FOR_CONNECTION]). */
+    fun anyWaitingFor(why: String): Boolean = synchronized(items) {
+        items.values.any { it.status == QUEUED && it.error == why && it.kind != KIND_TORRENT }
+    }
+
+    /**
+     * 3.2.8: [item]'s run has more of it than any before: the connections lost until now no longer
+     * count against it (DownloadRules.PROGRESS), and its row no longer says "Retrying".
+     */
+    private fun cameOn(item: Item) {
+        val extra = item.extra
+        if (!extra.has("retries") || !DownloadRules.cameOn(item.done, extra.optLong("far", 0))) return
+        extra.put("far", item.done)
+        extra.remove("retries")
+        if (item.status == RUNNING) item.error = null
+    }
+
     /** 3.0: by why it failed (rows from before 3.0 only have the error's words). */
     private fun networkError(item: Item): Boolean {
         val why = item.extra.optString("why")
@@ -729,7 +775,14 @@ object Downloads {
         item.extra.put("why", p.why.name)
         item.bytesPerSecond = 0
         val tries = item.extra.optInt("retries", 0)
-        if (p.why == Why.NETWORK && tries < DownloadRules.TRIES && com.swiftbrowser.engine.DataSaver.online) {
+        val held = DownloadRules.holdsBack(com.swiftbrowser.engine.DataSaver.online, com.swiftbrowser.engine.Engine.networkBlocked, wifi = false, kept = false)
+        if (p.why == Why.NETWORK && held != null) {
+            // 3.2.8: no connection (or the VPN isn't up): it waits for one, with its tries kept for when
+            // there is (it failed, and then nothing brought it back while Swift was out of sight).
+            item.extra.remove("retryAt")
+            item.status = QUEUED
+            item.error = held
+        } else if (p.why == Why.NETWORK && tries < DownloadRules.TRIES) {
             // A few seconds more each time; offline, it waits for the connection instead.
             val wait = 10_000L * (tries + 1)
             item.extra.put("retries", tries + 1)
@@ -742,6 +795,12 @@ object Downloads {
             forgetHeadersOf(item)
         }
         persist(item)
+        if (item.status == FAILED) sayFailed(item)
+    }
+
+    /** 3.2.8: [item] failed for good while Swift is out of sight: a notification says so (its progress just vanished). */
+    fun sayFailed(item: Item) {
+        main.post { if (item.status == FAILED && get(item.id) != null && !com.swiftbrowser.SwiftApp.onScreen) DownloadService.notifyFailed(app, item) }
     }
 
     /** 3.0: waiting for a moment to try again ([failed]). */
@@ -770,14 +829,16 @@ object Downloads {
             val queued = items.values.filter {
                 it.status == QUEUED && it.kind != KIND_TORRENT && !runs.containsKey(it.id) && !ending.containsKey(it.id) && !retryingLater(it)
             }
-            val start = queued
+            val ready = queued
                 .filter { item ->
-                    val wait = mustWait(item)
-                    item.error = if (wait) WAITING_FOR_WIFI else item.error?.takeIf { it != WAITING_FOR_WIFI }
-                    !wait
+                    val kept = item.kind == KIND_HLS && item.extra.optBoolean("keep")
+                    val why = DownloadRules.holdsBack(com.swiftbrowser.engine.DataSaver.online, com.swiftbrowser.engine.Engine.networkBlocked, mustWait(item), kept)
+                    item.error = why ?: item.error?.takeIf { it !in WAITS }
+                    why == null
                 }
                 .sortedBy { it.created }
-                .take((MAX_PARALLEL - running).coerceAtLeast(0))
+            // 3.2.8: also past the two at a time, those whose page's answer is open (DownloadRules.startNow).
+            val start = DownloadRules.startNow(ready.map { firstResponses.containsKey(it.id) }, running, MAX_PARALLEL).map { ready[it] }
             // The page's open answer of one that can't start now is let go (3.0: also when the others
             // take every turn, rather than kept for minutes and failing then): its file is asked for
             // again when it starts.
@@ -812,7 +873,7 @@ object Downloads {
     fun waiting(item: Item): Boolean {
         if (item.status != QUEUED) return false
         val why = item.error ?: return false
-        return if (item.kind == KIND_TORRENT) Torrents.waitsFor(why) else why == WAITING_FOR_WIFI
+        return if (item.kind == KIND_TORRENT) Torrents.waitsFor(why) else why in WAITS
     }
 
     private fun launch(item: Item) {
@@ -864,6 +925,7 @@ object Downloads {
         item.total = item.done
         item.status = DONE
         item.error = null
+        item.extra.remove("far")
         item.extra.remove("retries")
         item.extra.remove("retryAt")
         item.extra.remove("why")
@@ -1076,7 +1138,7 @@ object Downloads {
             val out = ByteArrayOutputStream()
             val buf = ByteArray(64 * 1024)
             while (true) {
-                val n = input.read(buf)
+                val n = more(input, buf)
                 if (n < 0) break
                 out.write(buf, 0, n)
                 if (out.size() > limit) throw IOException("Response too large")
@@ -1122,6 +1184,8 @@ object Downloads {
         var offset = if (file.exists()) file.length() else 0L
         val first = firstResponses.remove(item.id)
         var response: WebResponse
+        // 3.2.8: the start of an answer, read already to see what it is.
+        var head = ByteArray(0)
         if (first != null && offset == 0L) {
             response = first
         } else {
@@ -1154,6 +1218,17 @@ object Downloads {
                     throw DownloadRules.failure(response.statusCode)
                 }
             }
+            // 3.2.8: asked for again, a site may send its sign-in page: it was saved under the file's
+            // name, over the part already there.
+            val sent = response.body
+            if (offset == 0L && sent != null && DownloadRules.maybePage(response.headers["Content-Type"], response.headers["Content-Disposition"], item.mime)) {
+                response.setReadTimeoutMillis(60_000)
+                head = run.using(sent) { readHead(sent) }
+                if (DownloadRules.looksLikePage(head)) {
+                    GeckoFetch.close(response)
+                    throw DownloadRules.Failure(Why.REFUSED, DownloadRules.NOT_THE_FILE)
+                }
+            }
         }
         if (offset == 0L) {
             // What the next resume asks with: the file as it is now.
@@ -1179,6 +1254,8 @@ object Downloads {
             RandomAccessFile(file, "rw").use { raf ->
                 raf.setLength(offset)
                 raf.seek(offset)
+                raf.write(head)
+                item.done += head.size
                 val buf = ByteArray(64 * 1024)
                 var lastPersist = System.currentTimeMillis()
                 var speedMark = lastPersist
@@ -1186,7 +1263,7 @@ object Downloads {
                 body.use { input ->
                     while (isActive) {
                         val n = try {
-                            input.read(buf)
+                            more(input, buf)
                         } catch (e: IOException) {
                             if (!isActive) break
                             throw e
@@ -1194,6 +1271,7 @@ object Downloads {
                         if (n < 0) break
                         raf.write(buf, 0, n)
                         item.done += n
+                        cameOn(item)
                         speedBytes += n
                         val now = System.currentTimeMillis()
                         if (now - speedMark >= 1000) {
@@ -1214,6 +1292,28 @@ object Downloads {
         }
         ensureActive()
         if (item.total > 0 && item.done < item.total) throw IOException("Connection closed early")
+    }
+
+    /**
+     * 3.2.8: the next bytes of what a site sends, into [buf] from [at]. An answer cut short is the
+     * connection's doing: the engine only says "Unknown error" then, which counted as a failure for good.
+     */
+    private fun more(input: InputStream, buf: ByteArray, at: Int = 0): Int = try {
+        input.read(buf, at, buf.size - at)
+    } catch (e: IOException) {
+        throw DownloadRules.Failure(Why.NETWORK, DownloadRules.LOST).also { it.initCause(e) }
+    }
+
+    /** 3.2.8: up to the first 512 bytes of [input]. */
+    private fun readHead(input: InputStream): ByteArray {
+        val buf = ByteArray(512)
+        var n = 0
+        while (n < buf.size) {
+            val got = more(input, buf, n)
+            if (got < 0) break
+            n += got
+        }
+        return buf.copyOf(n)
     }
 
     // ------------------------------------------------------------------ HLS streams
@@ -1355,6 +1455,7 @@ object Downloads {
                 raf.write(plain)
                 index++
                 item.done = bytesBefore + raf.filePointer
+                cameOn(item)
                 speedBytes += plain.size
                 item.segDone = before + index
                 extra.put(segKey, index)
@@ -1406,12 +1507,13 @@ object Downloads {
                             var speedMark = System.currentTimeMillis()
                             var speedBytes = 0L
                             while (true) {
-                                val n = input.read(buf)
+                                val n = more(input, buf)
                                 if (n < 0) break
                                 raf.write(buf, 0, n)
                                 got += n
                                 speedBytes += n
                                 item.done = bytesBefore + raf.filePointer
+                                cameOn(item)
                                 val now = System.currentTimeMillis()
                                 if (now - speedMark >= 1000) {
                                     item.bytesPerSecond = speedBytes * 1000 / (now - speedMark)

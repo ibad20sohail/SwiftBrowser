@@ -108,12 +108,13 @@
         v.currentTime = Math.max(0, Math.min(v.duration - 0.5, v.currentTime + Number(msg.delta || 0)));
       }
     } else if (msg.type === 'rate-hold') {
-      // Held down on a full-screen video: double speed until let go.
+      // Held down on a full-screen video: faster until let go (3.2.8: as fast as chosen).
       const v = fullScreenVideo();
       if (!v) { return; }
       if (msg.on) {
         if (v.__swiftHeldRate === undefined) { v.__swiftHeldRate = v.playbackRate; }
-        try { v.playbackRate = 2; } catch (e) { }
+        const held = Number(msg.rate);
+        try { v.playbackRate = held >= 1 && held <= 4 ? held : 2; } catch (e) { }
       } else if (v.__swiftHeldRate !== undefined) {
         try { v.playbackRate = v.__swiftHeldRate; } catch (e) { }
         delete v.__swiftHeldRate;

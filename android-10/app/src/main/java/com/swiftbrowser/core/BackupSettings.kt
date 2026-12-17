@@ -101,6 +101,8 @@ object BackupSettings {
         "data_saver" to BOOLEAN, "battery_saver" to BOOLEAN, "battery_saver_level" to INT, "show_draw_speed" to BOOLEAN,
         // Video & downloads
         "keep_playing" to BOOLEAN, "continue_watching" to BOOLEAN, "video_taps" to BOOLEAN, "video_gestures" to BOOLEAN,
+        // 3.2.8: how far a double tap skips, and how fast a held video plays.
+        "video_skip" to INT, "video_hold_tenths" to INT,
         "autoplay_muted" to BOOLEAN, "hls_to_mp4" to BOOLEAN,
         // 3.2.1: picture-in-picture.
         "picture_in_picture" to BOOLEAN,
@@ -122,6 +124,8 @@ object BackupSettings {
         "dark_pages_all" to BOOLEAN, "site_no_dark" to SET,
         // 3.0.7: sites' own Lite mode levels ("site=level").
         "site_lite_level" to SET,
+        // 3.2.8: how fast sites' videos play ("site=speed").
+        "site_speed" to SET,
         // 3.2.1: the sites that may and may not send notifications, and whether sites may ask at all.
         "site_notifications_allow" to SET, "site_notifications_block" to SET, "site_notifications" to BOOLEAN,
         // Storage & data

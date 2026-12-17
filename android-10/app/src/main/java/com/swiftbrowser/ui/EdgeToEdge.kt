@@ -31,6 +31,9 @@ object EdgeToEdge {
      */
     private class State {
         val bands = Bands()
+
+        /** 3.2.8: see [overCutout]. */
+        var overCutout = false
     }
 
     private fun state(a: Activity): State? = a.window?.peekDecorView()?.getTag(R.id.edge_to_edge) as? State
@@ -59,7 +62,7 @@ object EdgeToEdge {
         frame.background = s.bands
         ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val shown = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val bars = if (s.overCutout) shown else insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bottom = maxOf(bars.bottom, ime.bottom)
             if (v.paddingLeft != bars.left || v.paddingTop != bars.top || v.paddingRight != bars.right || v.paddingBottom != bottom) {
@@ -72,6 +75,24 @@ object EdgeToEdge {
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(frame)
+    }
+
+    /**
+     * 3.2.8: a page in full screen ([on]) has the whole screen, the strip beside the camera too: a
+     * video turned sideways sat off the middle by half of it. Off again, the strip is kept free.
+     */
+    fun overCutout(a: Activity, on: Boolean) {
+        val s = state(a) ?: return
+        if (s.overCutout == on) return
+        s.overCutout = on
+        a.window.attributes = a.window.attributes.apply {
+            layoutInDisplayCutoutMode = if (on) {
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            } else {
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            }
+        }
+        a.window.decorView.findViewById<ViewGroup>(android.R.id.content)?.let { ViewCompat.requestApplyInsets(it) }
     }
 
     /** The status bar's room in [colour] (it was Window.statusBarColor). */

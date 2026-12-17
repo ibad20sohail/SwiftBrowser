@@ -1162,7 +1162,7 @@ class TabSwitcherView @JvmOverloads constructor(
             Mode.SEARCH -> {
                 val q = query.trim().lowercase()
                 for (t in listed) {
-                    if (q.isEmpty() || t.displayTitle.lowercase().contains(q) || t.url.lowercase().contains(q)) items += tabCard(t, current)
+                    if (com.swiftbrowser.core.SearchWords.found(q, t.displayTitle, t.url)) items += tabCard(t, current)
                 }
             }
         }

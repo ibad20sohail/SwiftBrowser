@@ -71,6 +71,7 @@ object SleepTimer {
         handler.removeCallbacks(tick)
         endsAt = 0
         atEnd = false
+        stopNextUntil = 0L
         if (notify && ctx != null) changed(ctx)
     }
 
@@ -103,10 +104,26 @@ object SleepTimer {
         stopAll("the video ended")
     }
 
-    /** Something started playing: right after the timer stopped playback, that is the site's next video. */
+    /**
+     * Something started playing: right after the timer stopped playback, that is the site's next video.
+     * 3.2.8: unless the page was just tapped: then it is the user's own Play (it was paused again at
+     * once, for a minute). A moment's wait: the page's word of the tap can come after this one.
+     */
     fun onPlaying(tab: Tab) {
-        if (SystemClock.uptimeMillis() < stopNextUntil) tab.mediaSession?.pause()
+        if (SystemClock.uptimeMillis() >= stopNextUntil) return
+        handler.postDelayed({
+            if (SystemClock.uptimeMillis() >= stopNextUntil || !tab.playing) return@postDelayed
+            if (System.currentTimeMillis() - (tab.lastClick?.time ?: 0L) < TAPPED_MS) stopNextUntil = 0L else tab.mediaSession?.pause()
+        }, 250)
     }
+
+    /** 3.2.8: Play was pressed in the notification, on a headset or in the small window: it plays on. */
+    fun userPlays() {
+        stopNextUntil = 0L
+    }
+
+    /** 3.2.8: how soon after a tap on the page a start counts as the user's. */
+    private const val TAPPED_MS = 8000L
 
     private fun stopAll(why: String) {
         L.d("Sleep timer: $why, fading out")
@@ -114,7 +131,8 @@ object SleepTimer {
         // The sound fades out over a few seconds instead of stopping at once; the page pauses
         // itself at the end (and is paused here in case it couldn't).
         for (t in playing) Helper.fadeOut(t, FADE_MS)
-        handler.postDelayed({ for (t in playing) if (t.playing) t.mediaSession?.pause() }, FADE_MS + 1500)
+        // 3.2.8: not what the user started again just after the fade (then stopNextUntil is over).
+        handler.postDelayed({ if (stopNextUntil > 0L) for (t in playing) if (t.playing) t.mediaSession?.pause() }, FADE_MS + 1500)
         stopNextUntil = maxOf(stopNextUntil, SystemClock.uptimeMillis() + FADE_MS + 60_000)
         listener?.invoke()
         TabManager.ui?.showMessage("Sleep timer: stopping playback")

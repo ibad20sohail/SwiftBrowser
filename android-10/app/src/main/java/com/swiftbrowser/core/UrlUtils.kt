@@ -191,6 +191,22 @@ object UrlUtils {
     fun stripFragment(url: String): String = url.substringBefore('#')
 
     /**
+     * 3.2.8: the Referer for fetching [file], found on [page], as browsers send it: the whole address
+     * (without its # part) to the same site, only the site itself to another, nothing from a secure
+     * page to an insecure file.
+     */
+    fun refererFor(page: String, file: String): String? {
+        if (!isHttp(page) || !isHttp(file)) return null
+        if (page.startsWith("https:", ignoreCase = true) && !file.startsWith("https:", ignoreCase = true)) return null
+        fun server(u: String) = u.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#').substringAfterLast('@')
+        val scheme = page.substringBefore("://")
+        val from = server(page)
+        if (from.isEmpty()) return null
+        if (!from.equals(server(file), ignoreCase = true)) return "$scheme://$from/"
+        return "$scheme://" + from + page.substringBefore('#').substringAfter("://").let { it.substring(it.indexOfFirst { c -> c == '/' || c == '?' }.takeIf { i -> i >= 0 } ?: it.length) }
+    }
+
+    /**
      * Just the site (host, without "www."), as the address bar shows it while reading a page and
      * sheets show under a title. Other addresses (files, data) are shown in short.
      */

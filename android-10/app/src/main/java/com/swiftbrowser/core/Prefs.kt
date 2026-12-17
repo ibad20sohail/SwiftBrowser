@@ -465,6 +465,21 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean(VIDEO_TAPS, true)
         set(v) = sp.edit { putBoolean(VIDEO_TAPS, v) }
 
+    /** 3.2.8: how many seconds a double tap on a full-screen video skips (it was always 10). */
+    var videoSkip: Int
+        get() = sp.getInt("video_skip", 10).takeIf { it in VIDEO_SKIPS } ?: 10
+        set(v) = sp.edit { putInt("video_skip", v) }
+
+    /** 3.2.8: how fast a full-screen video plays while held, in tenths (20: double speed, as it always was). */
+    var videoHoldTenths: Int
+        get() = sp.getInt("video_hold_tenths", 20).takeIf { it in VIDEO_HOLDS } ?: 20
+        set(v) = sp.edit { putInt("video_hold_tenths", v) }
+
+    /** 3.2.8: the brightness last swiped to on a full-screen video (0..1; below 0: none, the phone's own). */
+    var videoBrightness: Float
+        get() = sp.getFloat("video_brightness", -1f)
+        set(v) = sp.edit { putFloat("video_brightness", v) }
+
     /** 3.2.1: a video playing on the page carries on in Android's small window when Swift is left (PictureInPicture). */
     var pictureInPicture: Boolean
         get() = sp.getBoolean("picture_in_picture", true)
@@ -589,6 +604,10 @@ class Prefs(ctx: Context) {
         const val HIDE_COOKIE_NOTICES = "hide_cookie_notices"
         const val CONTINUE_WATCHING = "continue_watching"
         const val VIDEO_TAPS = "video_taps"
+
+        /** 3.2.8: the choices for [videoSkip] (seconds) and [videoHoldTenths]. */
+        val VIDEO_SKIPS = listOf(5, 10, 15, 30)
+        val VIDEO_HOLDS = listOf(15, 20, 30)
         const val DATA_SAVER = "data_saver"
         const val BATTERY_SAVER = "battery_saver"
         const val BATTERY_SAVER_LEVEL = "battery_saver_level"

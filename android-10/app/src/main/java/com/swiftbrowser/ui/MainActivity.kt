@@ -150,7 +150,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private lateinit var tabSwipe: TabSwipe
 
     private val handler = Handler(Looper.getMainLooper())
-    private val suggestionAdapter = SuggestionAdapter({ bottomBar }, ::onSuggestion, ::fillSuggestion, ::onPageCard)
+    private val suggestionAdapter = SuggestionAdapter({ bottomBar }, ::onSuggestion, ::fillSuggestion, ::onPageCard, ::removeSuggestion)
     private var suggestJob: Job? = null
 
     /** 3.2.4: the search engine's suggestions on show, kept while the next ones are fetched (SearchSuggest). */
@@ -169,6 +169,19 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private var shownLoading = false
     private var styledIncognito: Boolean? = null
     private var homeShownFor: Tab? = null
+
+    /** 3.2.8: the tab whose home page was last left for a page, and how far it was scrolled. */
+    private var homePlace: Pair<Long, Int>? = null
+
+    /** 3.2.8: the tab going back to its home page now (Back), while it does. */
+    private var homeReturning: Tab? = null
+
+    /** 3.2.8: Back from [tab]'s first page to the home page it was opened from. */
+    private fun backToHome(tab: Tab) {
+        homeReturning = tab
+        TabManager.returnHome(tab)
+        homeReturning = null
+    }
 
     /** Reloaded once more after its reload for a theme change has finished, see onCreate. */
     private var themeReloadTab: Tab? = null
@@ -642,7 +655,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 snack(com.swiftbrowser.core.SelfCheck.message(grew), "Storage", long = true) { openSettings("STORAGE") }
             }
             // 2.2: Proton's free VPN files stop working after a year unless extended.
-            // A dialog (2.6): the reminder is too long for a message at the bottom.
+            // A dialog (2.6): the reminder is too long for a message at the bottom. 3.2.8: never over a
+            // video or an address being typed: at the next start then.
+            if (isFinishing || fullscreenTab != null || editing) return@launch
             com.swiftbrowser.vpn.Vpn.expiringToRemind()?.let { loc ->
                 MaterialAlertDialogBuilder(this@MainActivity)
                     .setTitle("Your VPN location needs renewing")
@@ -1172,7 +1187,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         applyToolbarButtons()
         bookmarkShownFor = null
         updateToolbarExtras()
-        if (home.visibility == View.VISIBLE) current?.let { home.show(it.incognito) }
+        // 3.2.8: scrolled down in it, the news stays as it is being read.
+        if (home.visibility == View.VISIBLE) current?.let { home.show(it.incognito, returning = home.place > 0) }
         // Settings may have changed the text size for all sites; the site on screen may have its own.
         current?.let { Engine.showTextScaleFor(UrlUtils.site(it.url), it.incognito) }
         Diagnostics.setOnScreen(true)
@@ -1575,9 +1591,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             completionHosts = withContext(Dispatchers.IO) {
                 try {
                     val db = SwiftApp.db
-                    (db.visitedUrls(pid, 400) + db.bookmarks(pid).map { it.url })
-                        .mapNotNull { UrlUtils.host(it)?.removePrefix("www.") }
-                        .distinct()
+                    // 3.2.8: sites opened a few times, or bookmarked; "m." doesn't count (SearchWords).
+                    com.swiftbrowser.core.SearchWords.completions(db.visitedUrls(pid, 400), db.bookmarks(pid).map { it.url })
                 } catch (e: Exception) {
                     emptyList()
                 }
@@ -1785,8 +1800,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         TabManager.newTab(android.net.Uri.fromFile(java.io.File(path)).toString(), incognito = false)
     }
 
-    override fun showMessage(text: String, action: String?, long: Boolean, onAction: (() -> Unit)?) =
-        snack(text, action, long, onAction)
+    override fun showMessage(text: String, action: String?, long: Boolean, urgent: Boolean, onAction: (() -> Unit)?) =
+        snack(text, action, long, urgent, onAction)
 
     fun openInCurrent(url: String) {
         val tab = current
@@ -1830,7 +1845,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             if (text.isBlank()) copiedLink()?.let { head += Suggestion(Suggestion.Kind.CLIPBOARD, "Link you copied", it) }
             val tabs = openTabMatches(text)
             val local = withContext(suggestThread) { Suggestions.local(pid, text) }
-                .filter { s -> tabs.none { it.url == s.url } }
+                .filter { s -> tabs.none { it.url == s.url } && !(s.kind == Suggestion.Kind.HISTORY && s.url in removedSuggestions) }
             // 3.2.1: before anything is typed, as in Chrome: the open page's card, and the most visited
             // sites in a row (the home page's shortcuts: not over the home page, which shows them itself,
             // nor in incognito, where it has none).
@@ -1900,12 +1915,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** A web address on the clipboard (not the page that is open), offered when the address bar opens. */
     private fun copiedLink(): String? {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val text = try {
-            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
-        } catch (_: Exception) {
-            null
-        } ?: return null
+        val text = com.swiftbrowser.core.CopiedLink.read(this) ?: return null
         if (text.isEmpty() || text.length > 2000 || text.contains(' ') || text.contains('\n')) return null
         val url = when {
             UrlUtils.isHttp(text) -> text
@@ -1924,14 +1934,54 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (q.length < 2) return emptyList()
         val here = current
         val herePage = here?.url?.let { UrlUtils.stripFragment(it) }
-        return TabManager.tabs.asSequence()
-            .filter { it !== here && it.incognito == (here?.incognito ?: false) && !it.isBlank }
-            .filter { it.displayTitle.contains(q, ignoreCase = true) || it.url.contains(q, ignoreCase = true) }
+        // 3.2.8: this profile's tabs only, as the tab grid (another's opened its page with its sign-ins).
+        return (if (here?.incognito == true) TabManager.incognitoTabs() else TabManager.profileTabs()).asSequence()
+            .filter { it !== here && !it.isBlank }
+            .filter { com.swiftbrowser.core.SearchWords.found(q, it.displayTitle, it.url) }
             .filter { UrlUtils.stripFragment(it.url) != herePage }
             .distinctBy { UrlUtils.stripFragment(it.url) }
             .take(3)
             .map { Suggestion(Suggestion.Kind.TAB, it.displayTitle, it.url, it.id) }
             .toList()
+    }
+
+    /** 3.2.8: pages taken out of the suggestions, until the history has let go of them (or Undo). */
+    private val removedSuggestions = HashSet<String>()
+
+    /** 3.2.8: what is typed in the address box, without the part Swift completed. */
+    private fun typedText(): String = urlEdit.text.toString().let { if (completedAt in 0..it.length) it.substring(0, completedAt) else it }
+
+    /** 3.2.8: a suggestion from the history was held: it leaves the history, with Undo. */
+    private fun removeSuggestion(s: Suggestion) {
+        val pid = Profiles.currentId
+        Haptics.hold(urlBox)
+        // Before anything is typed, one row stands for all of a site's pages: asked first.
+        val host = UrlUtils.host(s.url)
+        if (typedText().isBlank() && host != null) {
+            Dialogs.confirm(this, "Remove ${UrlUtils.siteName(s.url)}?", "All its pages leave your history. You stay signed in.", "Remove", danger = true) {
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) { runCatching { SwiftApp.db.deleteHistoryOfHost(pid, host) } }
+                    if (editing) refreshSuggestions(typedText())
+                }
+            }
+            return
+        }
+        removedSuggestions += s.url
+        val again = { if (editing) refreshSuggestions(typedText()) }
+        again()
+        undoSnack("Removed from your history", undo = {
+            removedSuggestions -= s.url
+            again()
+        }, commit = {
+            TabManager.io.execute {
+                try {
+                    SwiftApp.db.deleteHistoryUrl(pid, s.url)
+                } catch (e: Exception) {
+                    L.w("Couldn't remove a page from the history", e)
+                }
+                handler.post { removedSuggestions -= s.url }
+            }
+        })
     }
 
     /** The arrow on a suggestion: it goes into the address box to keep typing. */
@@ -2496,10 +2546,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             Sheets.Action(R.drawable.ic_copy, "Copy", primary = true) { copy(story.url) },
             Sheets.Action(R.drawable.ic_block, "Hide stories from ${story.source}", danger = true) {
                 com.swiftbrowser.news.News.hideSource(story.source)
-                home.refreshNews()
+                home.refreshNews(keepPlace = true)
                 snack("Stories from ${story.source} are hidden", "Undo") {
                     prefs.newsHidden = prefs.newsHidden - story.source
-                    home.refreshNews()
+                    home.refreshNews(keepPlace = true)
                 }
             },
         )
@@ -2598,8 +2648,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             }
             if (home.visibility != View.VISIBLE || homeShownFor !== tab) {
                 pageTop?.reset()
-                home.show(tab.incognito)
-                home.scrollToTop()
+                // 3.2.8: Back from a page opened here: to the place it was opened from (the story it
+                // was), not the top. Another tab's, a new one's or the Home button's starts at the top.
+                val place = homePlace?.takeIf { homeReturning === tab && it.first == tab.id }?.second
+                home.show(tab.incognito, returning = place != null)
+                if (place != null) home.restorePlace(place) else home.scrollToTop()
+                homePlace = null
                 homeShownFor = tab
                 if (!editing) {
                     home.searchBox.alpha = 1f
@@ -2608,6 +2662,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             }
             home.visibility = View.VISIBLE
         } else if (home.visibility == View.VISIBLE && homeLeaving == null && !home.leaving) {
+            homePlace = homeShownFor?.let { it.id to home.place }
             homeShownFor = null
             if (built && tab === current && Motion.enabled(this) && !switcherOpen) {
                 // 3.0.10: a site opened from it: the home page stays until the site has drawn something
@@ -2799,7 +2854,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             Sheets.Action(R.drawable.ic_reopen, "Recent tabs", primary = true) { openList(RecentTabsActivity::class.java) },
             Sheets.Action(R.drawable.ic_close, "Close tab", primary = true, danger = true) { TabManager.close(tab, undoable = true) },
         )
-        Sheets.actions(this, "Tabs", "${TabManager.tabs.count { it.incognito == tab.incognito }} open", actions)
+        Sheets.actions(this, "Tabs", "${(if (tab.incognito) TabManager.incognitoTabs() else TabManager.profileTabs()).size} open", actions)
     }
 
     /** [moves]: 3.2.3: false: there at once, without coming over the page (Swift is being left). */
@@ -2954,6 +3009,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         val lp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(48f).toInt(), android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL)
         lp.bottomMargin = dp(24f).toInt() + if (bottomBar) barPx else 0
         root.addView(chip, lp)
+        // 3.2.8: offered once the video has left full screen (see enterFullscreen).
+        if (fullscreenTab != null) chip.visibility = View.GONE
         chip.alpha = 0f
         chip.translationY = dp(16f)
         Motion.anim(chip, Motion.DIALOG, Motion.enter).alpha(1f).translationY(0f).start()
@@ -4072,7 +4129,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
         val start = {
             withStorage {
-                Downloads.startFromResponse(tab.profileId, response, name, mime, tab.url, tab.incognito)
+                // 3.2.8: for when it is asked for again (a resume, a later try): some sites want to know where from.
+                val again = HashMap<String, String>()
+                again["user-agent"] = com.swiftbrowser.engine.UserAgent.forTab(tab.desktop)
+                UrlUtils.refererFor(tab.url, response.uri)?.let { again["referer"] = it }
+                Downloads.startFromResponse(tab.profileId, response, name, mime, tab.url, tab.incognito, again)
                 snack("Downloading $name", "View") { openDownloads() }
             }
         }
@@ -4297,10 +4358,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.2.1: in picture-in-picture's small window the bars stay away whatever the page does.
         if (PictureInPicture.onPageFullScreen(this, tab, fullScreen)) return
         if (fullScreen) {
+            // 3.2.8: without 3.2.5's "… is full screen" message: the user's choice, nothing covers a video.
             enterFullscreen(tab)
-            // 3.2.5: each time, as Chrome does: whose page has the whole screen and how to leave, so
-            // a page can't pass off a fake address bar or screen of its own without notice.
-            snack("${UrlUtils.siteName(tab.url).ifEmpty { "This page" }} is full screen · Swipe or press Back to exit")
+            EdgeToEdge.overCutout(this, true)
+            showVideoBrightness()
         } else {
             exitFullscreen()
         }
@@ -4323,9 +4384,22 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 enterFullscreen(tab)
                 if (shrinking) fadeFullscreenCover()
             }
+            // 3.2.8: the video's own brightness isn't the whole phone's round the small window.
+            setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
         } else if (fullscreenTab != null && fullscreenTab?.fullscreen != true) {
             exitFullscreen()
+        } else if (fullscreenTab != null) {
+            showVideoBrightness()
         }
+    }
+
+    /** 3.2.8: a video in full screen is as bright as it was last made by swiping, if it was. */
+    private fun showVideoBrightness() {
+        if (prefs.videoGestures && prefs.videoBrightness > 0f) setBrightness(prefs.videoBrightness.coerceIn(VIDEO_DIM_LEAST, 1f))
+    }
+
+    private fun setBrightness(b: Float) {
+        if (window.attributes.screenBrightness != b) window.attributes = window.attributes.apply { screenBrightness = b }
     }
 
     private fun enterFullscreen(tab: Tab) {
@@ -4337,6 +4411,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         cancelPullRefresh()
         applyToolbarShown(0f)
         fullscreenTab = tab
+        // 3.2.8: nothing covers the video: messages wait, and "Continue from…" is there again after it.
+        Messages.setQuiet(this, true)
+        resumeChip?.visibility = View.GONE
         pageTop?.hide()
         appBar.visibility = View.GONE
         // 3.0.4: the group strip goes too (its room with the bar's, below).
@@ -4369,12 +4446,14 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         applySystemBars()
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         gestureLayer.setVideoMode(false, swipes = false, taps = false)
-        window.attributes = window.attributes.apply {
-            screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
+        brightnessSwiped = false
+        setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
         hud.visibility = View.GONE
+        EdgeToEdge.overCutout(this, false)
         updateKeepScreenOn()
         updateAll()
+        resumeChip?.visibility = View.VISIBLE
+        Messages.setQuiet(this, false, messageOffset())
     }
 
     // ------------------------------------------------------------------ 3.0.10: full screen through black
@@ -4508,13 +4587,18 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             }
 
             override fun onSwipeEnd() {
+                if (brightnessSwiped) {
+                    brightnessSwiped = false
+                    // 3.2.8: the next video in full screen starts with it.
+                    window.attributes.screenBrightness.takeIf { it >= 0f }?.let { prefs.videoBrightness = it.coerceIn(VIDEO_DIM_LEAST, 1f) }
+                }
                 handler.removeCallbacks(hideHud)
                 handler.postDelayed(hideHud, 700)
             }
 
             override fun onDoubleTap(leftSide: Boolean) {
                 val tab = fullscreenTab ?: return
-                val step = if (leftSide) -10 else 10
+                val step = if (leftSide) -prefs.videoSkip else prefs.videoSkip
                 val now = SystemClock.uptimeMillis()
                 // Taps in a row add up, as in YouTube: +10, +20, +30 s...
                 skipRun = if (now - lastSkipAt < 1200 && (skipRun > 0) == (step > 0)) skipRun + step else step
@@ -4526,9 +4610,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
             override fun onHold(start: Boolean) {
                 val tab = fullscreenTab
-                if (tab != null) Helper.holdSpeed(tab, start)
+                val rate = prefs.videoHoldTenths / 10.0
+                if (tab != null) Helper.holdSpeed(tab, start, rate)
                 if (start && tab != null) {
-                    showHud(R.drawable.ic_fast_forward, "2×")
+                    showHud(R.drawable.ic_fast_forward, formatSpeed(rate))
                 } else {
                     handler.removeCallbacks(hideHud)
                     if (hud.visibility == View.VISIBLE) hideHud.run()
@@ -4536,6 +4621,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             }
         }
     }
+
+    /** 3.2.8: the brightness was changed by the swipe under way. */
+    private var brightnessSwiped = false
 
     private var skipRun = 0
     private var lastSkipAt = 0L
@@ -4552,6 +4640,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         b = (b + delta * 1.2f).coerceIn(0.02f, 1f)
         lp.screenBrightness = b
         window.attributes = lp
+        brightnessSwiped = true
         showHud(R.drawable.ic_brightness, "${(b * 100).toInt()}%")
     }
 
@@ -4637,23 +4726,41 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         stopEditing()
         showToolbar()
         Motion.fadeIn(findBar, fromDy = 16, duration = Motion.SHORT)
-        findEdit.setText("")
+        // 3.2.8: the last search is there, ready to go on with (Enter, or the arrows) or to type over.
+        findWaits = true
+        findEdit.setText(current?.let { if (it.incognito) it.findText else lastFind }.orEmpty())
+        findWaits = false
+        findFor = null
         findCount.text = ""
         styleFindCount()
         findEdit.requestFocus()
+        findEdit.selectAll()
         showKeyboard(findEdit)
     }
 
+    /** 3.2.8: the last search in a page (an incognito tab's is kept with the tab: [Tab.findText]). */
+    private var lastFind = ""
+
+    /** 3.2.8: what the engine is searching the page for now; null: nothing yet. */
+    private var findFor: String? = null
+
+    /** 3.2.8: the last search is being put in the box: the page isn't searched until it is asked for. */
+    private var findWaits = false
+
     private fun closeFind() {
         if (findBar.visibility != View.VISIBLE) return
+        findFor = null
         Motion.fadeOut(findBar, toDy = 0, duration = Motion.PAGE_OUT_MS)
         current?.session?.finder?.clear()
         hideKeyboard()
     }
 
     private fun find(text: String, backwards: Boolean, again: Boolean) {
-        val finder = current?.session?.finder ?: return
+        if (findWaits) return
+        val tab = current ?: return
+        val finder = tab.session?.finder ?: return
         if (text.isEmpty()) {
+            findFor = null
             finder.clear()
             findCount.text = ""
             styleFindCount()
@@ -4661,7 +4768,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         }
         finder.displayFlags = GeckoSession.FINDER_DISPLAY_HIGHLIGHT_ALL or GeckoSession.FINDER_DISPLAY_DRAW_LINK_OUTLINE
         val flags = if (backwards) GeckoSession.FINDER_FIND_BACKWARDS else 0
-        finder.find(if (again) null else text, flags).accept({ r ->
+        if (tab.incognito) tab.findText = text else lastFind = text
+        val goesOn = again && findFor == text
+        findFor = text
+        finder.find(if (goesOn) null else text, flags).accept({ r ->
             if (r != null) {
                 // 3.2.6: found more often than the engine counts (1,000 times): it gives no count then,
                 // which showed as "0/0" in red, as if nothing was found.
@@ -4721,7 +4831,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // back yet, and closing it or leaving Swift would lose it.
             TabManager.isRestoring(tab) -> Unit
             tab.canGoBack && tab.session != null -> TabManager.goBack(tab)
-            tab.leftHome && !tab.isHome -> TabManager.returnHome(tab)
+            tab.leftHome && !tab.isHome -> backToHome(tab)
             // 3.0.4: not a pinned one (it leaves Swift instead, below).
             tab.parentId != null && !tab.pinned && TabManager.tabs.any { it.id == tab.parentId } -> TabManager.close(tab)
             // A tab another app sent closes and Android goes back to that app (2.6).
@@ -4749,7 +4859,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             tab.homeShown -> leaveHome(tab)
             TabManager.isRestoring(tab) -> Unit
             tab.canGoBack && tab.session != null -> TabManager.goBack(tab)
-            tab.leftHome && !tab.isHome -> TabManager.returnHome(tab)
+            tab.leftHome && !tab.isHome -> backToHome(tab)
         }
     }
 
@@ -5066,8 +5176,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             updateFound = r
             return
         }
-        val coming = Updates.downloadId.takeIf { it >= 0 }?.let { Downloads.get(it) }
-        if (coming != null && coming.status != Downloads.DONE && coming.status != Downloads.FAILED) return
+        // 3.2.8: never over a video or an address being typed: at the next start instead (it is remembered).
+        if (fullscreenTab != null || editing) return
+        if (Updates.coming(r) != null) return
         updateOffered = true
         confirmUpdate(r)
     }
@@ -5076,7 +5187,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     fun confirmUpdate(r: Updates.Release) {
         val size = if (r.size > 0) " (${UrlUtils.formatBytes(r.size)})" else ""
         // 3.0.9: downloaded before but not installed (the installer was left): straight to it.
-        val ready = Downloads.all().firstOrNull { it.status == Downloads.DONE && it.fileName == r.apkName && java.io.File(it.filePath).isFile }
+        val ready = Updates.ready(r)
         MaterialAlertDialogBuilder(this)
             .setTitle("Swift ${r.version} is available")
             .setMessage(com.swiftbrowser.core.ReleaseNotes.plain(r.notes).ifBlank { "A new version of Swift is available." }.take(1500) +
@@ -5235,8 +5346,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     // ------------------------------------------------------------------ helpers
 
-    fun snack(text: String, action: String? = null, long: Boolean = false, onAction: (() -> Unit)? = null) {
-        Messages.show(this, text, action.takeIf { onAction != null }, long = long, bottomOffset = messageOffset(), onAction = onAction)
+    fun snack(text: String, action: String? = null, long: Boolean = false, urgent: Boolean = false, onAction: (() -> Unit)? = null) {
+        Messages.show(this, text, action.takeIf { onAction != null }, long = long, bottomOffset = messageOffset(), urgent = urgent, onAction = onAction)
     }
 
     /** 3.0.12: a message with Undo; [commit] runs once it has gone (however it went) unless Undo was tapped. */
@@ -5324,6 +5435,12 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 "Android closed Swift while it was on screen. On a phone with little memory that almost always means it ran out of memory: " +
                 "a long video on a heavy site, or very heavy pages such as Google's AI answers, can do that.\n\n" +
                 "To make it less likely: close other apps and the tabs you don't need.\n\nIf it keeps happening, send a report."
+            // 3.2.8: Android said why, and it wasn't memory.
+            Diagnostics.Problem.NOT_RESPONDING -> "Swift stopped responding" to
+                "Swift was busy for too long last time, so it was closed.\n\nIf it keeps happening, send a report (with the last 3 days' logs): it helps find out why."
+            Diagnostics.Problem.CLOSED -> "Swift was closed while you used it" to
+                "Android closed Swift while it was on screen. ${if (outOfGraphicsMemory) reason.orEmpty() else ""}".trim() +
+                "\n\nIf it keeps happening, send a report (with the last 3 days' logs): it helps find out why."
             Diagnostics.Problem.ENGINE_CRASH -> "Swift's engine crashed" to
                 "The Firefox engine inside Swift crashed last time. " + (reason?.let { "$it\n\n" } ?: "\n\n") +
                 (detail?.let { "Details: $it\n\n" } ?: "") + "Sending a report (with the last 3 days' logs) helps find out why."
@@ -5417,6 +5534,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
         /** App icon shortcuts (res/xml/shortcuts.xml, 2.3). */
         const val ACTION_NEW_TAB = "com.swiftbrowser.action.NEW_TAB"
+        /** 3.2.8: the least brightness a full-screen video starts with, however dark it was made last time. */
+        private const val VIDEO_DIM_LEAST = 0.1f
+
         const val ACTION_INCOGNITO = "com.swiftbrowser.action.INCOGNITO"
         const val ACTION_SCAN = "com.swiftbrowser.action.SCAN"
 

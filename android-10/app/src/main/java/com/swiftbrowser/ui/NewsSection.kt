@@ -66,6 +66,9 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
          * and 15; the home page measures everything in it again whenever rows are added).
          */
         const val FIRST = 5
+
+        /** 3.2.8: how many stories are made again at once at most, after a site's were hidden. */
+        const val MOST_KEPT = 60
         const val PAGE = 10
 
         /** A picture across the card is decoded to this many dp high, and 16:9 wide (sharp, still light). */
@@ -301,14 +304,36 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         }
     }
 
-    /** The home page was opened: the kept stories at once, fresh ones when they are over an hour old. */
-    fun show() {
+    /**
+     * The home page was opened: the kept stories at once, fresh ones when they are over an hour old.
+     * 3.2.8: [keepList]: Back from a story: the list stays as it is, if there is one. [keepRows]: as
+     * many rows as now are made again (a site's stories were hidden), so the place in it stays.
+     */
+    fun show(keepList: Boolean = false, keepRows: Boolean = false) {
         buildChips()
+        this.keepList = keepList
+        rowsToKeep = if (keepRows) shown.coerceAtMost(MOST_KEPT) else 0
+        // Not when the news settings changed meanwhile (they clear News' memory).
+        if (keepList && stories.isNotEmpty() && body.childCount > 0 && News.cached(topic) != null) return
+        this.keepList = false
         load()
     }
 
+    /** 3.2.8: see [show]: fresh stories wait for the next time the home page opens. */
+    private var keepList = false
+    private var rowsToKeep = 0
+
+    /** 3.2.8: the list is being read: its first stories have scrolled out of sight. */
+    private fun reading(): Boolean = stories.isNotEmpty() && (keepList || (isShown && body.getLocalVisibleRect(readingRect) && readingRect.top > 0))
+
+    private val readingRect = android.graphics.Rect()
+
     /** [switched]: another topic was chosen, so its stories come in with a short fade (2.3). */
     private fun load(switched: Boolean = false) {
+        if (switched) {
+            keepList = false
+            rowsToKeep = 0
+        }
         // 3.2.5: another topic's stories: whether they are offline is told by their own refresh.
         if (switched) setOffline(false)
         val kept = News.cached(topic)
@@ -361,12 +386,18 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         News.refresh(context, asked) { list ->
             refreshing = false
             done?.invoke()
-            if (asked != topic || !isAttachedToWindow) return@refresh
+            if (!isAttachedToWindow) return@refresh
+            if (asked != topic) {
+                // 3.2.8: another topic was chosen meanwhile: its turn (it stayed on grey shapes, or old stories).
+                refresh(force = false)
+                return@refresh
+            }
             // 3.2.5: no connection, and stories kept from before on show: they stay, with "Offline" in the heading.
             val after = NewsOffline.after(list?.size, stories.size)
             setOffline(after == NewsOffline.After.KEPT_OFFLINE)
             when (after) {
-                NewsOffline.After.STORIES -> setStories(list.orEmpty(), animate = stories.isEmpty())
+                // 3.2.8: not under the finger of who is reading them, unless asked for: they show the next time.
+                NewsOffline.After.STORIES -> if (force || !reading()) setStories(list.orEmpty(), animate = stories.isEmpty())
                 NewsOffline.After.NONE_THERE -> showMessage(R.drawable.ic_info, "No stories here yet", "Try another topic, or check the address of your news sites.")
                 NewsOffline.After.NOTHING_KEPT -> showMessage(R.drawable.ic_offline, "Couldn't load the news", "Check your connection, then tap refresh.")
                 NewsOffline.After.KEPT_OFFLINE -> if (force) (context as? Activity)?.let { Messages.show(it, "Couldn't load the news. Check your connection.") }
@@ -401,6 +432,9 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         lastScan = Int.MIN_VALUE
         shown = 0
         showMore()
+        while (shown < minOf(rowsToKeep, stories.size)) showMore()
+        rowsToKeep = 0
+        keepList = false
         if (animate) Motion.stagger(body, step = 30, max = 2)
         post { checkVisible() }
     }

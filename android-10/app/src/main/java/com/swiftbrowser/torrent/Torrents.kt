@@ -500,6 +500,7 @@ object Torrents {
         item.error = why
         item.bytesPerSecond = 0
         Downloads.torrentChanged(item, persist = true)
+        Downloads.sayFailed(item)
     }
 
     /**

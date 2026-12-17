@@ -401,6 +401,7 @@
                      4 dp in and the text 32 dp in. -->
                 <EditText
                     android:id="@+id/find_edit"
+                    android:saveEnabled="false"
                     android:layout_width="0dp"
                     android:layout_height="40dp"
                     android:layout_marginStart="8dp"

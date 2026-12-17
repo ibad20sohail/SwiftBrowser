@@ -990,7 +990,7 @@ object Sheets {
         MaterialAlertDialogBuilder(a)
             .setTitle("Playback speed")
             .setSingleChoiceItems(labels, checked) { d, which ->
-                Helper.setSpeed(tab, SPEEDS[which])
+                Helper.chooseSpeed(tab, SPEEDS[which])
                 d.dismiss()
                 if (tab.helperPorts.isEmpty()) a.snack("Speed ${labels[which]} will apply when the video plays")
             }

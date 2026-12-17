@@ -38,11 +38,15 @@ object DataSaver {
     fun init(ctx: Context) {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         onMobileData = isMobile(cm, cm.getNetworkCapabilities(cm.activeNetwork))
+        // 3.2.8: started without a connection, Android says nothing until there is one.
+        online = cm.activeNetwork != null
         try {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     main.post {
                         online = true
+                        // 3.2.8: which kind it is first: a big download meant for Wi-Fi started on mobile data for a moment.
+                        cm.getNetworkCapabilities(network)?.let { update(isMobile(cm, it)) }
                         onlineListeners.toList().forEach { it() }
                     }
                 }
@@ -72,7 +76,9 @@ object DataSaver {
                     private fun recheck() {
                         main.post {
                             val active = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@post
-                            if (active.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) update(isMobile(cm, active))
+                            if (!active.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@post
+                            update(isMobile(cm, active))
+                            underVpn(cm)
                         }
                     }
                 },
@@ -81,6 +87,32 @@ object DataSaver {
             L.w("Couldn't watch the network", e)
         }
         apply()
+    }
+
+    /** 3.2.8: a connection under the VPN was seen (some phones don't show it: then nothing is said of it). */
+    private var seenUnder = false
+
+    /**
+     * 3.2.8: with a VPN on, Android keeps its network up when the phone's own connection is gone: the
+     * phone has none then all the same, until one is there again.
+     */
+    private fun underVpn(cm: ConnectivityManager) {
+        val under = try {
+            @Suppress("DEPRECATION")
+            cm.allNetworks.mapNotNull { cm.getNetworkCapabilities(it) }
+                .any { !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
+        } catch (_: Exception) {
+            return
+        }
+        if (under) {
+            seenUnder = true
+            if (!online) {
+                online = true
+                onlineListeners.toList().forEach { it() }
+            }
+        } else if (seenUnder) {
+            online = false
+        }
     }
 
     private fun netOf(caps: NetworkCapabilities) = MobileData.Net(

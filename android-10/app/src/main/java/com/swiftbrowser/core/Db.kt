@@ -656,10 +656,10 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "swift.db", null, 9) {
         val where = StringBuilder("profile_id = ?")
         val args = arrayListOf("$profileId")
         if (!search.isNullOrBlank()) {
-            val like = "%${search.trim()}%"
-            where.append(" AND (url LIKE ? OR title LIKE ?)")
-            args += like
-            args += like
+            // 3.2.8: every word, in any order (SearchWords).
+            val words = SearchWords.of(search)
+            where.append(" AND ").append(SearchWords.where(words, "url", "title"))
+            args += SearchWords.args(words, 2)
         }
         if (after != null) {
             where.append(" AND last_visit <= ? AND (last_visit < ? OR id > ?)")
@@ -685,25 +685,31 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "swift.db", null, 9) {
         return n
     }
 
-    /** Best matches for the address bar: frequently and recently visited pages. */
+    /**
+     * Best matches for the address bar: frequently and recently visited pages. 3.2.8: with every word
+     * typed, the best first as SearchWords.fit tells (the database only finds the likely ones).
+     */
     fun historyMatches(profileId: Long, text: String, limit: Int): List<HistoryRow> {
-        val like = "%${text.trim()}%"
+        val words = SearchWords.of(text)
         // Among the newest 5,000 pages (2.6, through the history_recent index): typing stays quick
         // however long the history gets.
-        return query(
+        val likely = query(
             "SELECT id, url, title, last_visit, visits FROM (SELECT id, url, title, last_visit, visits FROM history " +
-                "WHERE profile_id = ? ORDER BY last_visit DESC LIMIT 5000) WHERE url LIKE ? OR title LIKE ? " +
-                "ORDER BY visits DESC, last_visit DESC LIMIT $limit",
-            arrayOf("$profileId", like, like),
+                "WHERE profile_id = ? ORDER BY last_visit DESC LIMIT 5000) WHERE ${SearchWords.where(words, "url", "title")} " +
+                "ORDER BY visits DESC, last_visit DESC LIMIT 400",
+            (listOf("$profileId") + SearchWords.args(words, 2)).toTypedArray(),
         ) { rowToHistory(it) }
+        return likely.mapNotNull { r -> SearchWords.fit(text, r.title, r.url, r.visits)?.let { r to it } }
+            .sortedWith(compareByDescending<Pair<HistoryRow, Double>> { it.second }.thenByDescending { it.first.lastVisit })
+            .take(limit).map { it.first }
     }
 
-    /** Pages visited most, for completing addresses as they're typed (2.6; 3.0: read through the history_visits index). */
-    fun visitedUrls(profileId: Long, limit: Int): List<String> =
+    /** Pages visited most and how often, for completing addresses as they're typed (2.6; 3.0: read through the history_visits index). */
+    fun visitedUrls(profileId: Long, limit: Int): List<Pair<String, Int>> =
         query(
-            "SELECT url FROM history WHERE profile_id = ? ORDER BY visits DESC, last_visit DESC LIMIT $limit",
+            "SELECT url, visits FROM history WHERE profile_id = ? ORDER BY visits DESC, last_visit DESC LIMIT $limit",
             arrayOf("$profileId"),
-        ) { it.str(0) }
+        ) { it.str(0) to it.getInt(1) }
 
     /** When each address was last visited, in any profile (for clearing data of sites not visited for a while). */
     fun lastVisits(): List<Pair<String, Long>> =
@@ -719,6 +725,13 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "swift.db", null, 9) {
 
     fun deleteHistory(id: Long) {
         writableDatabase.delete("history", "id=?", arrayOf("$id"))
+    }
+
+    /** 3.2.8: every page of [host] in the profile's history ("Recent sites" shows one row for each host). */
+    fun deleteHistoryOfHost(profileId: Long, host: String) {
+        val ids = query("SELECT id, url FROM history WHERE profile_id = ? AND url LIKE ?", arrayOf("$profileId", "%$host%")) { it.getLong(0) to it.str(1) }
+            .filter { UrlUtils.host(it.second) == host }.map { it.first }
+        for (some in ids.chunked(500)) writableDatabase.delete("history", "id IN (${some.joinToString(",")})", null)
     }
 
     /** One day's history (visits from [from] until [to]). */
@@ -797,13 +810,16 @@ class Db(ctx: Context) : SQLiteOpenHelper(ctx, "swift.db", null, 9) {
         query("SELECT id, url, title, created, folder FROM bookmarks WHERE profile_id = ? ORDER BY created DESC",
             arrayOf("$profileId")) { BookmarkRow(it.getLong(0), it.str(1), it.str(2), it.getLong(3), it.str(4)) }
 
+    /** 3.2.8: with every word typed, the best first, as [historyMatches]. */
     fun bookmarkMatches(profileId: Long, text: String, limit: Int): List<BookmarkRow> {
-        val like = "%${text.trim()}%"
+        val words = SearchWords.of(text)
         return query(
-            "SELECT id, url, title, created, folder FROM bookmarks WHERE profile_id = ? AND (url LIKE ? OR title LIKE ?) " +
-                "ORDER BY created DESC LIMIT $limit",
-            arrayOf("$profileId", like, like),
+            "SELECT id, url, title, created, folder FROM bookmarks WHERE profile_id = ? AND ${SearchWords.where(words, "url", "title")} " +
+                "ORDER BY created DESC LIMIT 400",
+            (listOf("$profileId") + SearchWords.args(words, 2)).toTypedArray(),
         ) { BookmarkRow(it.getLong(0), it.str(1), it.str(2), it.getLong(3), it.str(4)) }
+            .mapNotNull { r -> SearchWords.fit(text, r.title, r.url, 0)?.let { r to it } }
+            .sortedByDescending { it.second }.take(limit).map { it.first }
     }
 
     fun bookmark(profileId: Long, url: String): BookmarkRow? =

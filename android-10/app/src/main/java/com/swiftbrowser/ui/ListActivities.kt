@@ -726,7 +726,7 @@ class BookmarksActivity : ListActivity() {
     private fun render(animated: Boolean = false) {
         val visible = rows.filter { it.id !in hiddenIds }
         val items: List<Item> = if (query.isNotEmpty()) {
-            visible.filter { it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true) }.map { Item.Mark(it) }
+            visible.filter { com.swiftbrowser.core.SearchWords.found(query, it.title, it.url) }.map { Item.Mark(it) }
         } else {
             val inFolder = visible.filter { it.folder == folder }.map { Item.Mark(it) }
             if (folder.isEmpty()) {
@@ -1155,9 +1155,15 @@ class DownloadsActivity : ListActivity() {
         // The download folder may have been changed in Settings meanwhile.
         measureStorage()
         refresh()
-        // 2.9.2: torrents waiting for space or the night are looked at again; a copied magnet link is offered.
+        // 2.9.2: torrents waiting for space or the night are looked at again.
         com.swiftbrowser.torrent.Torrents.reschedule()
-        checkClipboard()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // A copied magnet link is offered. 3.2.8: once the screen has the focus: Android tells only the
+        // app in use what is copied (it was asked as the screen came, and said nothing).
+        if (hasFocus) checkClipboard()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1224,13 +1230,10 @@ class DownloadsActivity : ListActivity() {
     }
 
     /** A magnet link on the clipboard that isn't in the list yet: offered at the top. */
-    private fun checkClipboard() {
-        val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        val text = try {
-            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
-        } catch (_: Exception) {
-            null
-        }
+    private fun checkClipboard(asked: Boolean = false) {
+        val text = com.swiftbrowser.core.CopiedLink.read(this, asked)
+        // 3.2.8: one found when asked for stays offered (Swift doesn't look again without being asked).
+        if (text == null && !asked && copiedMagnet != null) return
         val hash = text?.takeIf { it.startsWith("magnet:?", ignoreCase = true) }?.let { com.swiftbrowser.torrent.TorrentFiles.magnetHash(it) }
         if (hash == null || hash == dismissedMagnet || Downloads.findTorrent(hash) != null) {
             copiedMagnet = null
@@ -1244,6 +1247,8 @@ class DownloadsActivity : ListActivity() {
 
     /** The card comes into the list or leaves it, as rows do (3.2.1: it is one). */
     private fun offerMagnet(on: Boolean) {
+        // 3.2.8: looked at again each time the screen has the focus back: only a change moves the list.
+        if (magnetOffered == on && !on) return
         magnetOffered = on
         refresh(animated = true)
     }
@@ -1469,7 +1474,7 @@ class DownloadsActivity : ListActivity() {
         for (d in all) if (active(d)) watched += d.id
         // 3.2.1: a search looks through every download, whatever filter is chosen (the filters aren't on show then).
         val items = if (bar.searching) {
-            all.filter { query.isEmpty() || it.fileName.contains(query, ignoreCase = true) }
+            all.filter { com.swiftbrowser.core.SearchWords.found(query, it.fileName) }
         } else {
             all.filter { shown(it) }
         }
@@ -1701,6 +1706,8 @@ class DownloadsActivity : ListActivity() {
     /** One of the filters was tapped: the list shows its downloads, from its top (the chips stay where they are). */
     private fun pickFilter(index: Int) {
         filter = index
+        // 3.2.8: looking for torrents: a magnet link copied in another app is worth Android's word about it.
+        if (index == FILTER_TORRENTS) checkClipboard(asked = true)
         refresh(animated = true)
         list.scrollToPosition(0)
     }

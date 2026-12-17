@@ -71,6 +71,29 @@ object Messages {
 
     private const val LATER_MS = 3000L
 
+    /** 3.2.8: the screen with a video in full screen: nothing covers it (see [setQuiet]). */
+    private var quiet: java.lang.ref.WeakReference<Activity>? = null
+
+    /** 3.2.8: how old a message without a button may be to still be worth showing after the video. */
+    private const val STALE_MS = 30_000L
+
+    /**
+     * 3.2.8: a video has [activity]'s whole screen ([on]), or no longer: no message covers it. One on
+     * its way goes, one that stays (an update downloading) is hidden, and what comes meanwhile waits
+     * until the video leaves full screen; only news that is old by then is dropped. [bottomOffset]:
+     * as in [show], for the message that shows then.
+     */
+    fun setQuiet(activity: Activity, on: Boolean, bottomOffset: Int = 0) {
+        val pill = current?.takeIf { it.context === activity }
+        if (on) {
+            quiet = java.lang.ref.WeakReference(activity)
+            if (pill != null && !pill.held) if (pill.stays) pill.hold() else pill.dismiss(quick = true)
+        } else if (quiet?.get() === activity) {
+            quiet = null
+            if (pill != null && pill.held) pill.release(Ui.dp(activity, Ui.MARGIN) + bottomOffset)
+        }
+    }
+
     /** A message that stays until it is dismissed, and can change its text and progress. */
     class Handle internal constructor(private val pill: Pill) {
         fun setText(text: CharSequence) {
@@ -87,7 +110,8 @@ object Messages {
      * Shows [text] at the bottom of [activity]. [action] (such as "Undo") runs [onAction] when tapped.
      * [bottomOffset] lifts it above a bar at the bottom of the screen (px). [onDismiss] (3.0) runs
      * once when the message is gone, however it went (after its action too, or at once when it can't
-     * be shown): what waits for an Undo is done then, not after a fixed time.
+     * be shown): what waits for an Undo is done then, not after a fixed time. [urgent] (3.2.8): also
+     * over a video in full screen (its page stopped answering).
      */
     fun show(
         activity: Activity,
@@ -97,6 +121,7 @@ object Messages {
         long: Boolean = false,
         bottomOffset: Int = 0,
         onDismiss: (() -> Unit)? = null,
+        urgent: Boolean = false,
         onAction: (() -> Unit)? = null,
     ) {
         // Long texts stay longer (2.6): about as long as they take to read.
@@ -112,7 +137,7 @@ object Messages {
             (if (icon != null) android.view.accessibility.AccessibilityManager.FLAG_CONTENT_ICONS else 0) or
             (if (action != null) android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS else 0)
         val duration = am?.getRecommendedTimeoutMillis(base.toInt(), flags)?.toLong()?.coerceAtLeast(base) ?: base
-        if (present(activity, text, action, icon, duration, bottomOffset, onAction, onDismiss) == null) onDismiss?.invoke()
+        if (present(activity, text, action, icon, duration, bottomOffset, onAction, onDismiss, urgent) == null) onDismiss?.invoke()
     }
 
     /** A message that stays (an update downloading): change it through the handle, dismiss when done. */
@@ -133,12 +158,13 @@ object Messages {
         bottomOffset: Int,
         onAction: (() -> Unit)?,
         onDismiss: (() -> Unit)? = null,
+        urgent: Boolean = false,
     ): Pill? {
         // 3.2.1: nor over the video in picture-in-picture's small window.
         if (activity.isFinishing || PictureInPicture.showsPageOnly(activity)) return null
         val host = activity.findViewById<FrameLayout>(android.R.id.content) ?: return null
         current?.let { old ->
-            if (old.context === activity) old.dismiss(quick = true) else old.removeNow()
+            if (old.context === activity && !old.held) old.dismiss(quick = true) else old.removeNow()
         }
         val pill = Pill(activity, text, action, icon, duration, onAction, onDismiss)
         current = pill
@@ -146,6 +172,10 @@ object Messages {
         host.addView(pill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
             setMargins(m, 0, m, m + bottomOffset)
         })
+        if (!urgent && quiet?.get() === activity) {
+            pill.hold()
+            return pill
+        }
         pill.enter()
         pill.announceForAccessibility(text)
         return pill
@@ -195,6 +225,15 @@ object Messages {
         private var dragging = false
         private var timeLeft = duration
         private var startedAt = 0L
+
+        /** 3.2.8: it stays until it is taken away (no time limit). */
+        val stays: Boolean get() = duration <= 0
+
+        /** 3.2.8: out of sight while a video has the whole screen (see [setQuiet]), and since when. */
+        var held = false
+            private set
+        private var heldAt = 0L
+        private val hasAction = action != null
 
         init {
             val c = colours(ctx)
@@ -272,6 +311,31 @@ object Messages {
             animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.NORMAL).setInterpolator(Motion.enter).start()
             Motion.spring(this, androidx.dynamicanimation.animation.SpringAnimation.TRANSLATION_Y, 0f, stiffness = 500f, bounce = true)
             startTimer(duration)
+        }
+
+        /** 3.2.8: not seen, its time standing still, until [release]. */
+        fun hold() {
+            held = true
+            heldAt = android.os.SystemClock.uptimeMillis()
+            mainHandler.removeCallbacks(timeout)
+            line.animate().cancel()
+            visibility = View.GONE
+        }
+
+        /** 3.2.8: the video left full screen: it comes up now, with its whole time, [bottom] above the edge. */
+        fun release(bottom: Int) {
+            held = false
+            if (!stays && !hasAction && android.os.SystemClock.uptimeMillis() - heldAt > STALE_MS) {
+                removeNow()
+                return
+            }
+            (layoutParams as? MarginLayoutParams)?.let {
+                it.bottomMargin = bottom
+                layoutParams = it
+            }
+            visibility = View.VISIBLE
+            enter()
+            announceForAccessibility(text.text)
         }
 
         private fun startTimer(ms: Long) {

@@ -52,7 +52,7 @@ object SecurityStatus {
             Line("Private site lookups", State.ON, "$dns looks up sites for you; if it doesn't answer, your internet provider does.")
         }
         out += if (i.httpsOnly) {
-            Line("Secure connections", State.ON, "Pages are sent protected; a site that can't do it asks first.")
+            Line("Secure connections", State.ON, "Pages are sent protected when the site can; you're told once when a site can't.")
         } else {
             Line("Secure connections", State.OFF, "Pages load the way their links say.")
         }

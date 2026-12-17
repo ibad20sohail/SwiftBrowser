@@ -516,7 +516,7 @@ class HomeView @JvmOverloads constructor(
 
             override fun onStoryShare(story: Story) = HomeActions.share(context, story)
 
-            override fun onStoryMenu(story: Story, anchor: View) = HomeActions.storyMenu(anchor, story) { refreshNews() }
+            override fun onStoryMenu(story: Story, anchor: View) = HomeActions.storyMenu(anchor, story) { refreshNews(keepPlace = true) }
 
             override fun onNewsSettings() {
                 listener?.onNewsSettings()
@@ -531,14 +531,22 @@ class HomeView @JvmOverloads constructor(
             it.setInk(ink)
         }
         section.visibility = View.VISIBLE
-        section.show()
+        section.show(keepList, keepRows)
         post { section.checkVisible() }
     }
 
-    /** After a site's stories were hidden, or the news settings changed. */
-    fun refreshNews() {
+    /** 3.2.8: the news stays as it is, for coming back to the story it was left at ([show]). */
+    private var keepList = false
+
+    /** 3.2.8: as many stories as were on show come back, so the place in them stays ([refreshNews]). */
+    private var keepRows = false
+
+    /** After a site's stories were hidden ([keepPlace], 3.2.8: the place in the list stays), or the news settings changed. */
+    fun refreshNews(keepPlace: Boolean = false) {
         News.clearMemory()
+        keepRows = keepPlace
         updateNews()
+        keepRows = false
     }
 
     /** 3.0.10: fading away for a site opened from it: taps go nowhere meanwhile. */
@@ -562,8 +570,24 @@ class HomeView @JvmOverloads constructor(
         }
     }
 
-    /** Shows the normal or the incognito home page, refreshing the shortcuts. */
-    fun show(incognito: Boolean) {
+    /** 3.2.8: how far the page is scrolled, to come back to ([restorePlace]). */
+    val place: Int get() = scroll.scrollY
+
+    /** 3.2.8: back where [place] was. */
+    fun restorePlace(y: Int) {
+        scroll.scrollTo(0, y)
+        onScrolled(scroll.scrollY)
+        post {
+            scroll.scrollTo(0, y)
+            onScrolled(scroll.scrollY)
+        }
+    }
+
+    /**
+     * Shows the normal or the incognito home page, refreshing the shortcuts. [returning] (3.2.8): Back
+     * from a page opened here: the news stays as it was left.
+     */
+    fun show(incognito: Boolean, returning: Boolean = false) {
         this.incognito = incognito
         pictureFade?.cancel()
         // 3.0.4: a gradient or your own picture behind it, if chosen (never in incognito).
@@ -587,7 +611,9 @@ class HomeView @JvmOverloads constructor(
         quick.visibility = browsing
         tiles.visibility = browsing
         if (incognito) continueRow.hide() else continueRow.refresh()
+        keepList = returning
         updateNews()
+        keepList = false
         applyOrder()
         if (!incognito) {
             val engine = SearchEngine.current

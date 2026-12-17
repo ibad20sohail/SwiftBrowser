@@ -82,7 +82,10 @@ class PlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val tab = Playback.tab
         when (intent?.action) {
-            ACTION_PLAY -> tab?.mediaSession?.play()
+            ACTION_PLAY -> {
+                SleepTimer.userPlays()
+                tab?.mediaSession?.play()
+            }
             ACTION_PAUSE -> tab?.mediaSession?.pause()
             ACTION_NEXT -> Playback.next()
             ACTION_PREVIOUS -> Playback.previous()
@@ -114,25 +117,71 @@ class PlaybackService : Service() {
         updateSession(tab, title, subtitle, art)
         val look = Look(tab.id, title, subtitle, art, tab.playing, SleepTimer.label())
         if (tab.playing) {
-            if (!foreground || look != shownLook) {
-                startForeground(NOTIFICATION_ID, notification(look))
-                foreground = true
+            handler.removeCallbacks(leaveFront)
+            // 3.2.8: refused while out of sight, it isn't asked for again with every report of the page.
+            if (look != shownLook || (!foreground && (!refused || onScreen))) {
+                goFront(look)
                 shownLook = look
             }
-        } else if (foreground || look != shownLook) {
-            // Paused: the notification stays (to go on), but Android may close the app again.
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-            foreground = false
-            // 3.0: Android 13 and later ask before showing notifications.
-            try {
-                val nm = NotificationManagerCompat.from(this)
-                if (nm.areNotificationsEnabled()) nm.notify(NOTIFICATION_ID, notification(look))
-            } catch (e: SecurityException) {
-                L.w("Playback notification not allowed", e)
+        } else if (foreground && !onScreen) {
+            // 3.2.8: out of sight, a pause may be a moment's (a call, the gap before the next song), and
+            // Android doesn't let Swift back in front from there: it stays for a minute.
+            if (look != shownLook) {
+                post(look)
+                shownLook = look
+                handler.removeCallbacks(leaveFront)
+                handler.postDelayed(leaveFront, LINGER_MS)
             }
+        } else if (foreground || look != shownLook) {
+            handler.removeCallbacks(leaveFront)
+            letGoOfFront()
+            post(look)
             shownLook = look
         }
         updateLocks()
+    }
+
+    /** 3.2.8: Android refused to put the service in front the last time it was asked. */
+    private var refused = false
+
+    /**
+     * In front, with its notification, so that Android keeps Swift running. 3.2.8: Android 12 and
+     * later refuse that to an app out of sight whose page plays on by itself after a pause, with an
+     * error that closed Swift: then the notification shows without it.
+     */
+    private fun goFront(look: Look) {
+        try {
+            startForeground(NOTIFICATION_ID, notification(look))
+            foreground = true
+            refused = false
+        } catch (e: Exception) {
+            L.w("Android didn't let the playing page's notification keep Swift in front", e)
+            refused = true
+            post(look)
+        }
+    }
+
+    /** Paused: the notification stays (to go on), but Android may close the app again. */
+    private fun letGoOfFront() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+        foreground = false
+    }
+
+    /** 3.2.8: still paused a minute later (see [refresh]). */
+    private val leaveFront = Runnable {
+        if (!foreground || Playback.tab?.playing == true) return@Runnable
+        letGoOfFront()
+        shownLook?.let { post(it) }
+    }
+
+    /** The notification as it looks now. 3.0: Android 13 and later ask before showing notifications. */
+    private fun post(look: Look) {
+        try {
+            val nm = NotificationManagerCompat.from(this)
+            if (nm.areNotificationsEnabled()) nm.notify(NOTIFICATION_ID, notification(look))
+        } catch (e: SecurityException) {
+            L.w("Playback notification not allowed", e)
+        }
     }
 
     // ------------------------------------------------------------------ Android's media session
@@ -142,6 +191,7 @@ class PlaybackService : Service() {
         s.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
         s.setCallback(object : MediaSession.Callback() {
             override fun onPlay() {
+                SleepTimer.userPlays()
                 Playback.tab?.mediaSession?.play()
             }
 
@@ -301,6 +351,7 @@ class PlaybackService : Service() {
         told = null
         shownLook = null
         foreground = false
+        handler.removeCallbacks(leaveFront)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         stopSelf()
@@ -309,6 +360,7 @@ class PlaybackService : Service() {
     override fun onDestroy() {
         if (running === this) running = null
         handler.removeCallbacks(renew)
+        handler.removeCallbacks(leaveFront)
         holdLocks(false)
         setNoisyWatch(false)
         session?.release()
@@ -373,6 +425,9 @@ class PlaybackService : Service() {
 
     companion object {
         private const val CHANNEL = "playback"
+
+        /** 3.2.8: how long a page paused out of sight keeps Swift in front. */
+        private const val LINGER_MS = 60_000L
         private const val NOTIFICATION_ID = 4100
         private const val LOCK_MS = 10 * 60_000L
         private const val LOCK_RENEW_MS = 60_000L
@@ -536,12 +591,14 @@ object Playback {
 
     /** The next track if the page has one (a playlist), otherwise 10 seconds on. */
     fun next() {
+        SleepTimer.userPlays()
         val t = tab ?: return
         val s = t.mediaSession ?: return
         if (offersNext(t)) s.nextTrack() else Helper.seekPlaying(t, 10.0)
     }
 
     fun previous() {
+        SleepTimer.userPlays()
         val t = tab ?: return
         val s = t.mediaSession ?: return
         if (offersPrevious(t)) s.previousTrack() else Helper.seekPlaying(t, -10.0)

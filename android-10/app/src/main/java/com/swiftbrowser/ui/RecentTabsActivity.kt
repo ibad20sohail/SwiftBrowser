@@ -80,7 +80,7 @@ class RecentTabsActivity : ListActivity() {
     /** [animated]: a removal or its Undo, so only those rows move. */
     private fun render(animated: Boolean = false) {
         val shown = if (allHidden) emptyList() else rows.filter { r ->
-            r.id !in hiddenIds && (query.isEmpty() || r.title.contains(query, ignoreCase = true) || r.url.contains(query, ignoreCase = true))
+            r.id !in hiddenIds && com.swiftbrowser.core.SearchWords.found(query, r.title, r.url)
         }
         // The first line only when there is something to clear.
         val top = if (bar.searching || shown.isEmpty()) emptyList() else listOf<Any>(Top)

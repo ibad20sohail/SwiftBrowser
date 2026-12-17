@@ -524,9 +524,16 @@ object Vpn {
     private fun watch(ctx: Context, b: GoBackend, peer: com.wireguard.crypto.Key, attempt: Int) {
         stopWatching()
         val check = object : Runnable {
+            /** 3.2.8: when this last looked (time asleep counts), and whether the server seemed gone then. */
+            private var lookedAt = android.os.SystemClock.elapsedRealtime()
+            private var goneBefore = false
+
             override fun run() {
                 if (attempt != attempts || state != State.ON) return
                 val self = this
+                val now = android.os.SystemClock.elapsedRealtime()
+                val sinceLook = now - lookedAt
+                lookedAt = now
                 io.execute {
                     val last = try {
                         b.getStatistics(tunnel).peer(peer)?.latestHandshakeEpochMillis() ?: 0L
@@ -535,7 +542,10 @@ object Vpn {
                     }
                     main.post {
                         if (attempt != attempts || state != State.ON) return@post
-                        if (last > 0L && System.currentTimeMillis() - last > SILENT_MS) {
+                        val gone = last > 0L && System.currentTimeMillis() - last > SILENT_MS
+                        val sure = VpnWatch.sure(gone, goneBefore, sinceLook, WATCH_MS)
+                        goneBefore = gone
+                        if (sure) {
                             val loc = current() ?: return@post
                             val net = network(ctx)
                             L.w("VPN: no handshake with ${loc.server} for ${(System.currentTimeMillis() - last) / 1000} s; phone: ${net.text}")

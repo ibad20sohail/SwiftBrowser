@@ -565,6 +565,8 @@ object PictureInPicture {
             when (intent.action) {
                 ACTION_TOGGLE -> {
                     val media = tab.mediaSession
+                    // 3.2.8: after the sleep timer too.
+                    if (media == null || !tab.playing) com.swiftbrowser.media.SleepTimer.userPlays()
                     when {
                         // 3.2.2: a video that has ended has no media session left to tell: its
                         // frame plays it again.

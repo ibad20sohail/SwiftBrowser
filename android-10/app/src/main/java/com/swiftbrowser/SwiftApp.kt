@@ -2,15 +2,12 @@ package com.swiftbrowser
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.AlarmManager
 import android.app.Application
-import android.app.PendingIntent
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Process
-import android.os.SystemClock
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
 import com.swiftbrowser.adblock.AdBlock
@@ -79,17 +76,21 @@ class SwiftApp : Application() {
         com.swiftbrowser.ui.ExportUi.clean(this)
         // 3.2.1: Swift and its incognito tabs behind the phone's fingerprint or screen lock, when set to.
         com.swiftbrowser.ui.AppLock.start(this)
+        com.swiftbrowser.core.CopiedLink.watch(this)
         // 3.0.2: whether any of Swift's screens shows (the browser, Settings, Files, the player...).
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var started = 0
 
             override fun onActivityStarted(activity: Activity) {
                 if (started++ == 0) {
+                    onScreen = true
                     TabManager.inSight(true)
                     com.swiftbrowser.engine.DataUsage.inSight(true)
                     // 3.0.6: downloads Android stopped after its 6 hours a day in the background go on
                     // (Android counts them again from the moment Swift is on screen).
                     Downloads.resumeAfterAndroidLimit()
+                    // 3.2.8: and those that went on out of sight are held as they should be.
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (onScreen) Downloads.holdProperly() }, 1000)
                 }
                 // The screen comes in softly if the look has just changed.
                 com.swiftbrowser.ui.Looks.fadeInAfterChange(activity)
@@ -98,6 +99,8 @@ class SwiftApp : Application() {
             override fun onActivityStopped(activity: Activity) {
                 started = (started - 1).coerceAtLeast(0)
                 if (started == 0) {
+                    onScreen = false
+                    com.swiftbrowser.core.CopiedLink.leftScreen()
                     TabManager.inSight(false)
                     com.swiftbrowser.engine.DataUsage.inSight(false)
                     // 3.0.7: Swift's own temporary files keep to their share of the cache size.
@@ -223,6 +226,11 @@ class SwiftApp : Application() {
     companion object {
         var instance: SwiftApp? = null
             private set
+
+        /** 3.2.8: one of Swift's screens shows (main thread writes it). */
+        @Volatile
+        var onScreen = false
+            private set
         lateinit var prefs: Prefs
             private set
         lateinit var db: Db
@@ -254,20 +262,19 @@ class SwiftApp : Application() {
             )
         }
 
-        /** Restarts the app, for engine settings that only apply at start-up. */
+        /**
+         * Restarts the app, for engine settings that only apply at start-up. 3.2.8: through a screen
+         * in a process of its own (RestartActivity), opened while Swift still shows: Android 10 and
+         * later let no alarm open an app's screen once it is gone, so Swift closed and stayed closed.
+         */
         fun restart(activity: Activity) {
             TabManager.flushSaves()
             TabManager.io.execute {
-                val intent = Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                val pending = PendingIntent.getActivity(
-                    activity, 0, intent, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                val am = activity.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                am.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 400, pending)
+                // The setting this is for is on the phone before Swift goes.
+                prefs.sp.edit().commit()
                 activity.runOnUiThread {
                     Diagnostics.markCleanExit()
-                    activity.finishAffinity()
-                    Process.killProcess(Process.myPid())
+                    com.swiftbrowser.ui.RestartActivity.start(activity)
                 }
             }
         }

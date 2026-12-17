@@ -540,6 +540,8 @@ object Engine {
             )
         } else {
             for (name in BLOCK_PREFS) GeckoPreferenceController.clearGeckoUserPref(name)
+            // 3.2.8: downloads waited for the VPN (a moment later, once the engine has the settings back).
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!networkBlocked) com.swiftbrowser.download.Downloads.connectionBack() }, 500)
         }
     }
 

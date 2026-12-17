@@ -192,9 +192,32 @@ object Storage {
     /** Everything of sites not visited for [days] days (not the [open] ones, in a tab); returns how many. */
     fun clearUnused(ctx: Context, days: Int, open: Set<String>): Int {
         val limit = System.currentTimeMillis() - days * 86_400_000L
-        val old = sites(ctx).filter { it.lastVisit < limit && it.site !in open }
+        // 3.2.8: a site the history doesn't know (it was deleted) goes by when it last stored something too:
+        // it counted as never visited, and sites used every day were signed out.
+        val stored by lazy { lastStored(ctx) }
+        val old = sites(ctx).filter { it.site !in open && unused(it.lastVisit, stored[it.site] ?: 0L, limit) }
         for (s in old) Engine.storage.clearDataFromBaseDomain(s.site, StorageController.ClearFlags.ALL)
         return old.size
+    }
+
+    /**
+     * 3.2.8: whether a site counts as not visited since [limit]: by its last visit in the history
+     * (0: none there) and by when it last [stored] something, whichever is later (the history may have
+     * lost its newest visits); with neither known it is left alone.
+     */
+    fun unused(lastVisit: Long, stored: Long, limit: Long): Boolean = maxOf(lastVisit, stored) in 1 until limit
+
+    /** 3.2.8: when each site's stored files last changed, in any profile. */
+    private fun lastStored(ctx: Context): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        for (p in profileDirs(ctx)) {
+            for (origin in originDirs(p)) {
+                val site = siteOf(origin.name) ?: continue
+                val newest = origin.walkTopDown().maxOfOrNull { it.lastModified() } ?: continue
+                if (newest > (out[site] ?: 0L)) out[site] = newest
+            }
+        }
+        return out
     }
 
     private fun lastVisits(): Map<String, Long> {

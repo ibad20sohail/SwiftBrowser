@@ -32,7 +32,17 @@ object Diagnostics {
     private const val MB = 1024L * 1024L
 
     /** How the previous run ended, if it ended badly; shown once on the next start. */
-    enum class Problem { CLOSED_BY_ANDROID, ENGINE_CRASH }
+    enum class Problem {
+        /** For lack of memory, as far as is known. */
+        CLOSED_BY_ANDROID,
+
+        /** 3.2.8: Swift was frozen, and closed for it. */
+        NOT_RESPONDING,
+
+        /** 3.2.8: closed for another reason Android gave (it is in the log). */
+        CLOSED,
+        ENGINE_CRASH,
+    }
 
     var problem: Problem? = null
         private set
@@ -52,19 +62,33 @@ object Diagnostics {
     private val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
     /**
-     * 3.2.6: Swift's last run was ended on purpose (Force stop in the phone's settings, or by a PC
-     * over USB), not by Android for memory: nothing to warn about then. Android 11 and newer say why.
+     * How Swift's last run ended, by what Android 11 and newer say of it; null: on purpose, nothing
+     * to tell (3.2.6: Force stop in the phone's settings, or by a PC over USB). 3.2.8: not always
+     * memory: a freeze and other reasons are told as such.
      */
-    private fun stoppedOnPurpose(ctx: Context, since: Long): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 30) return false
+    private fun endedBy(ctx: Context, since: Long): Problem? {
+        if (android.os.Build.VERSION.SDK_INT < 30) return Problem.CLOSED_BY_ANDROID
         return try {
-            val am = ctx.getSystemService(android.app.ActivityManager::class.java) ?: return false
-            am.getHistoricalProcessExitReasons(ctx.packageName, 0, 10)
-                .firstOrNull { it.processName == ctx.packageName && it.timestamp >= since }
-                ?.reason == android.app.ApplicationExitInfo.REASON_USER_REQUESTED
+            val am = ctx.getSystemService(android.app.ActivityManager::class.java) ?: return Problem.CLOSED_BY_ANDROID
+            val info = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 10)
+                .firstOrNull { it.processName == ctx.packageName && it.timestamp >= since } ?: return Problem.CLOSED_BY_ANDROID
+            L.w("Android says the last run ended for reason ${info.reason} (status ${info.status})")
+            problemFor(info.reason, info.status)
         } catch (_: Exception) {
-            false
+            Problem.CLOSED_BY_ANDROID
         }
+    }
+
+    /** 3.2.8: what an ApplicationExitInfo [reason] (and [status]: the signal, for a killed process) means; null: nothing to tell. */
+    fun problemFor(reason: Int, status: Int): Problem? = when (reason) {
+        // Force stop, the phone's user switched or stopped, a permission taken away, Swift turned off or updated.
+        10, 11, 8, 15, 16 -> null
+        // ANR
+        6 -> Problem.NOT_RESPONDING
+        // LOW_MEMORY; SIGNALED with 9 (SIGKILL) is how many phones close an app for memory; UNKNOWN.
+        3, 0 -> Problem.CLOSED_BY_ANDROID
+        2 -> if (status == 9) Problem.CLOSED_BY_ANDROID else Problem.CLOSED
+        else -> Problem.CLOSED
     }
 
     /** Main process only, early in Application.onCreate. */
@@ -86,14 +110,15 @@ object Diagnostics {
             } catch (_: Exception) {
                 false
             }
-            if (wasOnScreen && sameBoot && sameVersion && !reinstalled && !File(dir, "last_crash.txt").exists() && !stoppedOnPurpose(ctx, oldStart)) {
+            if (wasOnScreen && sameBoot && sameVersion && !reinstalled && !File(dir, "last_crash.txt").exists()) {
                 // The app's own crashes have their own report (Crash); this is everything else.
+                val ended = endedBy(ctx, oldStart)
                 val crash = engineCrashes(ctx).lastOrNull { it.time >= oldStart && it.fatal }
-                if (crash != null) {
+                if (ended != null && crash != null) {
                     problem = Problem.ENGINE_CRASH
                     problemDetail = crash.reason
                 } else {
-                    problem = Problem.CLOSED_BY_ANDROID
+                    problem = ended
                 }
             }
             // The run logs before 2.7; the day files (L) replace them.

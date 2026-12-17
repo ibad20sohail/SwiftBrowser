@@ -40,6 +40,9 @@ object SiteSettings {
     /** "site=scale" entries: the site's own text size (2.3). */
     private const val TEXT_SCALE = "site_text_scale"
 
+    /** 3.2.8: "site=speed" entries: how fast its videos play, when not at 1× (the menu's Playback speed). */
+    private const val SPEED = "site_speed"
+
     /** 3.0.7: "site=level" entries: the site's own Lite mode level (NO_LITE's sites count as Off). */
     private const val LITE_LEVELS = "site_lite_level"
 
@@ -58,6 +61,7 @@ object SiteSettings {
     private val incognitoSwitches = SWITCHES.associateWith { IncognitoChoices<Boolean>() }
     private val incognitoLocation = IncognitoChoices<Location>()
     private val incognitoScale = IncognitoChoices<Float>()
+    private val incognitoSpeed = IncognitoChoices<Double>()
     private val incognitoLite = IncognitoChoices<LiteLevel>()
 
     private val sp get() = SwiftApp.prefs.sp
@@ -298,6 +302,25 @@ object SiteSettings {
         sp.edit { putStringSet(TEXT_SCALE, if (scale == null) others else others + "$prefix$scale") }
     }
 
+    /** 3.2.8: how fast the site's videos play (1.0: as they are). */
+    fun speed(site: String?, incognito: Boolean = false): Double {
+        site ?: return 1.0
+        val prefix = "$site="
+        val saved = set(SPEED).firstOrNull { it.startsWith(prefix) }?.substring(prefix.length)?.toDoubleOrNull()?.takeIf { it in 0.25..4.0 }
+        return (if (incognito) incognitoSpeed.get(site, saved) else saved) ?: 1.0
+    }
+
+    fun setSpeed(site: String, speed: Double, incognito: Boolean = false) {
+        if (incognito) {
+            incognitoSpeed.set(site, speed)
+            return
+        }
+        incognitoSpeed.drop(site)
+        val prefix = "$site="
+        val others = set(SPEED).filterNot { it.startsWith(prefix) }.toSet()
+        sp.edit { putStringSet(SPEED, if (speed == 1.0) others else others + "$prefix$speed") }
+    }
+
     fun setLocation(site: String, value: Location, incognito: Boolean = false) {
         if (incognito) {
             incognitoLocation.set(site, value)
@@ -340,7 +363,7 @@ object SiteSettings {
         (
             // 3.2.5: hosts' own answers under their site, so a site is listed once (not also as www.).
             KEYS.flatMap { key -> set(key).map { if (key in BY_HOST) UrlUtils.siteOfHost(it) else it } } +
-                set(TEXT_SCALE).map { it.substringBefore('=') } + set(LITE_LEVELS).map { it.substringBefore('=') } +
+                set(TEXT_SCALE).map { it.substringBefore('=') } + set(SPEED).map { it.substringBefore('=') } + set(LITE_LEVELS).map { it.substringBefore('=') } +
                 AdBlock.overrides().keys
             ).toSortedSet().toList()
 
@@ -357,7 +380,7 @@ object SiteSettings {
             site in sites() || BY_HOST.any { site in set(it) }
         } else {
             SWITCHES.any { isOn(it, site, true) } || location(site, true) != Location.ASK ||
-                textScale(site, true) != null || AdBlock.overrideFor(site) != null || liteLevel(site) != null
+                textScale(site, true) != null || speed(site, true) != 1.0 || AdBlock.overrideFor(site) != null || liteLevel(site) != null
         }
 
     fun reset(site: String, incognito: Boolean = false) {
@@ -367,6 +390,7 @@ object SiteSettings {
             for (key in SWITCHES) put(key, site, false, incognito = true)
             setLocation(site, Location.ASK, incognito = true)
             setTextScale(site, null, incognito = true)
+            setSpeed(site, 1.0, incognito = true)
             AdBlock.setOverride(site, null, incognito = true)
             if (liteLevel(site) != null) setLiteLevel(site, null, incognito = true)
         } else {
@@ -376,6 +400,7 @@ object SiteSettings {
             com.swiftbrowser.engine.SiteNotifications.syncEngine()
             incognitoLocation.drop(site)
             setTextScale(site, null)
+            setSpeed(site, 1.0)
             AdBlock.setOverride(site, null)
             if (liteLevel(site) != null) setLiteLevel(site, null)
         }
@@ -383,17 +408,17 @@ object SiteSettings {
     }
 
     /** What [site] has set, to put back with Undo (2.6; its Lite level, 3.0.7). */
-    class Saved(val site: String, val keys: List<String>, val scale: Float?, val level: com.swiftbrowser.adblock.AdLevel?, val lite: LiteLevel? = null)
+    class Saved(val site: String, val keys: List<String>, val scale: Float?, val level: com.swiftbrowser.adblock.AdLevel?, val lite: LiteLevel? = null, val speed: Double = 1.0)
 
     /** [incognito]: what incognito tabs see, to put back as incognito choices. */
     fun save(site: String, incognito: Boolean = false): Saved {
-        if (!incognito) return Saved(site, KEYS.filter { site in set(it) && it != NO_LITE }, textScale(site), AdBlock.savedOverrideFor(site), savedLiteLevel(site))
+        if (!incognito) return Saved(site, KEYS.filter { site in set(it) && it != NO_LITE }, textScale(site), AdBlock.savedOverrideFor(site), savedLiteLevel(site), speed(site))
         val place = when (location(site, true)) {
             Location.ALLOW -> listOf(LOCATION_ALLOW)
             Location.BLOCK -> listOf(LOCATION_BLOCK)
             Location.ASK -> emptyList()
         }
-        return Saved(site, SWITCHES.filter { isOn(it, site, true) } + place, textScale(site, true), AdBlock.overrideFor(site), liteLevel(site))
+        return Saved(site, SWITCHES.filter { isOn(it, site, true) } + place, textScale(site, true), AdBlock.overrideFor(site), liteLevel(site), speed(site, true))
     }
 
     fun restore(s: Saved, incognito: Boolean = false) {
@@ -408,6 +433,7 @@ object SiteSettings {
             }
         }
         setTextScale(s.site, s.scale, incognito)
+        setSpeed(s.site, s.speed, incognito)
         AdBlock.setOverride(s.site, s.level, incognito)
         if (s.lite != null) setLiteLevel(s.site, s.lite, incognito)
         com.swiftbrowser.media.Helper.sendLook()
@@ -420,6 +446,7 @@ object SiteSettings {
         if (incognitoLite.clear()) look = true
         incognitoLocation.clear()
         incognitoScale.clear()
+        incognitoSpeed.clear()
         AdBlock.onIncognitoEnded()
         if (look) com.swiftbrowser.media.Helper.sendLook()
     }

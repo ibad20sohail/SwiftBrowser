@@ -33,6 +33,8 @@ class DownloadJob : JobService() {
 
     override fun onStartJob(p: JobParameters): Boolean {
         if (Build.VERSION.SDK_INT < DownloadHolding.FIRST_SDK) return false
+        // 3.2.8: Android starts it again once there is a connection: what waited for one goes on first.
+        if (!Downloads.needsService()) Downloads.connectionBack()
         val start = DownloadHolding.whenJobStarts(Downloads.needsService(), DownloadService.holding)
         if (start == DownloadHolding.JobStart.END) {
             L.d("The downloads' job started with nothing to hold")
@@ -96,12 +98,15 @@ class DownloadJob : JobService() {
         }
     }
 
-    /** Nothing downloads: the job ends (its notification goes with it). */
+    /**
+     * Nothing downloads: the job ends (its notification goes with it). 3.2.8: with downloads waiting
+     * for a connection, Android starts it again when there is one.
+     */
     private fun finish() {
         val p = params ?: return
         letGo()
         try {
-            jobFinished(p, false)
+            jobFinished(p, Downloads.anyWaitingFor(Downloads.WAITING_FOR_CONNECTION))
         } catch (e: Exception) {
             L.w("Couldn't end the downloads' job", e)
         }

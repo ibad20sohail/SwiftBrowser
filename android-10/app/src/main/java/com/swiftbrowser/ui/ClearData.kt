@@ -307,7 +307,9 @@ object ClearData {
     fun chooseForQuit(a: Activity, done: () -> Unit) {
         val ticked = quitChoices().toMutableSet()
         val col = Sheets.column(a)
-        col.addView(Sheets.header(a, "When you quit", "⋮ → More tools → Quit closes Swift and deletes what is ticked, all of it."))
+        col.addView(Sheets.header(a, "When you quit", "⋮ → More tools → Quit closes Swift and deletes what is ticked, all of it" +
+            // 3.2.8: only the profile in use, as it always was: now it says so.
+            (if (com.swiftbrowser.core.Profiles.all().size > 1) ", in the profile you are using." else ".")))
         val list = column(a)
         list.addView(row(a, "Open tabs", "They close and don't come back", TABS in ticked) { on -> if (on) ticked += TABS else ticked -= TABS })
         for (w in Clearing.What.entries) {

@@ -145,6 +145,14 @@
             </intent-filter>
         </activity-alias>
         <activity android:name=".ui.SettingsActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden" />
+        <!-- 3.2.8: shows nothing: restarts Swift from a process of its own (SwiftApp.restart). -->
+        <activity
+            android:name=".ui.RestartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":restart"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service
             android:name=".download.DownloadService"
             android:exported="false"
@@ -152,6 +160,11 @@
         <!-- 3.2.4: what holds the downloads on Android 14 and later (the service above when it can't). -->
         <service
             android:name=".download.DownloadJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- 3.2.8: wakes downloads that wait for a connection or for Wi-Fi once it is there. -->
+        <service
+            android:name=".download.DownloadWaitJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

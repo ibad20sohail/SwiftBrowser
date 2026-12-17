@@ -24,8 +24,14 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.2.8 (versionCode 45).
+        Item(R.drawable.ic_fullscreen, "Nothing over your videos", "The \"is full screen\" message is gone, and other messages wait until you leave full screen. Turned sideways, the video uses the whole screen.", version = 45),
+        Item(R.drawable.ic_speed, "Videos remember", "Playback speed is kept for each site, and full screen starts as bright as you last made it. Choose how far a double tap skips and how fast holding plays in Settings → Videos & music.", version = 45),
+        Item(R.drawable.ic_download, "Downloads that finish", "A poor connection no longer makes long downloads give up, those waiting for a connection or Wi-Fi go on with Swift in the background, and you're told when one fails.", version = 45),
+        Item(R.drawable.ic_search, "Better suggestions", "Type words in any order to find a page, hold one from your history to remove it, and Find in page keeps your last search.", version = 45),
+        Item(R.drawable.ic_news, "News stays where you were", "Back from a story returns to it, and the list no longer jumps while you read.", version = 45),
         // 3.2.5 (versionCode 42).
-        Item(R.drawable.ic_shield, "Safer", "Pop-ups can't show another site's address, full screen always says which site it is, fake login sites are blocked at Balanced, and a location you allowed once isn't kept. Pages can't open other apps without a tap.", version = 42),
+        Item(R.drawable.ic_shield, "Safer", "Pop-ups can't show another site's address, fake login sites are blocked at Balanced, and a location you allowed once isn't kept. Pages can't open other apps without a tap.", version = 42),
         Item(R.drawable.ic_key, "Passwords by Google", "Swift saves and fills passwords only through Google Password Manager. If you had passwords saved in Swift, Settings → Privacy & security moves them to Google.", version = 42),
         Item(R.drawable.ic_vpn, "Buttons that say more", "The VPN button shows the country you're in, and Ad blocker how many it blocked this week.", version = 42),
         Item(R.drawable.ic_speed, "Quicker start", "The ad blocker is ready sooner, so your first page opens sooner. News on the new tab page stays readable without a connection.", version = 42),

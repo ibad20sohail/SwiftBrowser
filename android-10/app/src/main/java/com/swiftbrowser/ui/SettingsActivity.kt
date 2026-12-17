@@ -902,8 +902,21 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
         def(Topic.VIDEO, "Videos on websites", "Double-tap to skip", "seek forward back 10 seconds hold speed 2x") {
-            switch(R.drawable.ic_touch, "Double-tap to skip", { "In full screen: double-tap a side to skip 10 seconds, hold for double speed" }, checked = { prefs.videoTaps }) {
+            switch(R.drawable.ic_touch, "Double-tap to skip", { "In full screen: double-tap a side to skip, hold to play faster" }, checked = { prefs.videoTaps }) {
                 prefs.videoTaps = it
+            }
+        }
+        // 3.2.8: how far, and how fast (they were always 10 seconds and double speed).
+        def(Topic.VIDEO, "Videos on websites", "Skip length", "double-tap seconds seek forward back 5 10 15 30") {
+            action(R.drawable.ic_fast_forward, "Skip length", { "${prefs.videoSkip} seconds for each double tap" }) {
+                val options = Prefs.VIDEO_SKIPS
+                choose("Skip length", options.map { "$it seconds" }, options.indexOf(prefs.videoSkip)) { which -> prefs.videoSkip = options[which] }
+            }
+        }
+        def(Topic.VIDEO, "Videos on websites", "Speed while holding", "hold faster double speed 1.5x 2x 3x") {
+            action(R.drawable.ic_speed, "Speed while holding", { "${holdSpeedText(prefs.videoHoldTenths)} while your finger is down" }) {
+                val options = Prefs.VIDEO_HOLDS
+                choose("Speed while holding", options.map { holdSpeedText(it) }, options.indexOf(prefs.videoHoldTenths)) { which -> prefs.videoHoldTenths = options[which] }
             }
         }
         def(Topic.VIDEO, "Videos on websites", "Brightness and volume swipes", "gestures swipe") {
@@ -2594,6 +2607,9 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun inactiveText(days: Int) = if (days <= 0) "Never" else "After $days days without opening them"
 
+    /** 15 → "1.5×", 20 → "2×". */
+    private fun holdSpeedText(tenths: Int) = (if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}") + "×"
+
     private fun chooseInactiveDays() {
         val options = intArrayOf(7, 14, 21, 30, 0)
         val labels = options.map { if (it == 0) "Never" else "After $it days" }
@@ -2615,13 +2631,30 @@ class SettingsActivity : AppCompatActivity() {
                 // 3.0: the real reason (GitHub busy, the file not up yet), not always the connection.
                 c.problem != null -> Messages.show(this, c.problem, long = true)
                 r == null || !Updates.isNewer(r.version, BuildConfig.VERSION_NAME) -> snack("Swift ${BuildConfig.VERSION_NAME} is the newest version")
+                // 3.2.8: on its way already: not a second copy.
+                Updates.coming(r) != null -> snack(
+                    if (Updates.coming(r)?.status == Downloads.PAUSED) "Swift ${r.version} is paused in Downloads. Resume it there."
+                    else "Swift ${r.version} is in your downloads already. Android asks to install it when it's done.",
+                )
                 else -> {
                     val size = if (r.size > 0) " (${UrlUtils.formatBytes(r.size)})" else ""
+                    // 3.2.8: downloaded before but not installed: straight to it, as in the browser's own window.
+                    val ready = Updates.ready(r)
                     MaterialAlertDialogBuilder(this)
                         .setTitle("Update to Swift ${r.version}?")
                         .setMessage(com.swiftbrowser.core.ReleaseNotes.plain(r.notes).ifBlank { "A new version of Swift is available." }.take(1500) +
-                            "\n\nThe update$size downloads now; then Android asks to install it. Tabs and settings are kept.")
-                        .setPositiveButton("Download") { _, _ ->
+                            if (ready != null) "\n\nIt has downloaded already. Tabs and settings are kept." else "\n\nThe update$size downloads now; then Android asks to install it. Tabs and settings are kept.")
+                        .setPositiveButton(if (ready != null) "Install" else "Download") { _, _ ->
+                            if (ready != null) {
+                                Updates.whenGenuine(this, ready) { intent ->
+                                    try {
+                                        startActivity(intent)
+                                    } catch (_: Exception) {
+                                        snack("Open the downloaded update from Downloads to install it")
+                                    }
+                                }
+                                return@setPositiveButton
+                            }
                             val item = Downloads.startUrl(Profiles.currentId, r.apkUrl, r.apkName, "application/vnd.android.package-archive", emptyMap(), null)
                             Updates.downloadId = item.id
                             // 3.2.2: a download starting here asks about notifications too (Android 13+, once).
@@ -2787,6 +2820,8 @@ class SettingsActivity : AppCompatActivity() {
             },
             lastRun = when (Diagnostics.problem) {
                 Diagnostics.Problem.CLOSED_BY_ANDROID -> "Last time, Android closed Swift while it was on screen, most likely to free memory."
+                Diagnostics.Problem.NOT_RESPONDING -> "Last time, Swift stopped responding and was closed."
+                Diagnostics.Problem.CLOSED -> "Last time, Android closed Swift while it was on screen."
                 Diagnostics.Problem.ENGINE_CRASH -> "Last time, pages stopped working while Swift was on screen."
                 null -> null
             },
@@ -3189,7 +3224,7 @@ class SettingsActivity : AppCompatActivity() {
                     val site = sites[which]
                     Dialogs.confirm(
                         this@SettingsActivity, "Clear ${site.site}?",
-                        "What it stored and its saved files (${UrlUtils.formatBytes(site.bytes)}) are deleted. You stay signed in.",
+                        "What it stored and its saved files (${UrlUtils.formatBytes(site.bytes)}) are deleted. Most sites keep you signed in; a few, such as WhatsApp Web, ask you to sign in again.",
                         "Clear", danger = true,
                     ) {
                         com.swiftbrowser.core.Storage.clearSite(site.site)

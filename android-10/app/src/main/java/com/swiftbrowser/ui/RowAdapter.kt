@@ -254,11 +254,13 @@ fun markedRanges(text: String, ranges: List<IntRange>, color: Int): CharSequence
 
 /** [text] with the search word [query] in bold and [color]: only how it looks (the text itself is unchanged). */
 fun markedText(text: String, query: String, color: Int): CharSequence {
-    if (query.isEmpty()) return text
-    val i = text.indexOf(query, ignoreCase = true)
-    if (i < 0) return text
+    // 3.2.8: each of the words when they aren't there together.
+    val marks = com.swiftbrowser.core.SearchWords.marks(text, query)
+    if (marks.isEmpty()) return text
     return android.text.SpannableString(text).apply {
-        setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), i, i + query.length, 0)
-        setSpan(android.text.style.ForegroundColorSpan(color), i, i + query.length, 0)
+        for (m in marks) {
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.first, m.last + 1, 0)
+            setSpan(android.text.style.ForegroundColorSpan(color), m.first, m.last + 1, 0)
+        }
     }
 }

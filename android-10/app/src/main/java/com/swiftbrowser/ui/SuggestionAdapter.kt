@@ -38,6 +38,8 @@ class SuggestionAdapter(
     private val onPick: (Suggestion) -> Unit,
     private val onFill: (Suggestion) -> Unit,
     private val onPage: (PageAction, Page) -> Unit,
+    /** 3.2.8: a row from the history was held: it can be taken out. */
+    private val onHold: (Suggestion) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     /** A group of suggestions; [title] null for the top one (what was typed). */
@@ -227,6 +229,15 @@ class SuggestionAdapter(
                 action.setOnClickListener { onFill(s) }
             }
             row.setOnClickListener { onPick(s) }
+            if (s.kind == Suggestion.Kind.HISTORY) {
+                row.setOnLongClickListener {
+                    onHold(s)
+                    true
+                }
+            } else {
+                row.setOnLongClickListener(null)
+                row.isLongClickable = false
+            }
         }
     }
 

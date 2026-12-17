@@ -142,6 +142,12 @@ class DownloadService : Service() {
         /** 3.0.6: the notification of downloads Android's background limit paused. */
         private const val PAUSED_ID = 3
 
+        /** 3.2.8: the progress notification while DownloadWaitJob holds the downloads. */
+        private const val WAIT_JOB_ID = 6
+
+        /** 3.2.8: Android refused the service while Swift was out of sight: not asked again until Swift shows. */
+        private var refused = false
+
         /** 3.0: finished downloads' notifications have this tag, their download's number as id (no clash with others). */
         private const val TAG_DONE = "download"
         internal const val ACTION_PAUSE_ALL = "com.swiftbrowser.PAUSE_ALL_DOWNLOADS"
@@ -197,6 +203,8 @@ class DownloadService : Service() {
             }
             val s = running
             val j = DownloadJob.running
+            // 3.2.8: what waits for a connection or Wi-Fi is woken when it is there (DownloadWaitJob).
+            DownloadWaitJob.sync(ctx)
             if (Downloads.needsService()) {
                 if (s != null) {
                     s.keeper.update()
@@ -207,9 +215,16 @@ class DownloadService : Service() {
                     return
                 }
                 if (DownloadJob.hold(ctx)) return
+                if (refused && !com.swiftbrowser.SwiftApp.onScreen) {
+                    DownloadWaitJob.holdRunning(ctx)
+                    return
+                }
                 try {
                     ContextCompat.startForegroundService(ctx, Intent(ctx, DownloadService::class.java))
+                    refused = false
                 } catch (e: Exception) {
+                    refused = true
+                    DownloadWaitJob.holdRunning(ctx)
                     L.w("Could not start download service", e)
                 }
             } else if (s != null) {
@@ -219,6 +234,11 @@ class DownloadService : Service() {
             } else {
                 showWaiting(ctx)
             }
+        }
+
+        /** 3.2.8: DownloadWaitJob's progress ([n]; null: it ended). */
+        internal fun showWaitJob(ctx: Context, n: Notification?) {
+            if (n != null) post(ctx, null, WAIT_JOB_ID, n) else runCatching { NotificationManagerCompat.from(ctx).cancel(WAIT_JOB_ID) }
         }
 
         /** 3.0: "2 downloads are waiting", quietly (not in front, and it can be swiped away). */
@@ -320,6 +340,27 @@ class DownloadService : Service() {
                 nm.notify(tag, id, n)
             } catch (_: SecurityException) {
             }
+        }
+
+        /** 3.2.8: [item] couldn't be downloaded, and why; opens Downloads, where it can be tried again. */
+        fun notifyFailed(ctx: Context, item: Downloads.Item) {
+            ensureChannels(ctx)
+            val why = (item.error ?: "Something went wrong.")
+            val n = NotificationCompat.Builder(ctx, CHANNEL_DONE)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle(if (item.incognito) "A download didn't finish" else "Didn't finish: ${item.fileName}")
+                .setContentText(why)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(why))
+                .setVisibility(if (item.incognito) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setContentIntent(openDownloads(ctx))
+                .build()
+            post(ctx, TAG_DONE, item.id.toInt(), n)
+        }
+
+        /** 3.2.8: [item] is tried again, or left the list: what its notification said is over. */
+        fun cancelDone(ctx: Context, item: Downloads.Item) {
+            runCatching { NotificationManagerCompat.from(ctx).cancel(TAG_DONE, item.id.toInt()) }
         }
 
         fun notifyFinished(ctx: Context, item: Downloads.Item) {

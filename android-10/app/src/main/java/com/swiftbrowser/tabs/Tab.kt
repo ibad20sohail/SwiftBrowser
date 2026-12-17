@@ -114,6 +114,9 @@ class Tab(
     val media = ArrayList<MediaItem>()
     val helperPorts = ArrayList<WebExtension.Port>()
     var speed = 1.0
+
+    /** 3.2.8: an incognito tab's last search in its page (Find in page): kept with the tab only. */
+    var findText = ""
     var lastClick: NavPolicy.Click? = null
 
     /** When its page was last reloaded by itself after a crash (2.7): only once a minute. */
@@ -308,7 +311,8 @@ interface BrowserUi {
     fun hideResumeChip(tab: Tab?)
 
     /** A short message at the bottom of the screen, optionally with a button. */
-    fun showMessage(text: String, action: String? = null, long: Boolean = false, onAction: (() -> Unit)? = null)
+    /** [urgent] (3.2.8): also over a video in full screen (other messages wait until it leaves it). */
+    fun showMessage(text: String, action: String? = null, long: Boolean = false, urgent: Boolean = false, onAction: (() -> Unit)? = null)
 
     /** Lets the user choose files for a page's upload field; null when cancelled. [camera]: the page asks for a new photo or video. */
     fun pickFiles(mimeTypes: Array<String>, multiple: Boolean, camera: Boolean, callback: (List<android.net.Uri>?) -> Unit)

@@ -58,6 +58,67 @@ object DownloadRules {
     /** Automatic tries after the connection failed. */
     const val TRIES = 3
 
+    /**
+     * 3.2.8: this much more of the file than ever before, and its lost connections until then no
+     * longer count: a long download on a poor connection gave up at its fourth, however far it came.
+     */
+    const val PROGRESS = 1L * 1024 * 1024
+
+    /** 3.2.8: whether [done] bytes are real progress since [far], the most it had when last counted. */
+    fun cameOn(done: Long, far: Long): Boolean = done >= far + PROGRESS
+
+    /** 3.2.8: how many downloads may start at once on the open answer of the page they come from. */
+    const val MOST_OPEN = 6
+
+    /**
+     * 3.2.8: how many of the downloads ready to start, in order ([open]: the page's own answer is
+     * open for it), start now with [running] under way of [most] at a time: those whose turn it is,
+     * and past that those with an open answer (asked for again later, a site may send its sign-in
+     * page instead), up to [MOST_OPEN] in all. The places of those that start.
+     */
+    fun startNow(open: List<Boolean>, running: Int, most: Int): List<Int> {
+        val turns = (most - running).coerceAtLeast(0)
+        val first = open.indices.take(turns)
+        val room = (MOST_OPEN - running - first.size).coerceAtLeast(0)
+        return first + open.indices.drop(turns).filter { open[it] }.take(room)
+    }
+
+    const val NOT_THE_FILE = "The site sent a web page instead of the file. Start it again from its page."
+
+    /**
+     * 3.2.8: the answer to asking for a file again says it is a web page ([type], not an attachment by
+     * [disposition]) while the download is something else ([mime]): a sign-in page, most likely.
+     */
+    fun maybePage(type: String?, disposition: String?, mime: String?): Boolean {
+        val sent = type?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT) ?: return false
+        if (sent != "text/html" && sent != "application/xhtml+xml") return false
+        if (disposition?.trim()?.startsWith("attachment", ignoreCase = true) == true) return false
+        val wanted = mime?.lowercase(Locale.ROOT) ?: return false
+        return !wanted.startsWith("text/") && "html" !in wanted && "xml" !in wanted
+    }
+
+    /** 3.2.8: [head], the first bytes of an answer, is a web page's (some sites call any file "text/html"). */
+    fun looksLikePage(head: ByteArray): Boolean {
+        val text = String(head, Charsets.ISO_8859_1).removePrefix("\u00EF\u00BB\u00BF").trimStart().lowercase(Locale.ROOT)
+        return PAGE_STARTS.any { text.startsWith(it) }
+    }
+
+    private val PAGE_STARTS = listOf("<!doctype html", "<html", "<head", "<body", "<script", "<meta", "<title", "<!--")
+
+    // ------------------------------------------------------------------ what a download waits for
+
+    /**
+     * 3.2.8: why a queued download can't start now: no connection ([online]; [kept]: what is there is
+     * kept as it is, so it needs none), Swift's VPN isn't up and holds everything back ([blocked]), or
+     * a big one on mobile data ([wifi]); null: it can.
+     */
+    fun holdsBack(online: Boolean, blocked: Boolean, wifi: Boolean, kept: Boolean): String? = when {
+        !online && !kept -> Downloads.WAITING_FOR_CONNECTION
+        blocked && !kept -> Downloads.WAITING_FOR_VPN
+        wifi -> Downloads.WAITING_FOR_WIFI
+        else -> null
+    }
+
     /** "Retrying (2 of 3)". */
     fun retrying(attempt: Int) = "Retrying ($attempt of $TRIES)"
 

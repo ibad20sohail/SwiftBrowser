@@ -6,6 +6,7 @@ import com.swiftbrowser.SwiftApp
 import com.swiftbrowser.adblock.NavPolicy
 import com.swiftbrowser.core.Favicons
 import com.swiftbrowser.core.L
+import com.swiftbrowser.core.UrlUtils
 import com.swiftbrowser.tabs.Tab
 import com.swiftbrowser.tabs.TabManager
 import org.json.JSONObject
@@ -207,6 +208,8 @@ object Helper {
                     tabsByExtId[extTabId] = tab
                     pendingMedia.remove(extTabId)?.forEach { addMedia(tab, it) }
                 }
+                // 3.2.8: this site's own speed (its word can come before the engine's of the new address).
+                if (msg.optBoolean("top")) sender?.url?.let { followSiteSpeed(tab, it) }
                 if (tab.speed != 1.0 && port != null) {
                     port.postMessage(JSONObject().put("type", "speed").put("rate", tab.speed))
                 }
@@ -497,6 +500,18 @@ object Helper {
         return out
     }
 
+    /** 3.2.8: the tab is on [url] now: its videos play as fast as that site's were last set to. */
+    fun followSiteSpeed(tab: Tab, url: String) {
+        if (!UrlUtils.isHttp(url)) return
+        tab.speed = com.swiftbrowser.core.SiteSettings.speed(UrlUtils.site(url), tab.incognito)
+    }
+
+    /** The menu's Playback speed. 3.2.8: kept for the site, so its next video (in any tab) starts with it. */
+    fun chooseSpeed(tab: Tab, rate: Double) {
+        if (UrlUtils.isHttp(tab.url)) UrlUtils.site(tab.url)?.let { com.swiftbrowser.core.SiteSettings.setSpeed(it, rate, tab.incognito) }
+        setSpeed(tab, rate)
+    }
+
     /** Applies a playback speed to every video in every frame of the tab. */
     fun setSpeed(tab: Tab, rate: Double) {
         tab.speed = rate
@@ -585,9 +600,9 @@ object Helper {
         postToFrames(tab, JSONObject().put("type", "seek").put("delta", deltaSeconds))
     }
 
-    /** Double speed while a finger is held on the full-screen video, back to normal when let go. */
-    fun holdSpeed(tab: Tab, on: Boolean) {
-        postToFrames(tab, JSONObject().put("type", "rate-hold").put("on", on))
+    /** Faster ([rate], 3.2.8: the user's choice) while a finger is held on the full-screen video, back to normal when let go. */
+    fun holdSpeed(tab: Tab, on: Boolean, rate: Double) {
+        postToFrames(tab, JSONObject().put("type", "rate-hold").put("on", on).put("rate", rate))
     }
 
     /** Whatever is playing in the tab skips [deltaSeconds] (headset and notification buttons). */

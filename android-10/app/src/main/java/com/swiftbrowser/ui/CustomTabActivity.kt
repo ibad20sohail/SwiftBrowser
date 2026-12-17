@@ -645,9 +645,9 @@ class CustomTabActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ messages
 
     /** A short message at the bottom of the window, optionally with a button. */
-    internal fun say(text: String, action: String? = null, long: Boolean = false, onAction: (() -> Unit)? = null) {
+    internal fun say(text: String, action: String? = null, long: Boolean = false, urgent: Boolean = false, onAction: (() -> Unit)? = null) {
         if (isFinishing || isDestroyed) return
-        Messages.show(this, text, action.takeIf { onAction != null }, long = long, onAction = onAction)
+        Messages.show(this, text, action.takeIf { onAction != null }, long = long, urgent = urgent, onAction = onAction)
     }
 
     /** When the window last said that something needs Swift itself. */
@@ -1005,6 +1005,9 @@ class CustomTabActivity : AppCompatActivity() {
             SystemBars.apply(this)
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+        // 3.2.8: nothing covers it, and it has the strip beside the camera too.
+        EdgeToEdge.overCutout(this, on)
+        Messages.setQuiet(this, on)
     }
 
     private fun hideSystemBars() {
@@ -1034,7 +1037,7 @@ class CustomTabActivity : AppCompatActivity() {
         }
         val result = GeckoResult<SlowScriptResponse>()
         val answered = AtomicBoolean(false)
-        say("$site isn't responding", "Stop", long = true) {
+        say("$site isn't responding", "Stop", long = true, urgent = true) {
             if (answered.compareAndSet(false, true)) result.complete(SlowScriptResponse.STOP)
         }
         // No answer while the message shows: the script carries on.

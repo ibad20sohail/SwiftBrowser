@@ -133,9 +133,18 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
         if (!force && key == loadedFor && now - loadedAt < 30_000 && row.childCount > 0) return
         loadedFor = key
         loadedAt = now
+        // 3.3.0: an empty card isn't shown while its first shortcuts are read: it fades in with them (it
+        // showed empty, then filled: a flash on the first new tab).
+        if (row.childCount == 0) alpha = 0f
         val gen = ++generation
         TabManager.io.execute {
-            val tiles = TopSites.load(SwiftApp.db, profileId, hidden)
+            val tiles = try {
+                TopSites.load(SwiftApp.db, profileId, hidden)
+            } catch (e: Exception) {
+                // 3.3.0: the card (and its Add) still shows.
+                com.swiftbrowser.core.L.w("Couldn't read the shortcuts", e)
+                emptyList()
+            }
             post { if (gen == generation) bind(tiles) }
         }
     }
@@ -167,6 +176,7 @@ class ShortcutsCard(context: Context, private val host: Host) : FrameLayout(cont
         }
         // "Add" is always the row's last (2.9: no Documents tile any more).
         row.addView(addCell(full = tiles.size >= TopSites.MAX))
+        if (alpha < 1f) animate().alpha(1f).setDuration(Motion.SHORT).start()
         if (animateNext) {
             animateNext = false
             if (before != null) settle(before, grew)

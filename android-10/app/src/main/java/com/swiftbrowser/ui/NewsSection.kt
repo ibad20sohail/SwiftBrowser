@@ -67,6 +67,9 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
          */
         const val FIRST = 5
 
+        /** 3.3.0: stories on show this old are replaced by fresh ones at once, unless they are being read. */
+        const val OLD_MS = 6 * 3_600_000L
+
         /** 3.2.8: how many stories are made again at once at most, after a site's were hidden. */
         const val MOST_KEPT = 60
         const val PAGE = 10
@@ -319,14 +322,15 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         load()
     }
 
-    /** 3.2.8: see [show]: fresh stories wait for the next time the home page opens. */
-    private var keepList = false
-    private var rowsToKeep = 0
-
     /** 3.2.8: the list is being read: its first stories have scrolled out of sight. */
     private fun reading(): Boolean = stories.isNotEmpty() && (keepList || (isShown && body.getLocalVisibleRect(readingRect) && readingRect.top > 0))
 
     private val readingRect = android.graphics.Rect()
+
+    /** 3.2.8: see [show]: fresh stories wait for the next time the home page opens. */
+    private var keepList = false
+    private var rowsToKeep = 0
+
 
     /** [switched]: another topic was chosen, so its stories come in with a short fade (2.3). */
     private fun load(switched: Boolean = false) {
@@ -383,6 +387,8 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
         refreshing = true
         refreshButton.animate().rotationBy(360f).setDuration(700).setInterpolator(Motion.standard).start()
         val asked = topic
+        // 3.3.0: how old the stories on show were (very old ones, kept from days ago, are replaced at once).
+        val oldAge = News.age(asked) ?: Long.MAX_VALUE
         News.refresh(context, asked) { list ->
             refreshing = false
             done?.invoke()
@@ -397,7 +403,11 @@ class NewsSection(context: Context, private val listener: Listener) : LinearLayo
             setOffline(after == NewsOffline.After.KEPT_OFFLINE)
             when (after) {
                 // 3.2.8: not under the finger of who is reading them, unless asked for: they show the next time.
-                NewsOffline.After.STORIES -> if (force || !reading()) setStories(list.orEmpty(), animate = stories.isEmpty())
+                // 3.3.0: nor over stories already on show (a new tab's news changed under the eye, a flash):
+                // they are there the next time the home page opens, made before it shows.
+                NewsOffline.After.STORIES -> if (force || stories.isEmpty() || body.childCount == 0 || !isShown || (oldAge > OLD_MS && !reading())) {
+                    setStories(list.orEmpty(), animate = stories.isEmpty())
+                }
                 NewsOffline.After.NONE_THERE -> showMessage(R.drawable.ic_info, "No stories here yet", "Try another topic, or check the address of your news sites.")
                 NewsOffline.After.NOTHING_KEPT -> showMessage(R.drawable.ic_offline, "Couldn't load the news", "Check your connection, then tap refresh.")
                 NewsOffline.After.KEPT_OFFLINE -> if (force) (context as? Activity)?.let { Messages.show(it, "Couldn't load the news. Check your connection.") }

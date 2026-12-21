@@ -24,6 +24,11 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.3.0 (versionCode 46).
+        Item(R.drawable.ic_vpn, "VPN in the menu", "Turn the VPN on or off from the ⋮ menu too. It always shows the same as the button on the new tab page.", version = 46),
+        Item(R.drawable.ic_history, "Stay signed in", "Deleting the last hour, day or week deletes only the cookies sites set in that time, as Chrome does, so you stay signed in to Gmail and other sites you signed in to before.", version = 46),
+        Item(R.drawable.ic_tab, "No flash between tabs", "A tab you go back to shows its page in place, without a dark flash or a jump, and a new tab no longer changes its news while you look.", version = 46),
+        Item(R.drawable.ic_fullscreen, "Small video window", "A video playing when you leave Swift keeps playing in the small window, and its Play button starts it again.", version = 46),
         // 3.2.8 (versionCode 45).
         Item(R.drawable.ic_fullscreen, "Nothing over your videos", "The \"is full screen\" message is gone, and other messages wait until you leave full screen. Turned sideways, the video uses the whole screen.", version = 45),
         Item(R.drawable.ic_speed, "Videos remember", "Playback speed is kept for each site, and full screen starts as bright as you last made it. Choose how far a double tap skips and how fast holding plays in Settings → Videos & music.", version = 45),

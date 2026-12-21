@@ -75,6 +75,12 @@ object Clearing {
         set(day / 10000, day / 100 % 100 - 1, day % 100)
     }
 
+    /** 3.3.0: how cookies are deleted for a time (apart from Android, for the PC's tests). */
+    object CookieRules {
+        /** A time that runs on to now ([until] not before [now]): the cookies made in it are deleted, and only those. */
+        fun byTime(until: Long, now: Long): Boolean = until >= now
+    }
+
     /** What is ticked when the dialog opens. */
     val DEFAULTS = setOf(What.HISTORY, What.CACHE)
 
@@ -106,15 +112,24 @@ object Clearing {
             // What the engine is asked to clear, waited for at the end (Quit closes Swift right after).
             val asked = ArrayList<org.mozilla.geckoview.GeckoResult<Void>>()
             if (What.COOKIES in what) {
+                // 3.3.0: the last hour (day, week, 4 weeks): the cookies made in that time, as Chrome and
+                // Firefox do. Every cookie of each site visited then went, so a Google sign-in of two
+                // weeks ago went with a Google search of the last hour. Chosen days in the past (or no
+                // helper to do it) go by the sites as before.
+                val recent = !all && CookieRules.byTime(until, System.currentTimeMillis()) && Helper.clearCookiesSince(since)
                 if (all) {
                     // The engine gives no answer for this one: a moment for it before going on.
                     storage.clearDataForSessionContext(Profiles.contextId(profileId))
                     Thread.sleep(800)
-                } else {
+                } else if (!recent) {
                     for (s in sites) asked += storage.clearDataFromBaseDomain(s, StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.SITE_DATA)
+                } else {
+                    // The sites' stored data of that time goes still (what they keep in the page's storage),
+                    // their cookies only as above: sign-ins live in cookies.
+                    for (s in sites) asked += storage.clearDataFromBaseDomain(s, StorageController.ClearFlags.DOM_STORAGES)
                 }
                 // Google's cookies went too: signed out of the account shown on the profile (3.0).
-                if (all || sites.any { GoogleAccounts.isGoogleHost(it) }) GoogleAccounts.forget(profileId)
+                if (all || (!recent && sites.any { GoogleAccounts.isGoogleHost(it) })) GoogleAccounts.forget(profileId)
                 // 3.0: and the cookies kept with downloads to resume them.
                 com.swiftbrowser.download.Downloads.forgetHeaders()
             }

@@ -41,7 +41,7 @@ object Helper {
     var extension: WebExtension? = null
         private set
 
-    private var backgroundPort: WebExtension.Port? = null
+    @Volatile private var backgroundPort: WebExtension.Port? = null
     private val tabsByExtId = HashMap<Int, Tab>()
     private val pendingMedia = HashMap<Int, MutableList<JSONObject>>()
 
@@ -312,6 +312,12 @@ object Helper {
                 val id = msg.optInt("id", -1)
                 val cb = headerCallbacks.remove(id) ?: return
                 cb(toMap(msg.optJSONObject("headers")))
+            }
+            "cookies-cleared" -> {
+                val wait = cookieWaits.remove(msg.optInt("id", -1)) ?: return
+                if (!msg.optBoolean("ok")) L.w("The cookies of that time weren't deleted: ${msg.optString("error").take(120)}")
+                wait.done = msg.optBoolean("ok")
+                wait.latch.countDown()
             }
             "reader-ready" -> {
                 val tab = tabsByExtId[msg.optInt("tabId", -1)] ?: return
@@ -652,6 +658,41 @@ object Helper {
         } catch (e: Exception) {
             L.w("Couldn't clear reader articles", e)
         }
+    }
+
+    private class CookieWait {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        @Volatile var done = false
+    }
+
+    private val cookieWaits = java.util.concurrent.ConcurrentHashMap<Int, CookieWait>()
+    private val nextCookieRequest = java.util.concurrent.atomic.AtomicInteger(1)
+
+    /**
+     * 3.3.0: blocking, off the main thread: every cookie made since [since] (ms) is deleted, in every
+     * profile, through the helper (the engine's own way for a time, as Firefox's
+     * "Clear recent history"). Cookies from before stay, sign-ins with them. False: it couldn't be
+     * done (no helper yet, or it said no).
+     */
+    fun clearCookiesSince(since: Long): Boolean {
+        val port = backgroundPort ?: return false
+        val id = nextCookieRequest.getAndIncrement()
+        val wait = CookieWait()
+        cookieWaits[id] = wait
+        try {
+            main.post {
+                try {
+                    port.postMessage(JSONObject().put("type", "clear-cookies").put("id", id).put("since", since))
+                } catch (e: Exception) {
+                    L.w("Couldn't ask the helper to delete cookies", e)
+                    cookieWaits.remove(id)?.latch?.countDown()
+                }
+            }
+            wait.latch.await(8, java.util.concurrent.TimeUnit.SECONDS)
+        } finally {
+            cookieWaits.remove(id)
+        }
+        return wait.done
     }
 
     /**

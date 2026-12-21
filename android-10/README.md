@@ -10,11 +10,11 @@ phone is.
 
 ## Download
 
-Swift 3.2.8 for Android 10 and newer comes in two files:
+Swift 3.3.0 for Android 10 and newer comes in two files:
 
-- **[Swift-Android10-64bit-3.2.8.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.8-android10/Swift-Android10-64bit-3.2.8.apk)**
+- **[Swift-Android10-64bit-3.3.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.3.0-android10/Swift-Android10-64bit-3.3.0.apk)**
   (64-bit ARM, about 209 MB): for almost every Android 10 phone.
-- **[Swift-Android10-3.2.8.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.2.8-android10/Swift-Android10-3.2.8.apk)**
+- **[Swift-Android10-3.3.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.3.0-android10/Swift-Android10-3.3.0.apk)**
   (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
 
 Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift
@@ -58,7 +58,7 @@ updates itself (Settings → About Swift → Check for updates) with the release
 - **Menu (⋮)** as Chrome's: it grows out of the three dots, with Back, Forward, Bookmark,
   Download and Refresh across the top, then Chrome's rows (New tab, New Incognito tab, History,
   Site controls, Downloads, Bookmarks, Recent tabs, Zoom, Share, Find in page, Translate, Reading
-  mode, Desktop site), **More tools** (Dark mode, Full screen, Save offline, Hide an ad, the page's
+  mode, Desktop site), the **VPN** on or off (as the new tab page's button), **More tools** (Dark mode, Full screen, Save offline, Hide an ad, the page's
   QR code, Scan a QR code, Playback speed, Sleep timer, Close all tabs and Quit) and Settings. On
   the new tab page it shows only what works there.
 - **Default browser** (Settings → Browsing & tabs): make Swift the browser that opens your links.
@@ -171,7 +171,9 @@ updates itself (Settings → About Swift → Check for updates) with the release
 - **Export** bookmarks (Bookmarks → Export) as a file Chrome and Firefox can bring in.
 - **Address bar safety**: it can't be faked by pages posing as a search engine, lookalike names
   show as they really are, and QR codes show where they lead first.
-- **Delete browsing data** by time or by dates, seeing how much each thing takes. **Quit** can
+- **Delete browsing data** by time or by dates, seeing how much each thing takes. For the last
+  hour, day or weeks, only the cookies sites set in that time go, as in Chrome, so older sign-ins
+  stay. **Quit** can
   clear what you choose when you leave.
 - Logs and problem reports name no addresses or files, and nothing is sent without you seeing it
   first.

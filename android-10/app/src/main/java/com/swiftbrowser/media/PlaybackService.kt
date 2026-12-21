@@ -84,9 +84,13 @@ class PlaybackService : Service() {
         when (intent?.action) {
             ACTION_PLAY -> {
                 SleepTimer.userPlays()
+                com.swiftbrowser.ui.PictureInPicture.userActed()
                 tab?.mediaSession?.play()
             }
-            ACTION_PAUSE -> tab?.mediaSession?.pause()
+            ACTION_PAUSE -> {
+                com.swiftbrowser.ui.PictureInPicture.userActed()
+                tab?.mediaSession?.pause()
+            }
             ACTION_NEXT -> Playback.next()
             ACTION_PREVIOUS -> Playback.previous()
             ACTION_TIMER -> SleepTimer.cycle(this)
@@ -196,6 +200,7 @@ class PlaybackService : Service() {
             }
 
             override fun onPause() {
+                com.swiftbrowser.ui.PictureInPicture.userActed()
                 Playback.tab?.mediaSession?.pause()
             }
 

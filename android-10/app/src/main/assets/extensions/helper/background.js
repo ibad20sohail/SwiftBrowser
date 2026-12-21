@@ -84,6 +84,19 @@ function onNative(msg) {
       darkSites: Array.isArray(msg.darkSitesKeep) ? sites(msg.darkSitesKeep) : null,
       lightSites: Array.isArray(msg.lightSitesKeep) ? sites(msg.lightSitesKeep) : null,
     });
+  } else if (msg.type === 'clear-cookies') {
+    // 3.3.0: Delete browsing data for a time: the cookies made since then, as Firefox and Chrome
+    // do. Every site's cookies went that the time's pages had visited, so a sign-in two weeks old
+    // (Google's) went with a page of Google's seen in the last hour.
+    const since = typeof msg.since === 'number' ? msg.since : null;
+    if (since === null) { return; }
+    try {
+      browser.browsingData.removeCookies({ since })
+        .then(() => post({ type: 'cookies-cleared', id: msg.id, ok: true }))
+        .catch(e => post({ type: 'cookies-cleared', id: msg.id, ok: false, error: String(e) }));
+    } catch (e) {
+      post({ type: 'cookies-cleared', id: msg.id, ok: false, error: String(e) });
+    }
   } else if (msg.type === 'clear-articles') {
     // Clear browsing data (2.6): the articles kept for reader view go too. 2.8: for a time (from
     // and/or to given), only those made then; an article's id is the time it was made (base 36).

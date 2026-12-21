@@ -304,6 +304,23 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     override val pageOnScreen: Boolean
         get() = built && visibleToUser && !switcherOpen && current?.let { !it.showsHome && !AppLock.hides(it) } == true
 
+    /**
+     * 3.3.0: the small window was closed after Android had stopped the screen in it (kept as on screen
+     * then): out of sight now, as onStop would have had it.
+     */
+    fun leftAfterWindow() {
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) || !visibleToUser) return
+        visibleToUser = false
+        val keepPlaying = prefs.keepPlaying && current?.playing == true
+        current?.session?.let { if (it.isOpen && !keepPlaying) it.setActive(false) }
+    }
+
+    /** 3.3.0: the small window shows the open tab's page: it is drawn and runs, whatever state the screen is in. */
+    fun keepPageActive() {
+        if (isInPictureInPictureMode) visibleToUser = true
+        current?.session?.let { if (it.isOpen) it.setActive(true) }
+    }
+
     /** 3.0: the open tab's page is made active (drawn) only when it can be seen ([pageOnScreen]). */
     private fun activateIfSeen() {
         current?.session?.let { if (it.isOpen && pageOnScreen) it.setActive(true) }
@@ -1229,7 +1246,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override fun onStop() {
         super.onStop()
-        visibleToUser = false
+        // 3.3.0: some phones (Xiaomi's) stop the screen while it shows in the small window: still seen.
+        val inWindow = isInPictureInPictureMode
+        visibleToUser = inWindow
         ScreenshotNotice.stop(this)
         if (!built) return
         Looks.watchClock(false)
@@ -1243,7 +1262,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (!isChangingConfigurations) {
             // A playing page stays active so its video or music goes on (keep playing in the
             // background): an active page also keeps the engine's page process from being closed.
-            val keepPlaying = prefs.keepPlaying && current?.playing == true
+            val keepPlaying = (prefs.keepPlaying && current?.playing == true) || inWindow
             current?.session?.let { if (it.isOpen && !keepPlaying) it.setActive(false) }
             // 3.0.2: other tabs let go of their pages a minute after none of Swift's screens shows
             // (TabManager.inSight), not a minute after this one is covered by Settings or the player;
@@ -3073,7 +3092,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         showToolbar()
         applyIncognitoStyle(tab.incognito)
         updateAll()
-        if (isNew) {
+        // 3.3.0: a tab with a page kept from before (the first time each tab is opened after Swift
+        // starts) shows its last picture, as a tab woken later does: it was treated as a new tab, under
+        // a plain dark cover until its page drew its top, then jumped to where it was (the flash).
+        val restored = tab.wokeUp && !tab.showsHome && !TabManager.waitsForAdBlocker(tab)
+        if (isNew && !restored) {
             animateNewTab(tab)
         } else if (!tab.showsHome && TabManager.waitsForAdBlocker(tab)) {
             // 3.0.13: its page waits for the ad blocker (Swift is starting): Swift's colour until it is
@@ -3083,6 +3106,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             showStartCover(tab)
         } else if (tab.wokeUp) {
             tab.wokeUp = false
+            // 3.3.0: where its page is scrolled is heard anew from the page loaded again (TabSwipe waits for it).
+            tab.pageY = 0f
             tabSwipe.coverUntilDrawn(tab)
         }
         updateAdBlockWait()
@@ -3184,6 +3209,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             handler.removeCallbacks(coverPaintTimeout)
             handler.postDelayed(coverPaintTimeout, START_PAGE_LIMIT_MS)
         }
+        // 3.3.0: a woken tab's picture waits for its page to have loaded (TabSwipe).
+        if (tab === current && ::tabSwipe.isInitialized) tabSwipe.onTabUpdated(tab)
         if (tab !== current) {
             // 3.0.4: another tab of the open tab's group has a new title or page: its chip follows.
             if (tab.groupId != null && tab.groupId == current?.groupId) showGroupStrip()
@@ -3560,6 +3587,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     }
 
     override fun onPageScroll(tab: Tab, scrollY: Float, byUser: Boolean) {
+        // 3.3.0: a woken page put back where it was scrolled: its picture can go (TabSwipe).
+        if (tab === current && ::tabSwipe.isInitialized) tabSwipe.onPageScrolled(tab)
         if (tab !== current || fullscreenTab != null) return
         if (byUser) lastUserScrollAt = SystemClock.uptimeMillis()
         pageTop?.scrolled(scrollY, gecko.height.toFloat(), byUser)
@@ -4995,6 +5024,18 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     private fun setupTabSwipe() {
         val host = object : TabSwipe.Host {
+            override fun whenOnScreen(tab: Tab, then: () -> Unit) {
+                if (tab !== current || tab.session?.isOpen != true || gecko.session !== tab.session) {
+                    then()
+                    return
+                }
+                // As the start-up's and a new tab's covers: what can be read back from the screen is on it.
+                gecko.capturePixels().accept({ picture ->
+                    picture?.recycle()
+                    then()
+                }, { _ -> then() })
+            }
+
             override fun canSwipeTabs(rawX: Float, rawY: Float): Boolean {
                 val tab = current ?: return false
                 if (editing || fullscreenTab != null || switcherOpen || ChromeMenu.isShowing) return false
@@ -5025,6 +5066,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (!built) return super.dispatchTouchEvent(ev)
+        // 3.3.0: a woken tab's picture waits for its page; a touch means the page is wanted now.
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) tabSwipe.onTouched()
         // 3.2.1: under the lock's cover (AppLock) the bar's own swipes rest: every touch is the cover's.
         if (AppLock.covers(this)) return super.dispatchTouchEvent(ev)
         // An address bar swipe takes the rest of its gesture.

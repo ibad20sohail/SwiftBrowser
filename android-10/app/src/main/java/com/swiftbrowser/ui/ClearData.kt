@@ -146,7 +146,7 @@ object ClearData {
 
         val list = column(a)
         for (w in Clearing.What.entries) {
-            val r = sizedRow(a, w.label, hint(w, span().isAll, profiles), w.name in ticked) { on ->
+            val r = sizedRow(a, w.label, hint(w, span().isAll, profiles, Clearing.CookieRules.byTime(span().to, System.currentTimeMillis())), w.name in ticked) { on ->
                 if (on) ticked += w.name else ticked -= w.name
                 // The files can only go with their entries.
                 if (w == Clearing.What.DOWNLOADS && !on && deleteFiles) filesRow.box.isChecked = false
@@ -174,7 +174,7 @@ object ClearData {
             if (deleteFiles) filesRow.box.isChecked = false
             Motion.reveal(filesRow.view, false)
             // 3.0: for a time, cookies go for those sites in every profile (the engine clears a site for all of them).
-            rows[Clearing.What.COOKIES]?.setHint(hint(Clearing.What.COOKIES, span().isAll, profiles))
+            rows[Clearing.What.COOKIES]?.setHint(hint(Clearing.What.COOKIES, span().isAll, profiles, Clearing.CookieRules.byTime(span().to, System.currentTimeMillis())))
             for (w in Clearing.What.entries) showSize(w)
             showTotal()
             ClearSizes.measure(a, profile.id, span(), onPart = { w, m ->
@@ -281,11 +281,13 @@ object ClearData {
      * sites visited then in every profile, as the engine clears a site for all of them: said so
      * when there are several profiles (the sheet names one).
      */
-    private fun hint(w: Clearing.What, all: Boolean = true, profiles: Int = 1): String = when (w) {
+    private fun hint(w: Clearing.What, all: Boolean = true, profiles: Int = 1, recent: Boolean = true): String = when (w) {
+        // 3.3.0: for a time up to now, the cookies made in it: older sign-ins stay (they went, Google's too).
         Clearing.What.COOKIES -> when {
             all -> "Signs you out of every site" + if (profiles > 1) " in this profile" else ""
-            profiles > 1 -> "Signs you out of the sites visited then, in all your profiles"
-            else -> "Signs you out of the sites visited then"
+            !recent -> if (profiles > 1) "Signs you out of the sites visited then, in all your profiles" else "Signs you out of the sites visited then"
+            profiles > 1 -> "Cookies sites set in that time, in all your profiles; older sign-ins stay"
+            else -> "Cookies sites set in that time; older sign-ins stay"
         }
         Clearing.What.CACHE -> "Copies of pages' pictures and files; pages load them again when needed"
         else -> w.hint

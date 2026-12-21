@@ -63,6 +63,15 @@ object PictureInPicture {
     /** A window that Swift asked for (or Android announced) and that hasn't come after this long isn't coming. */
     private const val ENTER_LIMIT_MS = 3000L
 
+    /** 3.3.0: how soon after the window came a video stopped by the shrinking is played on. */
+    private const val RESUME_CHECK_MS = 1200L
+
+    /** 3.3.0: a video stopped this soon before the window came was playing as Swift was left. */
+    private const val JUST_STOPPED_MS = 2000L
+
+    /** 3.3.0: how long Play through the page's media session has before the video is played itself. */
+    private const val PLAY_CHECK_MS = 700L
+
     /** The side of the picture drawn for the window's button (dp). */
     private const val ICON_DP = 48
 
@@ -192,6 +201,15 @@ object PictureInPicture {
      */
     fun update(a: MainActivity) {
         if (feature == false || a.isDestroyed) return
+        // 3.3.0: when the open tab last stopped playing (Android 12-14 take Swift into the window
+        // without saying it is being left: what played a moment before the window came is known so).
+        val now = TabManager.current
+        if (now?.playing == true) {
+            lastPlaying = now
+        } else if (lastPlaying != null && lastPlaying === now && stoppedAt == 0L) {
+            stoppedAt = SystemClock.uptimeMillis()
+        }
+        if (now?.playing == true) stoppedAt = 0L
         once {
             if (shown != null || inPip) present(a)
             tell(a)
@@ -386,6 +404,8 @@ object PictureInPicture {
      */
     private fun entering(a: MainActivity) {
         if (inPip || a.isDestroyed) return
+        // 3.3.0: what played as Swift was left plays on in the window (see [keepPlaying]).
+        playedWhenLeft = TabManager.current?.takeIf { it.playing }
         once { present(a) }
         main.removeCallbacks(notComing)
         main.postDelayed(notComing, ENTER_LIMIT_MS)
@@ -449,8 +469,19 @@ object PictureInPicture {
                 present(a)
                 tell(a)
             }
+            // 3.3.0: the page is drawn in the window whatever Android does with the screen (some phones stop it).
+            a.keepPageActive()
+            if (playedWhenLeft == null) {
+                val tab = lastPlaying?.takeIf { it === TabManager.current }
+                if (tab != null && (tab.playing || SystemClock.uptimeMillis() - stoppedAt < JUST_STOPPED_MS)) playedWhenLeft = tab
+            }
+            main.removeCallbacks(keepPlaying)
+            main.postDelayed(keepPlaying, RESUME_CHECK_MS)
             return
         }
+        main.removeCallbacks(keepPlaying)
+        main.removeCallbacks(playCheck)
+        playedWhenLeft = null
         if (!inPip && shown == null) return
         inPip = false
         listen(a, false)
@@ -458,7 +489,11 @@ object PictureInPicture {
         once { unshow(a) }
         val state = a.lifecycle.currentState
         when (PipRules.left(stopped = !state.isAtLeast(Lifecycle.State.STARTED), resumed = state.isAtLeast(Lifecycle.State.RESUMED))) {
-            PipRules.Left.CLOSED -> closed(tab)
+            PipRules.Left.CLOSED -> {
+                closed(tab)
+                // 3.3.0: the screen was stopped in the window (kept as on screen then): out of sight now.
+                a.leftAfterWindow()
+            }
             PipRules.Left.OPENED -> L.d("Picture-in-picture: opened up again")
             PipRules.Left.UNKNOWN -> {
                 leftAt = SystemClock.uptimeMillis()
@@ -466,6 +501,56 @@ object PictureInPicture {
             }
         }
         tell(a)
+    }
+
+    /** 3.3.0: the tab that played as Swift was left for the window. */
+    private var playedWhenLeft: Tab? = null
+
+    /** 3.3.0: the open tab that last played, and when it stopped (uptime; 0: it plays, or never did). */
+    private var lastPlaying: Tab? = null
+    private var stoppedAt = 0L
+
+    /** 3.3.0: the user paused or played (a button of the window, the notification, a headset): Swift doesn't undo it. */
+    fun userActed() {
+        playedWhenLeft = null
+        main.removeCallbacks(keepPlaying)
+        main.removeCallbacks(playCheck)
+    }
+
+    /** 3.3.0: the tab whose Play is checked a moment after it was asked for. */
+    private var playChecking: Tab? = null
+    private val playCheck = Runnable {
+        val tab = playChecking ?: return@Runnable
+        playChecking = null
+        if (shown === tab && !tab.playing) Helper.playAgain(tab)
+    }
+
+    /**
+     * 3.3.0: a site that paused its video as the screen shrank into the window (a page told it is
+     * hidden, or its player squeezed): it plays on, as it did before. Once, a moment after the window came.
+     */
+    private val keepPlaying = Runnable {
+        val tab = playedWhenLeft ?: return@Runnable
+        playedWhenLeft = null
+        if (!inPip || shown !== tab || tab.playing) return@Runnable
+        L.d("Picture-in-picture: its video stopped as the window came, so it plays on")
+        play(tab)
+    }
+
+    /**
+     * 3.3.0: plays [tab]'s video: through its page's media session, and if that doesn't start it (a
+     * page whose own Play does nothing out of sight), the video itself, through the helper.
+     */
+    private fun play(tab: Tab) {
+        val media = tab.mediaSession
+        if (media == null) {
+            Helper.playAgain(tab)
+            return
+        }
+        media.play()
+        playChecking = tab
+        main.removeCallbacks(playCheck)
+        main.postDelayed(playCheck, PLAY_CHECK_MS)
     }
 
     private fun resumed(a: MainActivity) {
@@ -561,19 +646,16 @@ object PictureInPicture {
         override fun onReceive(context: Context, intent: Intent) {
             val tab = shown ?: return
             L.d("Picture-in-picture: button ${intent.action?.substringAfter("PIP_")}")
+            userActed()
             // As the playback notification's buttons do.
             when (intent.action) {
                 ACTION_TOGGLE -> {
                     val media = tab.mediaSession
                     // 3.2.8: after the sleep timer too.
                     if (media == null || !tab.playing) com.swiftbrowser.media.SleepTimer.userPlays()
-                    when {
-                        // 3.2.2: a video that has ended has no media session left to tell: its
-                        // frame plays it again.
-                        media == null -> Helper.playAgain(tab)
-                        tab.playing -> media.pause()
-                        else -> media.play()
-                    }
+                    // 3.2.2: a video that has ended has no media session left to tell: its frame plays it
+                    // again. 3.3.0: so does one whose page doesn't start it when asked ([play]).
+                    if (media != null && tab.playing) media.pause() else play(tab)
                 }
                 // 3.2.2: only while the page still offers them (the notification's skip ten
                 // seconds otherwise, which these buttons aren't for).

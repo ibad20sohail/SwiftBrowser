@@ -180,6 +180,9 @@ object News {
         }
     }
 
+    /** 3.3.0: how old [topic]'s stories are (ms; null: none). */
+    fun age(topic: String): Long? = memory[cacheKey(topic)]?.first?.let { System.currentTimeMillis() - it }
+
     /** Whether [topic]'s stories are over an hour old (or missing). */
     fun stale(topic: String): Boolean {
         val t = memory[cacheKey(topic)]?.first ?: return true

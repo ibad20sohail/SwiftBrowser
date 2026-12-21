@@ -8,6 +8,7 @@ import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
+import com.swiftbrowser.core.L
 import com.swiftbrowser.tabs.Tab
 import com.swiftbrowser.tabs.Thumbnails
 import kotlin.math.abs
@@ -35,6 +36,9 @@ class TabSwipe(
 
         /** The colour behind a tab's picture. */
         fun backgroundOf(tab: Tab): Int
+
+        /** 3.3.0: [then] once what [tab]'s page drew last is on the screen (the engine says it drew before it is). */
+        fun whenOnScreen(tab: Tab, then: () -> Unit)
     }
 
     enum class Result {
@@ -65,7 +69,16 @@ class TabSwipe(
 
     /** The tab had been put to sleep and loads its page again: wait until some of it is drawn. */
     private var needContent = false
-    private val stopWaiting = Runnable { fadeOut() }
+    private val stopWaiting = Runnable {
+        L.d("A woken tab's picture waited its longest")
+        fadeOut()
+    }
+
+    /** 3.3.0: the waited-for page has drawn some of its content. */
+    private var painted = false
+
+    /** 3.3.0: its last picture is being let go of (asked of the screen once). */
+    private var letting = false
 
     private val width: Float get() = (peek.parent as View).width.toFloat()
 
@@ -133,27 +146,34 @@ class TabSwipe(
      * stayed open, until some of the page is drawn.
      */
     fun coverUntilDrawn(tab: Tab) {
-        if (switching != null || tracking) return
+        if (switching != null || tracking) {
+            L.d("Tab ${tab.id}: no picture while its page loads again (another switch under way)")
+            return
+        }
         peek.animate().cancel()
         pictures.clear()
         switching = tab
         needContent = true
+        painted = false
+        letting = false
         target = tab
         Thumbnails.load(tab) { bmp ->
             if (switching !== tab) return@load
             if (bmp == null) {
                 // Nothing to show: no cover at all is better than a plain one.
+                L.d("Tab ${tab.id}: no picture to show while its page loads again")
                 reset()
                 switching = null
                 return@load
             }
             pictures[tab.id] = bmp
+            L.d("Tab ${tab.id}: its picture shows while its page loads again")
             showPicture(tab)
             peek.translationX = 0f
             peek.alpha = 1f
             peek.visibility = View.VISIBLE
         }
-        peek.postDelayed(stopWaiting, 3000)
+        peek.postDelayed(stopWaiting, WOKEN_MAX_MS)
     }
 
     /**
@@ -169,9 +189,59 @@ class TabSwipe(
         reset()
     }
 
-    /** The engine has drawn [tab]'s page: its picture can go. */
+    /**
+     * The engine has drawn [tab]'s page: its picture can go. 3.3.0: a page loaded again (woken)
+     * keeps its picture until it has loaded (then it is back where it was scrolled to) and that is
+     * on the screen: the picture went at its first paint, a dark empty page showed until the page
+     * reached the screen, then its top, then the jump to where it was: the flash between tabs.
+     */
     fun onPageDrawn(tab: Tab, contentful: Boolean) {
-        if (switching === tab && (contentful || !needContent)) fadeOut()
+        if (switching !== tab || !(contentful || !needContent)) return
+        painted = true
+        L.d("Tab ${tab.id}: its page drew (loading: ${tab.loading})")
+        if (needContent) letGo(tab) else fadeOut()
+    }
+
+    /** 3.3.0: the screen was touched while a woken tab's picture waits: the page under it is shown now. */
+    fun onTouched() {
+        if (switching != null && needContent && !tracking) {
+            L.d("A woken tab's picture went for a touch")
+            fadeOut()
+        }
+    }
+
+    /** 3.3.0: [tab]'s page changed (it finished loading, say). */
+    fun onTabUpdated(tab: Tab) {
+        if (switching === tab && painted) letGo(tab)
+    }
+
+    private fun letGo(tab: Tab) {
+        if (letting || tab.loading) return
+        letting = true
+        // The engine puts the page back where it was scrolled just after it has loaded: that first
+        // (or a moment, for a page that was at its top).
+        if (tab.pageY > 0f) {
+            scrolledBack(tab)
+            return
+        }
+        awaitingScroll = tab
+        peek.postDelayed(scrollWaited, SCROLL_WAIT_MS)
+    }
+
+    /** 3.3.0: the woken tab whose page is waited for to be scrolled back to where it was. */
+    private var awaitingScroll: Tab? = null
+    private val scrollWaited = Runnable { awaitingScroll?.let { scrolledBack(it) } }
+
+    /** 3.3.0: [tab]'s page scrolled (the engine putting it back where it was, after loading). */
+    fun onPageScrolled(tab: Tab) {
+        if (awaitingScroll === tab && tab.pageY > 0f) scrolledBack(tab)
+    }
+
+    private fun scrolledBack(tab: Tab) {
+        L.d("Tab ${tab.id}: its page is back where it was (${tab.pageY.toInt()}), its picture goes")
+        awaitingScroll = null
+        peek.removeCallbacks(scrollWaited)
+        host.whenOnScreen(tab) { if (switching === tab) fadeOut() }
     }
 
     private fun stopTracking() {
@@ -241,10 +311,12 @@ class TabSwipe(
                 .withEndAction {
                     switching = tab
                     needContent = tab.session == null
+                    painted = false
+                    letting = false
                     host.switchToTab(tab)
                     // The home page is drawn by the app straight away; a page is drawn by the
                     // engine, which says so (onPageDrawn). Don't wait for it for ever.
-                    if (tab.isHome) fadeOut() else peek.postDelayed(stopWaiting, if (needContent) 3000 else 1500)
+                    if (tab.isHome) fadeOut() else peek.postDelayed(stopWaiting, if (needContent) WOKEN_MAX_MS else 1500)
                 }
                 .start()
         } else {
@@ -257,8 +329,19 @@ class TabSwipe(
 
     private fun fadeOut() {
         peek.removeCallbacks(stopWaiting)
+        peek.removeCallbacks(scrollWaited)
+        awaitingScroll = null
         switching = null
+        letting = false
         peek.animate().alpha(0f).setDuration(150).withEndAction { reset() }.start()
+    }
+
+    private companion object {
+        /** 3.3.0: the most a woken tab's picture waits for its page (it was 3 s, for its first paint only). */
+        const val WOKEN_MAX_MS = 5000L
+
+        /** 3.3.0: how long after its load a woken page that is at its top is given to be scrolled back (the engine mostly does it once the page is uncovered). */
+        const val SCROLL_WAIT_MS = 300L
     }
 
     private fun reset() {

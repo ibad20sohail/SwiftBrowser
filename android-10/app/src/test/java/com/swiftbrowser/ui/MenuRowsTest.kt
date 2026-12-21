@@ -58,13 +58,13 @@ class MenuRowsTest {
                 Action.DOWNLOADS, Action.BOOKMARKS, Action.RECENT_TABS, null,
                 Action.ZOOM, null,
                 Action.SHARE, Action.FIND, Action.TRANSLATE, Action.READER, Action.DESKTOP, null,
-                Action.MORE, null,
+                Action.VPN, Action.MORE, null,
                 Action.SETTINGS,
             ),
             actions(page),
         )
-        // 3.2.3: 15 rows and More tools.
-        assertEquals(16, MenuRows.rows(page).filterNotNull().size)
+        // 3.2.3: 15 rows and More tools; 3.3.0: and the VPN.
+        assertEquals(17, MenuRows.rows(page).filterNotNull().size)
     }
 
     @Test
@@ -92,7 +92,7 @@ class MenuRowsTest {
                 Action.NEW_TAB, Action.INCOGNITO_TAB, Action.GROUP, null,
                 Action.HISTORY, null,
                 Action.DOWNLOADS, Action.BOOKMARKS, Action.RECENT_TABS, null,
-                Action.MORE, null,
+                Action.VPN, Action.MORE, null,
                 Action.SETTINGS,
             ),
             actions(newTab),
@@ -256,9 +256,9 @@ class MenuRowsTest {
     @Test
     fun whatIsOnHasItsBoxTicked() {
         val boxes = all(page).filter { it.checked != null }.map { it.action }
-        assertEquals(listOf(Action.DESKTOP, Action.DARK, Action.FULL_SCREEN, Action.SLEEP), boxes)
+        assertEquals(listOf(Action.DESKTOP, Action.VPN, Action.DARK, Action.FULL_SCREEN, Action.SLEEP), boxes)
         for (a in boxes) assertEquals(a.name, false, row(page, a).checked)
-        val on = page.copy(desktop = true, dark = true, fullScreen = true, sleepTimer = true)
+        val on = page.copy(desktop = true, vpn = true, dark = true, fullScreen = true, sleepTimer = true)
         for (a in boxes) assertEquals(a.name, true, row(on, a).checked)
         assertNull(row(on, Action.SETTINGS).checked)
         assertEquals(all(page).map { it.label }, all(on).map { it.label })

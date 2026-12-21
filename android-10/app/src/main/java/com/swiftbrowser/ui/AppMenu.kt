@@ -13,6 +13,7 @@ import com.swiftbrowser.tabs.Tab
 import com.swiftbrowser.tabs.TabHistory
 import com.swiftbrowser.tabs.TabManager
 import com.swiftbrowser.tabs.TabRules
+import com.swiftbrowser.vpn.Vpn
 import java.lang.ref.WeakReference
 
 /**
@@ -36,6 +37,7 @@ object MenuRows {
         DOWNLOADS, BOOKMARKS, RECENT_TABS,
         ZOOM,
         SHARE, FIND, TRANSLATE, READER, DESKTOP,
+        VPN,
         MORE,
         DARK, FULL_SCREEN,
         SAVE, HIDE_AD, COPY, PAGE_QR, SCAN,
@@ -80,6 +82,10 @@ object MenuRows {
         val sleepTimer: Boolean = false,
         /** The tab's playback speed in words ("1.5×") when it isn't the normal one. */
         val speed: String? = null,
+        /** 3.3.0: Swift's VPN is on (or connecting), as the new tab page's VPN button shows it. */
+        val vpn: Boolean = false,
+        /** 3.3.0: the VPN row's words: "VPN", or where it is ("VPN · Japan") or what it is doing. */
+        val vpnLabel: String = "VPN",
     ) {
         /** A website's page is on screen. */
         val web: Boolean get() = !home && address == Address.WEB
@@ -91,6 +97,17 @@ object MenuRows {
 
         /** The page can be shown in reader view and read aloud, or is in reader view. */
         val article: Boolean get() = (web && page) || reader
+    }
+
+    /**
+     * 3.3.0: the VPN row's words from the new tab page button's [look]: "VPN · Japan" while connected
+     * there, "VPN · connecting…" and the like on the way, plain "VPN" while off (its box says off).
+     */
+    internal fun vpnLabel(look: HomeSwitchRules.Look, state: Vpn.State): String = when {
+        look.on -> look.label
+        look.label == "VPN off" -> "VPN"
+        state == Vpn.State.OFF && !look.label.endsWith("…") -> "VPN"
+        else -> "VPN · " + look.label.replaceFirstChar { it.lowercase() }
     }
 
     /** One of the round buttons across the top; [active]: in the accent (the star of a bookmarked page). */
@@ -147,6 +164,8 @@ object MenuRows {
         add(Row(Action.READER, R.drawable.ic_article, if (s.reader) "Hide Reading mode" else "Show Reading mode", enabled = s.article))
         add(Row(Action.DESKTOP, R.drawable.ic_desktop, "Desktop site", enabled = !s.home, checked = s.desktop))
         add(DIVIDER)
+        // 3.3.0: the VPN on or off, as the new tab page's button turns it (the user's wish): both show it alike.
+        add(Row(Action.VPN, R.drawable.ic_vpn, s.vpnLabel, checked = s.vpn))
         // 3.2.2: everything else of Swift's own, in a menu of its own ([more]).
         add(Row(Action.MORE, R.drawable.ic_more_tools, "More tools"))
         add(DIVIDER)
@@ -328,6 +347,8 @@ object AppMenu {
             fullScreen = prefs.fullScreen,
             sleepTimer = SleepTimer.label() != null,
             speed = if (tab.speed != 1.0) a.formatSpeed(tab.speed) else null,
+            vpn = Vpn.state == Vpn.State.ON || Vpn.state == Vpn.State.CONNECTING,
+            vpnLabel = MenuRows.vpnLabel(HomeSwitchRules.vpnLook(Vpn.state, Vpn.wanted, Vpn.testing, Vpn.current()?.country, Vpn.current()?.countryName), Vpn.state),
         )
     }
 
@@ -372,6 +393,8 @@ object AppMenu {
             MenuRows.Action.TRANSLATE -> Translate.sheet(a, tab)
             MenuRows.Action.READER -> PageActions.reader(a, tab)
             MenuRows.Action.DESKTOP -> TabManager.setDesktop(tab, !tab.desktop)
+            // 3.3.0: what the new tab page's VPN button does (turn it on at the fastest place, off, or its sheet).
+            MenuRows.Action.VPN -> afterMenuGone(a) { HomeActions.vpn(a) }
 
             MenuRows.Action.MORE -> showMore(a, tab)
             // The screen is made again in the other look, under a picture of this one that fades away

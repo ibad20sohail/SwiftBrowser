@@ -55,6 +55,28 @@ object DownloadRules {
     const val LOST = "The connection was lost."
     const val FULL = "The phone is full."
 
+    /**
+     * 3.3.1: where a download comes in the progress notification, the first shown: what downloads
+     * ([status] RUNNING), what is made into an MP4, what waits its turn, what waits for something
+     * outside Swift ([waiting]: Wi-Fi, a connection, the night).
+     */
+    fun shownOrder(status: Int, waiting: Boolean): Int = when {
+        status == Downloads.RUNNING -> 0
+        status == Downloads.CONVERTING -> 1
+        !waiting -> 2
+        else -> 3
+    }
+
+    /** 3.3.1: the progress notification's title for [running] downloading (or converting) of [active] (more than one). */
+    fun notificationTitle(running: Int, active: Int): String {
+        val waiting = active - running
+        return when {
+            running <= 0 -> "$active downloads waiting"
+            waiting <= 0 -> "Downloading $running files"
+            else -> "Downloading ${if (running == 1) "1 file" else "$running files"} · $waiting waiting"
+        }
+    }
+
     /** Automatic tries after the connection failed. */
     const val TRIES = 3
 

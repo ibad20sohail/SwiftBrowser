@@ -48,6 +48,9 @@ object AdBlock {
     /** 3.0.5: the page view of [wakeUp] closes by then even if the ad blocker never gets ready. */
     private const val WAKE_LIMIT_MS = 60_000L
 
+    /** 3.3.1: how long after uBO is ready what the engine does ahead is set again (DataSaver.refreshAhead). */
+    private const val AHEAD_AFTER_READY_MS = 3000L
+
     private lateinit var prefs: Prefs
     private lateinit var db: Db
     private val overrides = LinkedHashMap<String, AdLevel>()
@@ -289,6 +292,9 @@ object AdBlock {
                 val first = readyAt == 0L
                 if (first) readyAt = android.os.SystemClock.uptimeMillis()
                 L.d("uBO ready, lists=${msg.optJSONArray("lists")?.length()}")
+                // 3.3.1: what the engine looks up and connects to ahead, set again once uBO has let go
+                // of it (DataSaver.applyAhead); a moment later, as that is done after its start.
+                if (first) main.postDelayed({ com.swiftbrowser.engine.DataSaver.refreshAhead() }, AHEAD_AFTER_READY_MS)
                 // 3.2.5: how long each step of the start took, once (see StartTimings).
                 if (first) {
                     val now = android.os.SystemClock.uptimeMillis()

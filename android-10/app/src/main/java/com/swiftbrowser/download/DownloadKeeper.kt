@@ -152,15 +152,19 @@ internal class DownloadKeeper(
 
     private fun progress(): Progress {
         // Those waiting for Wi-Fi or the night come last: what the notification is about is what runs.
+        // 3.3.1: what really downloads first, then what converts, then what waits its turn (the newest
+        // came first: a download waiting behind another showed its "Waiting…" and nothing moving).
         val active = Downloads.all().filter {
             it.status == Downloads.RUNNING || it.status == Downloads.QUEUED || it.status == Downloads.CONVERTING
-        }.sortedBy { if (Downloads.waiting(it)) 1 else 0 }
+        }.sortedWith(compareBy<Downloads.Item> { DownloadRules.shownOrder(it.status, Downloads.waiting(it)) }.thenByDescending { it.bytesPerSecond })
         val first = active.firstOrNull()
         val title = when {
             first == null -> "Downloads"
             // 3.0: an incognito download's name never shows (the notification is on the lock screen too).
             active.size == 1 -> if (first.incognito) "Downloading a file" else first.fileName
-            else -> "Downloading ${active.size} files"
+            // 3.3.1: how many really download (or are made into an MP4), and how many wait (all of them
+            // counted as downloading before).
+            else -> DownloadRules.notificationTitle(active.count { it.status != Downloads.QUEUED }, active.size)
         }
         val text = when {
             first == null -> ""
@@ -169,6 +173,8 @@ internal class DownloadKeeper(
             first.status == Downloads.QUEUED -> first.error ?: "Waiting…"
             first.kind == Downloads.KIND_TORRENT && first.error != null -> first.error ?: ""
             else -> buildString {
+                // 3.3.1: with several, which one this is (never an incognito one's name).
+                if (active.size > 1 && !first.incognito) append(first.fileName).append(" · ")
                 append(UrlUtils.formatBytes(first.done))
                 if (first.total > 0) append(" / ").append(UrlUtils.formatBytes(first.total))
                 if (first.bytesPerSecond > 0) append(" · ").append(UrlUtils.formatBytes(first.bytesPerSecond)).append("/s")

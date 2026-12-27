@@ -47,7 +47,10 @@ object StartPicture {
      * width on a phone held upright), on [colour].
      */
     private class OnColour(private val picture: Bitmap, colour: Int) : Drawable() {
-        private val fill = Paint().apply { color = colour }
+        // 3.3.1: under the picture (it is the top of the page, a card's shape) the page goes on in the
+        // colour of the picture's bottom edge, as a woken tab's does (TabSwipe): Swift's own colour
+        // (black in a dark look) showed there under a white page until the page came: a flash.
+        private val fill = Paint().apply { color = Thumbnails.bandColour(picture, colour) }
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val box = RectF()
 

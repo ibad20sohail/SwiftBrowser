@@ -264,12 +264,16 @@ class TabSwipe(
     }
 
     private fun showPicture(tab: Tab) {
-        peek.setBackgroundColor(host.backgroundOf(tab))
         val bmp = pictures[tab.id]
+        // 3.3.1: under the picture (it is a card's shape, the top of the page), the page goes on in the
+        // colour of the picture's bottom edge, as the tab grid's picture does: Swift's own background
+        // (black in a dark look) showed there under a white page, then the page: a flash.
+        peek.setBackgroundColor(if (bmp == null) host.backgroundOf(tab) else Thumbnails.bandColour(bmp, host.backgroundOf(tab)))
         peekImage.setImageBitmap(bmp)
         peekTitle.text = tab.displayTitle
         peekTitle.visibility = if (bmp == null) View.VISIBLE else View.GONE
     }
+
 
     /** Swiping left brings in the next tab from the right; swiping right, the previous one. */
     private fun move(dx: Float) {
@@ -337,11 +341,12 @@ class TabSwipe(
     }
 
     private companion object {
-        /** 3.3.0: the most a woken tab's picture waits for its page (it was 3 s, for its first paint only). */
-        const val WOKEN_MAX_MS = 5000L
+        /** 3.3.0: the most a woken tab's picture waits for its page (it was 3 s, for its first paint only). 3.3.1: 15 s (5 s was less than pages took on the Redmi; a touch shows the page at once). */
+        const val WOKEN_MAX_MS = 15_000L
 
         /** 3.3.0: how long after its load a woken page that is at its top is given to be scrolled back (the engine mostly does it once the page is uncovered). */
         const val SCROLL_WAIT_MS = 300L
+
     }
 
     private fun reset() {

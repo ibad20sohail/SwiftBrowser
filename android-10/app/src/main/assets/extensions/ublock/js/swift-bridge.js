@@ -58,6 +58,11 @@ const sameSet = (a, b) => {
  *    keeps uBO busy for a long time on a slow phone, and pages wait for it
  *    meanwhile. The app asks for updates ('update') while it is in the
  *    background instead.
+ *  - Swift 3.3.1: no "Disable pre-fetching": it switched off for the whole
+ *    engine looking up the addresses of a page's links ahead, fetching the
+ *    next page a page asks for, and opening connections ahead (the address
+ *    bar's, and a page's that waits for uBO at start). The app turns these on
+ *    and off itself (off with Data saver).
  */
 const tuneForPhone = ( ) => {
     const us = µb.userSettings;
@@ -69,6 +74,9 @@ const tuneForPhone = ( ) => {
     }
     if ( us.autoUpdate !== false ) {
         µb.changeUserSettings('autoUpdate', false);
+    }
+    if ( us.prefetchingDisabled !== false ) {
+        µb.changeUserSettings('prefetchingDisabled', false);
     }
     const hs = µb.hiddenSettings;
     if ( hs.selfieDelayInSeconds !== 5 ) {

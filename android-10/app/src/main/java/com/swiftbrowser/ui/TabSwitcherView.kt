@@ -523,6 +523,8 @@ class TabSwitcherView @JvmOverloads constructor(
             // What the screen shows now: the home page, or the page as just pictured (its card has that picture by now).
             val picture = if (o.home) homePicture(tab) else Thumbnails.cached(tab) ?: place.showing
             showMover(tab, picture)
+            // 3.3.1: a new tab's card shows the logo: the new tab page's picture turns into that on its way.
+            markMover(tab, place)
             hide(place.box)
             from = spotOf(o.page)
             to = place.spot(picture)
@@ -555,7 +557,9 @@ class TabSwitcherView @JvmOverloads constructor(
             fadeAway()
         } else {
             stopMotion(keep = true)
-            showMover(tab, null)
+            // 3.3.1: the new tab page as it last looked, when there is a picture of it: a plain page in
+            // its colour (black in a dark look) grew, then the page faded in over it.
+            showMover(tab, if (tab.isHome) homePicture(tab) else null)
             val corner = Ui.dpf(context, NEW_TAB_RADIUS.toFloat())
             run(PageZoom.Spot(start.left.toFloat(), start.top.toFloat(), start.right.toFloat(), start.bottom.toFloat(), corner, corner), spotOf(page), coming = false)
         }
@@ -606,6 +610,9 @@ class TabSwitcherView @JvmOverloads constructor(
             // group (its card shows four small ones), the tab's own.
             val picture = place.showing ?: if (tab.isHome) homePicture(tab) else Thumbnails.cached(tab)
             showMover(tab, picture)
+            // 3.3.1: a new tab's card (its logo) turns into the new tab page's picture as it grows: it
+            // was that picture at once, in the card's place, before it moved.
+            if (markMover(tab, place)) mover.markShare = 1f
             hide(place.box)
             from = place.spot(picture)
         }
@@ -634,6 +641,9 @@ class TabSwitcherView @JvmOverloads constructor(
         val shownFrom = shown
         val shownTo = if (coming) 1f else 0f
         val cardsFrom = if (moving) gridBox.alpha else 1f
+        // 3.3.1: a new tab's picture turning into its card (coming) or out of it, from wherever it is.
+        val marking = moving && mover.hasMark
+        val markFrom = mover.markShare
         // Each fades as one picture of itself, not every card and button on its own.
         for (v in bars + gridBox) {
             v.animate().cancel()
@@ -655,6 +665,7 @@ class TabSwitcherView @JvmOverloads constructor(
                 // The page's end of the way reaches down to where the page ends now (see spotOf).
                 val bottom = (hostHeight() - pageGap).toFloat()
                 moveTo(PageZoom.between(if (coming) from.copy(bottom = bottom) else from, if (coming) to else to.copy(bottom = bottom), way))
+                if (marking) mover.markShare = PageZoom.markShare(markFrom, way, coming)
             }
             listener?.onSwitcherBars(look.page, shown)
         }
@@ -687,7 +698,12 @@ class TabSwitcherView @JvmOverloads constructor(
         hiddenBox?.alpha = 1f
         hiddenBox = null
         if (mover.visibility == View.VISIBLE) {
-            Motion.anim(mover, PageZoom.SETTLE_MS, Motion.exit).alpha(0f).withEndAction { putMoverAway() }.start()
+            // 3.3.1: turned into the card it is over: nothing to fade (fading, its logo dimmed a moment).
+            if (mover.hasMark && mover.markShare >= 1f) {
+                putMoverAway()
+            } else {
+                Motion.anim(mover, PageZoom.SETTLE_MS, Motion.exit).alpha(0f).withEndAction { putMoverAway() }.start()
+            }
         }
         listener?.onSwitcherBars(look.page, 1f)
         listener?.onSwitcherCovers(true)
@@ -762,6 +778,7 @@ class TabSwitcherView @JvmOverloads constructor(
         mover.animate().cancel()
         moverTab = tab
         mover.alpha = 1f
+        mover.cardMark(null)
         if (picture != null) {
             showPicture(tab, picture)
         } else {
@@ -784,11 +801,28 @@ class TabSwitcherView @JvmOverloads constructor(
         mover.place(spot)
     }
 
+    /**
+     * 3.3.1: the moving picture gets the card it turns into when [tab]'s card shows a new tab's mark
+     * (the logo, or incognito's) on its picture's colour, as big as the card's own ([Place.markPx]).
+     * False when it doesn't.
+     */
+    private fun markMover(tab: Tab, place: Place): Boolean {
+        if (!tab.isHome || place.markPx <= 0) return false
+        val drawable = if (tab.incognito) {
+            ContextCompat.getDrawable(context, R.drawable.ic_incognito)?.mutate()?.also { it.setTint(look.soft) } ?: return false
+        } else {
+            Ui.logo(context)
+        }
+        mover.cardMark(drawable, look.picture, place.markPx, if (softPictures()) SoftPictures.DIMMED else 255)
+        return true
+    }
+
     private fun putMoverAway() {
         mover.animate().cancel()
         mover.visibility = View.INVISIBLE
         mover.alpha = 1f
         mover.setImageDrawable(null)
+        mover.cardMark(null)
         moverTab = null
         moverSpot = null
     }
@@ -832,7 +866,7 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /** The place of a card's picture: [box], at [at] in the grid, with these corners (px); [showing] is the picture in it now, if any. */
-    private class Place(val box: View, val at: Rect, val cornerTop: Float, val cornerBottom: Float, val showing: Bitmap?) {
+    private class Place(val box: View, val at: Rect, val cornerTop: Float, val cornerBottom: Float, val showing: Bitmap?, val markPx: Int = 0) {
         /** [picture] as its card draws it. */
         fun spot(picture: Bitmap?): PageZoom.Spot {
             val zoom = if (picture == null) 1f else PageZoom.zoomInCard(picture.width, picture.height, at.width().toFloat(), at.height().toFloat())
@@ -860,11 +894,18 @@ class TabSwitcherView @JvmOverloads constructor(
             is RowHolder -> holder.thumb.takeIf { holder.tab === tab }
             else -> null
         }
+        // 3.3.1: how big the card's own mark is (a new tab's logo), for the moving picture's.
+        val mark = when (holder) {
+            is CardHolder -> holder.placeholder.takeIf { holder.tab === tab }
+            is RowHolder -> holder.placeholder.takeIf { holder.tab === tab }
+            else -> null
+        }
         return Place(
             box, at,
             Ui.dpf(context, (if (row) ROW_PICTURE else TabCards.PICTURE_TOP).toFloat()),
             Ui.dpf(context, (if (row) ROW_PICTURE else TabCards.PICTURE_BOTTOM).toFloat()),
             (thumb?.drawable as? BitmapDrawable)?.bitmap,
+            if (mark != null && mark.visibility == View.VISIBLE) minOf(mark.width, mark.height) else 0,
         )
     }
 

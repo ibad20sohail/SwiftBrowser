@@ -321,6 +321,42 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         current?.session?.let { if (it.isOpen) it.setActive(true) }
     }
 
+    /**
+     * 3.3.1: in the small window the page is laid out bigger than the window (its longer side
+     * [WINDOW_PAGE_DP] wide) and drawn smaller to fit. Laid out at the window's own size (about 200 by
+     * 110), sites take it for a tiny player and some stop their video there: YouTube paused it at
+     * every moment it played ("tiny mode"; tried on the phone: at 360 by 200 it still did, at 720 by
+     * 405 it plays on).
+     */
+    fun keepPageWide(on: Boolean) {
+        // Every time (as the window comes, too): the screen may have shrunk before Android said it is the window.
+        pageKeptWide = on
+        fitPage(gestureLayer.width, gestureLayer.height)
+    }
+
+    private var pageKeptWide = false
+
+    private fun fitPage(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val long = Math.round(WINDOW_PAGE_DP * resources.displayMetrics.density)
+        val wide = pageKeptWide && isInPictureInPictureMode && maxOf(w, h) < long
+        val match = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        val lw = if (!wide) match else if (w >= h) long else Math.round(long.toFloat() * w / h)
+        val lh = if (!wide) match else if (w >= h) Math.round(long.toFloat() * h / w) else long
+        val scale = if (wide) w.toFloat() / lw else 1f
+        gecko.pivotX = 0f
+        gecko.pivotY = 0f
+        gecko.scaleX = scale
+        gecko.scaleY = scale
+        val lp = gecko.layoutParams ?: return
+        if (lp.width != lw || lp.height != lh) {
+            lp.width = lw
+            lp.height = lh
+            // Not in the middle of this layout pass.
+            gecko.post { gecko.layoutParams = lp }
+        }
+    }
+
     /** 3.0: the open tab's page is made active (drawn) only when it can be seen ([pageOnScreen]). */
     private fun activateIfSeen() {
         current?.session?.let { if (it.isOpen && pageOnScreen) it.setActive(true) }
@@ -1374,6 +1410,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         ProgressLine.apply(progress)
         gestureLayer = findViewById(R.id.gesture_layer)
         gecko = findViewById(R.id.gecko)
+        gestureLayer.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> fitPage(r - l, b - t) }
         home = findViewById(R.id.home)
         crashView = findViewById(R.id.crash_view)
         pageCover = findViewById(R.id.page_cover)
@@ -3209,6 +3246,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             handler.removeCallbacks(coverPaintTimeout)
             handler.postDelayed(coverPaintTimeout, START_PAGE_LIMIT_MS)
         }
+        // 3.3.1: the start's page finished loading: its cover can go (startCoverLetGo).
+        if (tab === coverWaitsForPaint && coverIsStart) startCoverLetGo(tab)
         // 3.3.0: a woken tab's picture waits for its page to have loaded (TabSwipe).
         if (tab === current && ::tabSwipe.isInitialized) tabSwipe.onTabUpdated(tab)
         if (tab !== current) {
@@ -3589,6 +3628,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     override fun onPageScroll(tab: Tab, scrollY: Float, byUser: Boolean) {
         // 3.3.0: a woken page put back where it was scrolled: its picture can go (TabSwipe).
         if (tab === current && ::tabSwipe.isInitialized) tabSwipe.onPageScrolled(tab)
+        // 3.3.1: and so can the start's cover.
+        if (tab === coverWaitsForPaint && coverAwaitingScroll && tab.pageY > 0f) startCoverOnScreen(tab)
         if (tab !== current || fullscreenTab != null) return
         if (byUser) lastUserScrollAt = SystemClock.uptimeMillis()
         pageTop?.scrolled(scrollY, gecko.height.toFloat(), byUser)
@@ -3915,6 +3956,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             // paint. Not for ever: a page that never paints gives the cover up after NEW_TAB_COVER_MAX_MS.
             coverWaitsForPaint = tab
             coverPaintSeen = false
+            coverIsStart = false
             // A page still loading must draw some of its content (its first frame is only the engine's
             // background); one that loaded behind, opened in the background, is there with its first frame.
             coverNeedsContent = tab.loading
@@ -3944,6 +3986,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         coverWaitsForLeaving = false
         coverWaitsForPaint = tab
         coverPaintSeen = false
+        coverIsStart = true
+        coverAwaitingScroll = false
         coverNeedsContent = true
         handler.removeCallbacks(coverPaintTimeout)
         coverLimitRunning = !TabManager.isRestoring(tab)
@@ -3960,6 +4004,18 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private var coverLimitRunning = false
 
     /**
+     * 3.3.1: the cover is the start's (its page waited for the ad blocker, under the tab's picture): it
+     * goes once the page has loaded and is back where it was scrolled, as a woken tab's picture does
+     * (TabSwipe). It went at the page's first paint: a page only half drawn showed (no styles yet, its
+     * pictures' descriptions), then the page.
+     */
+    private var coverIsStart = false
+
+    /** 3.3.1: the start's page has loaded at its top: a moment for the engine to scroll it back. */
+    private var coverAwaitingScroll = false
+    private val coverScrollWaited = Runnable { coverWaitsForPaint?.let { if (coverAwaitingScroll) startCoverOnScreen(it) } }
+
+    /**
      * 3.0.11: the waited-for tab's page drew something. The engine says so before the picture reaches
      * the screen (by over a second on a slow GPU), so, as the start-up screen does, the cover goes once
      * the page can be read back from the screen, or after START_PAGE_DRAW_MS whatever happens.
@@ -3967,8 +4023,43 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     private fun coverPagePainted(tab: Tab) {
         if (tab !== coverWaitsForPaint || coverPaintSeen) return
         coverPaintSeen = true
+        // 3.3.1: the start's cover waits for the page to have loaded (startCoverLetGo); its time limit runs.
+        if (coverIsStart) {
+            startCoverLetGo(tab)
+            return
+        }
         handler.removeCallbacks(coverPaintTimeout)
         handler.postDelayed(coverPaintTimeout, START_PAGE_DRAW_MS)
+        if (tab.session?.isOpen == true && gecko.session === tab.session) {
+            gecko.capturePixels().accept({ picture ->
+                picture?.recycle()
+                if (coverWaitsForPaint === tab) stopCoverWait()
+            }, { _ -> if (coverWaitsForPaint === tab) stopCoverWait() })
+        } else {
+            stopCoverWait()
+        }
+    }
+
+    /**
+     * 3.3.1: the start's page drew: its cover goes once the page has loaded and is back where it was
+     * scrolled (the engine does that just after loading; a page that was at its top gets a moment for
+     * it), and that is on the screen.
+     */
+    private fun startCoverLetGo(tab: Tab) {
+        if (tab !== coverWaitsForPaint || !coverIsStart || !coverPaintSeen || tab.loading || coverAwaitingScroll) return
+        if (tab.pageY > 0f) {
+            startCoverOnScreen(tab)
+            return
+        }
+        coverAwaitingScroll = true
+        handler.postDelayed(coverScrollWaited, START_SCROLL_WAIT_MS)
+    }
+
+    /** 3.3.1: the start's page is ready under its cover: the cover goes once that is on the screen. */
+    private fun startCoverOnScreen(tab: Tab) {
+        handler.removeCallbacks(coverScrollWaited)
+        if (tab !== coverWaitsForPaint) return
+        coverAwaitingScroll = false
         if (tab.session?.isOpen == true && gecko.session === tab.session) {
             gecko.capturePixels().accept({ picture ->
                 picture?.recycle()
@@ -3982,6 +4073,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     /** 3.0.11: the cover waits no more for the new tab's page: it fades, unless the tab left is still having its picture taken. */
     private fun stopCoverWait() {
         handler.removeCallbacks(coverPaintTimeout)
+        handler.removeCallbacks(coverScrollWaited)
+        coverAwaitingScroll = false
         if (coverWaitsForPaint == null) return
         coverWaitsForPaint = null
         coverLimitRunning = false
@@ -5068,6 +5161,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (!built) return super.dispatchTouchEvent(ev)
         // 3.3.0: a woken tab's picture waits for its page; a touch means the page is wanted now.
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) tabSwipe.onTouched()
+        // 3.3.1: as does the start's cover, once its page has drawn.
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && coverIsStart && coverPaintSeen && coverWaitsForPaint != null) {
+            L.d("The start's cover went for a touch")
+            stopCoverWait()
+        }
         // 3.2.1: under the lock's cover (AppLock) the bar's own swipes rest: every touch is the cover's.
         if (AppLock.covers(this)) return super.dispatchTouchEvent(ev)
         // An address bar swipe takes the rest of its gesture.
@@ -5517,6 +5615,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         /** 3.0.4: the group strip's height (dp). */
         private const val STRIP_DP = 40
 
+        /** 3.3.1: the longer side of the page in the small window (dp), see [keepPageWide]. */
+        private const val WINDOW_PAGE_DP = 720f
+
         /** 3.0.4: how long the bar's colours take to change (a website's colour coming or going). */
         private const val BAR_COLOUR_MS = 200L
 
@@ -5532,8 +5633,15 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         /** 3.0.13: Load now again after another message took its place, if the page still waits. */
         private const val LOAD_NOW_AGAIN_MS = 4000L
 
-        /** 3.0.5: how long a start's page cover waits for a page that is loading before it lets go of it. */
-        private const val START_PAGE_LIMIT_MS = 12_000L
+        /**
+         * 3.0.5: how long a start's page cover waits for a page that is loading before it lets go of it.
+         * 3.3.1: 15 s (12 before), as a woken tab's picture: the cover now waits for the page to have
+         * loaded, not only drawn (a touch shows the page at once).
+         */
+        private const val START_PAGE_LIMIT_MS = 15_000L
+
+        /** 3.3.1: how long a start's page that loaded at its top is given to be scrolled back to where it was. */
+        private const val START_SCROLL_WAIT_MS = 300L
 
         /** 3.0.5: the longest a cover waits for a painted page to reach the screen (see coverPagePainted). */
         private const val START_PAGE_DRAW_MS = 1500L

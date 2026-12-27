@@ -11,6 +11,22 @@ class PageZoomTest {
     private val card = PageZoom.Spot(40f, 369f, 336f, 717f, cornerTop = 24f, cornerBottom = 40f)
 
     @Test
+    fun aNewTabsPictureIsItsCardOnArrivalAndOnLeaving() {
+        // Coming: the page's picture alone at first, the card's look (its logo) on arrival.
+        assertEquals(0f, PageZoom.markShare(0f, 0f, coming = true), 0f)
+        assertEquals(0f, PageZoom.markShare(0f, PageZoom.MARK_FROM, coming = true), 0f)
+        assertEquals(1f, PageZoom.markShare(0f, 1f, coming = true), 0f)
+        // Leaving: the card at first, the page's picture alone well before it fills the page.
+        assertEquals(1f, PageZoom.markShare(1f, 0f, coming = false), 0f)
+        assertEquals(0f, PageZoom.markShare(1f, PageZoom.MARK_UNTIL, coming = false), 0f)
+        assertEquals(0f, PageZoom.markShare(1f, 1f, coming = false), 0f)
+        // Turned back half way: on from where it was, no jump.
+        assertEquals(0.5f, PageZoom.markShare(0.5f, 0f, coming = false), 0f)
+        assertEquals(0.5f, PageZoom.markShare(0.5f, 0f, coming = true), 0f)
+        assertEquals(1f, PageZoom.markShare(0.5f, 1f, coming = true), 0f)
+    }
+
+    @Test
     fun itStartsOnThePageAndEndsInItsCard() {
         assertEquals(page, PageZoom.between(page, card, 0f))
         assertEquals(card, PageZoom.between(page, card, 1f))

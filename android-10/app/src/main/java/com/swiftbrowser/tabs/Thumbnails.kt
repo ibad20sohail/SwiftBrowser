@@ -53,6 +53,21 @@ object Thumbnails {
     fun cached(tab: Tab): Bitmap? = cache.get(tab.id)
 
     /**
+     * 3.3.1: the colour the page goes on in under [picture] (a tab's picture is the top of its page,
+     * the shape of a card): the one most of its bottom row has (PageZoom.bandColour), [fallback] for
+     * a picture that can't be read.
+     */
+    fun bandColour(picture: Bitmap, fallback: Int): Int {
+        if (picture.isRecycled || picture.width <= 0 || picture.height <= 0) return fallback
+        val y = picture.height - 1
+        val row = IntArray(BAND_SAMPLES) { i -> picture.getPixel(((i + 0.5f) * picture.width / BAND_SAMPLES).toInt().coerceIn(0, picture.width - 1), y) }
+        return com.swiftbrowser.ui.PageZoom.bandColour(row, fallback)
+    }
+
+    /** 3.3.1: how many pixels of a picture's bottom row tell its colour ([bandColour]). */
+    private const val BAND_SAMPLES = 24
+
+    /**
      * Swift went out of sight or Android is short of memory (2.6): the pictures leave memory and load
      * again from disk when the tab switcher shows them. Incognito tabs' pictures are only in memory,
      * so they stay, as does the current tab's (the tab switcher opens from it).

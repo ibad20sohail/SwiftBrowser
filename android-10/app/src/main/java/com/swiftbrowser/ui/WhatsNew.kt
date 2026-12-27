@@ -24,6 +24,11 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.3.1 (versionCode 47).
+        Item(R.drawable.ic_fullscreen, "YouTube in the small window", "YouTube keeps playing in the small window when you leave Swift. Its picture no longer freezes.", version = 47),
+        Item(R.drawable.ic_tab, "No more flashes", "Opening and leaving the tab grid, opening a new tab from it and starting Swift on a website no longer flash. The page shows in place, already drawn.", version = 47),
+        Item(R.drawable.ic_speed, "Faster pages", "Pages can look up and connect to what they need ahead of time again (not with Data saver), Back is instant for more pages, and sites that work like apps open sooner the next time.", version = 47),
+        Item(R.drawable.ic_download, "Clearer notifications", "With several downloads, the notification shows the one that is downloading and how many are waiting. Notifications show Swift's new logo.", version = 47),
         // 3.3.0 (versionCode 46).
         Item(R.drawable.ic_vpn, "VPN in the menu", "Turn the VPN on or off from the ⋮ menu too. It always shows the same as the button on the new tab page.", version = 46),
         Item(R.drawable.ic_history, "Stay signed in", "Deleting the last hour, day or week deletes only the cookies sites set in that time, as Chrome does, so you stay signed in to Gmail and other sites you signed in to before.", version = 46),

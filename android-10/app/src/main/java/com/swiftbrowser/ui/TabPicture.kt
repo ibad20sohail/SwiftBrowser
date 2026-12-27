@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.widget.ImageView
 
@@ -48,6 +49,39 @@ class TabPicture @JvmOverloads constructor(context: Context, attrs: AttributeSet
             field = value
             invalidate()
         }
+
+    /**
+     * 3.3.1: a new tab's card as the tab grid shows it ([cardMark]): its mark (the logo) in the middle
+     * on its colour, drawn over the picture as much as [markShare] says (0: not at all, 1: only the
+     * card). The picture moving between the new tab page and its card turns into the card on its way,
+     * so nothing changes as it arrives: it showed the page's picture, then the logo, as it landed.
+     */
+    private var mark: Drawable? = null
+    private var markFill = 0
+    private var markSize = 0
+    private var markAlpha = 255
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** 3.3.1: it has a card to turn into ([cardMark]). */
+    val hasMark: Boolean get() = mark != null
+
+    var markShare = 0f
+        set(value) {
+            val v = value.coerceIn(0f, 1f)
+            if (field == v) return
+            field = v
+            invalidate()
+        }
+
+    /** 3.3.1: the card it turns into: [drawable] [sizePx] big (and [alpha] see-through) in the middle, on [colour]; null for none. */
+    fun cardMark(drawable: Drawable?, colour: Int = 0, sizePx: Int = 0, alpha: Int = 255) {
+        mark = drawable
+        markFill = colour
+        markSize = sizePx
+        markAlpha = alpha
+        markShare = 0f
+        invalidate()
+    }
 
     init {
         // For a mark that isn't a picture: in the middle, at its own size.
@@ -103,12 +137,19 @@ class TabPicture @JvmOverloads constructor(context: Context, attrs: AttributeSet
 
     override fun onDraw(canvas: Canvas) {
         if (box.isEmpty) return
-        if (fill != 0) {
-            fillPaint.color = fill
-            canvas.drawPath(shape, fillPaint)
-        }
+        val share = if (mark != null) markShare else 0f
+        // Only the card: the picture is all under it.
+        if (share < 1f) drawPicture(canvas)
+        if (share > 0f) drawMark(canvas, share)
+    }
+
+    private fun drawPicture(canvas: Canvas) {
         val picture = (drawable as? BitmapDrawable)?.bitmap
         if (picture == null || picture.isRecycled || picture.width <= 0 || picture.height <= 0) {
+            if (fill != 0) {
+                fillPaint.color = fill
+                canvas.drawPath(shape, fillPaint)
+            }
             shader = null
             shaderOf = null
             super.onDraw(canvas)
@@ -129,6 +170,21 @@ class TabPicture @JvmOverloads constructor(context: Context, attrs: AttributeSet
         // A little dimmer in the dark look (SoftPictures sets it, as on any ImageView).
         picturePaint.alpha = imageAlpha
         val reach = box.top + picture.height * scale
+        // 3.3.1: the colour only where the picture doesn't reach (across, the picture's sides go on as
+        // its edge does): under the picture it showed through as the picture faded (this view fades
+        // as it is, without a picture of itself), a veil of that colour over the page. A dimmed
+        // picture still lies on it, which it is dimmed towards.
+        if (fill != 0 && (imageAlpha != 255 || reach < box.bottom)) {
+            fillPaint.color = fill
+            if (imageAlpha != 255) {
+                canvas.drawPath(shape, fillPaint)
+            } else {
+                val saved = canvas.save()
+                canvas.clipRect(box.left, reach, box.right, box.bottom)
+                canvas.drawPath(shape, fillPaint)
+                canvas.restoreToCount(saved)
+            }
+        }
         if (reach < box.bottom) {
             // The picture ends before its box does: its last row isn't smeared down the rest of it.
             val saved = canvas.save()
@@ -140,6 +196,28 @@ class TabPicture @JvmOverloads constructor(context: Context, attrs: AttributeSet
         }
     }
 
-    // A flat shape: fading it needs no picture of itself first (a slow graphics chip).
+    /** 3.3.1: the card's colour and its mark over what is drawn, [share] of the way (see [mark]). */
+    private fun drawMark(canvas: Canvas, share: Float) {
+        markPaint.color = markFill
+        markPaint.alpha = (android.graphics.Color.alpha(markFill) * share).toInt()
+        canvas.drawPath(shape, markPaint)
+        val d = mark ?: return
+        if (markSize <= 0) return
+        val w = d.intrinsicWidth.takeIf { it > 0 } ?: markSize
+        val h = d.intrinsicHeight.takeIf { it > 0 } ?: markSize
+        // Fit into a square of its size, as the card's own (an ImageView fitting it in the middle).
+        val s = markSize / maxOf(w, h).toFloat()
+        val halfW = w * s / 2f
+        val halfH = h * s / 2f
+        val cx = box.centerX()
+        val cy = box.centerY()
+        d.setBounds((cx - halfW).toInt(), (cy - halfH).toInt(), (cx + halfW).toInt(), (cy + halfH).toInt())
+        d.alpha = (markAlpha * share).toInt()
+        d.draw(canvas)
+    }
+
+    // A flat shape: fading it needs no picture of itself first (a slow graphics chip). 3.3.1: so its
+    // colour isn't drawn under its picture; while it turns into a card the two overlap, but it doesn't
+    // fade then, and once it is only the card it is put away at once, not faded (TabSwitcherView).
     override fun hasOverlappingRendering() = false
 }

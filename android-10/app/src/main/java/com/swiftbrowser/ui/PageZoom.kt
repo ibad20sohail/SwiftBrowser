@@ -99,6 +99,24 @@ object PageZoom {
         return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d
     }
 
+    /** 3.3.1: how far along the way a new tab's picture starts turning into its card (coming). */
+    const val MARK_FROM = 0.35f
+
+    /** 3.3.1: how far along the way a new tab's card has turned into its picture (leaving). */
+    const val MARK_UNTIL = 0.65f
+
+    /**
+     * 3.3.1: how much a new tab's moving picture is its card (its logo on its colour) at [way] (0 to 1,
+     * eased): turning into the card over the last part of the way in ([coming]), out of it over the
+     * first part of the way out, from [from] (where an earlier movement left it).
+     */
+    fun markShare(from: Float, way: Float, coming: Boolean): Float =
+        if (coming) {
+            from + (1f - from) * ((way - MARK_FROM) / (1f - MARK_FROM)).coerceIn(0f, 1f)
+        } else {
+            from * (1f - (way / MARK_UNTIL).coerceIn(0f, 1f))
+        }
+
     /** How close two colours count as one in [bandColour]: a saved picture's colours vary a little. */
     private const val SAME_WITHIN = 10
 

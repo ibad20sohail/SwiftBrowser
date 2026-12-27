@@ -34,6 +34,17 @@ object PhoneSize {
     }
 
     /**
+     * 3.3.1: how many pages the engine keeps ready for an instant Back: one on a 2 GB phone, as
+     * before, three on a 3 or 4 GB phone and five with more. The engine lets them go by itself when
+     * memory runs low.
+     */
+    fun backPages(totalMemory: Long): Int = when {
+        totalMemory <= BIG_MEMORY -> 1
+        totalMemory <= MID_MEMORY -> 3
+        else -> 5
+    }
+
+    /**
      * 3.2.1: how many engine processes share the web pages: one on a 2 GB phone, as before (each
      * costs 60-100 MB), and two on a phone with more, as Firefox has: a heavy page then holds up
      * only the tabs in its own process, and losing a process loses only those.

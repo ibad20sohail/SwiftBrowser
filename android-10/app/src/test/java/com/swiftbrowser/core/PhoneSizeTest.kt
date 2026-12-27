@@ -25,6 +25,13 @@ class PhoneSizeTest {
     }
 
     @Test
+    fun biggerPhonesKeepMorePagesForBack() {
+        assertEquals(1, PhoneSize.backPages(1_900_000_000L))
+        assertEquals(3, PhoneSize.backPages(3_733_000_000L))
+        assertEquals(5, PhoneSize.backPages(7_600_000_000L))
+    }
+
+    @Test
     fun theMotoE4KeepsItsPictureMemory() {
         // 2 GB (Android says about 1.9 GB) and 720 × 1280, or less when the navigation bar is left out.
         assertEquals(48 * 1024, PhoneSize.pictureMemoryKb(1_900_000_000L, 720L * 1280))

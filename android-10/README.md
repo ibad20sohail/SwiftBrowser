@@ -10,11 +10,11 @@ phone is.
 
 ## Download
 
-Swift 3.3.0 for Android 10 and newer comes in two files:
+Swift 3.3.1 for Android 10 and newer comes in two files:
 
-- **[Swift-Android10-64bit-3.3.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.3.0-android10/Swift-Android10-64bit-3.3.0.apk)**
+- **[Swift-Android10-64bit-3.3.1.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.3.1-android10/Swift-Android10-64bit-3.3.1.apk)**
   (64-bit ARM, about 209 MB): for almost every Android 10 phone.
-- **[Swift-Android10-3.3.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.3.0-android10/Swift-Android10-3.3.0.apk)**
+- **[Swift-Android10-3.3.1.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.3.1-android10/Swift-Android10-3.3.1.apk)**
   (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
 
 Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift
@@ -135,7 +135,7 @@ updates itself (Settings → About Swift → Check for updates) with the release
 - **Sleep timer**: stops after 15 to 90 minutes or at the end of the video, fading the sound out.
 - Playback speed from 0.5x to 3x, remembered for each site. Sites get H.264 video, which the phone's hardware can play.
 - **Picture-in-picture**: leave Swift while a video with sound plays and it carries on in a small
-  window, filling it, with Pause and Play; closing the window pauses it.
+  window, filling it, with Pause and Play; closing the window pauses it. YouTube plays on there too.
 
 ### Downloads and torrents
 
@@ -224,7 +224,8 @@ VPN. Only Swift's traffic goes through it; other apps keep their own connection.
   touch them, and text shows at once while a site's font loads).
 - **Battery saver**: below a level you choose, or with your phone's battery saver, Swift uses Lite
   mode Medium or higher, keeps only the open tab loaded and loads no pictures on mobile data.
-- **Data saver**: on mobile data, pages load without pictures. **Data used** shows each day.
+- **Data saver**: on mobile data, pages load without pictures and nothing is fetched ahead of time.
+  **Data used** shows each day.
 - **Keep Swift running** (Settings → Speed, data & battery → Battery): asks Android to leave Swift
   running in the background so downloads and music carry on, and on Xiaomi, Redmi and POCO phones
   opens Autostart and the app's battery saver too.

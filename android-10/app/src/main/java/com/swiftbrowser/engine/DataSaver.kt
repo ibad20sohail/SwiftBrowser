@@ -167,6 +167,7 @@ object DataSaver {
 
     /** The setting or the network changed. */
     fun apply() {
+        applyAhead()
         val block = active && allowedSite == null
         if (applied == block) return
         applied = block
@@ -175,6 +176,43 @@ object DataSaver {
         )
         L.d("Data saver: images ${if (block) "off" else "on"}")
         listener?.invoke(block)
+    }
+
+    /**
+     * 3.3.1: whether the engine looks up the addresses of a page's links ahead (on secure pages too,
+     * as Chrome does: only the names are looked up, no site is asked for anything) and fetches the
+     * next page a page asks for ahead (rel=prefetch): not while data is saved. Null until set.
+     *
+     * uBlock Origin's "Disable pre-fetching" (on in uBO until 3.3.1, its bridge turns it off now) held
+     * all of that off for the whole engine, connections opened ahead too (Preconnect): none was ever
+     * made. As uBO lets go of it, the engine gets back what it had before uBO took it over (what
+     * Swift set for a 2 GB phone), so this is set again once uBO is ready ([refreshAhead]).
+     */
+    private var aheadApplied: Boolean? = null
+
+    /** 3.3.1: [applyAhead] again, whatever was set last (uBO may have put back older values). */
+    fun refreshAhead() {
+        aheadApplied = null
+        applyAhead()
+    }
+
+    private fun applyAhead() {
+        val ahead = !active
+        if (aheadApplied == ahead) return
+        aheadApplied = ahead
+        val user = GeckoPreferenceController.PREF_BRANCH_USER
+        GeckoPreferenceController.setGeckoPrefs(
+            listOf(
+                SetGeckoPreference.setBoolPref("network.dns.disablePrefetch", !ahead, user),
+                SetGeckoPreference.setBoolPref("network.dns.disablePrefetchFromHTTPS", !ahead, user),
+                SetGeckoPreference.setBoolPref("dom.prefetch_dns_for_anchor_https_document", ahead, user),
+                SetGeckoPreference.setBoolPref("network.prefetch-next", ahead, user),
+            ),
+        ).accept({ result ->
+            val failed = result?.filterValues { !it }?.keys.orEmpty()
+            if (failed.isNotEmpty()) L.w("Engine prefs not set: $failed")
+        }, { e -> L.w("Engine prefs failed", e) })
+        L.d("Looking ahead: ${if (ahead) "on" else "off (data saver)"}")
     }
 }
 

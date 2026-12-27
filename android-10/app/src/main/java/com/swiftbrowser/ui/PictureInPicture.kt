@@ -440,6 +440,7 @@ object PictureInPicture {
         if (tab == null) return
         // Before the window has come, the screen is about to shrink into it with the video showing.
         a.showPageOnly(tab, true, shrinking = !inPip)
+        a.keepPageWide(true)
         // A page in full screen itself fills the window as it is.
         if (!pinned && !tab.fullscreen) {
             pinned = true
@@ -452,6 +453,7 @@ object PictureInPicture {
         shown = null
         if (pinned) Helper.setPip(tab, false)
         pinned = false
+        a?.keepPageWide(false)
         a?.showPageOnly(tab, false)
     }
 

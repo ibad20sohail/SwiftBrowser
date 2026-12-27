@@ -35,8 +35,9 @@ object Engine {
      * uBO keeps its upstream version number, so GeckoView would otherwise keep the previously
      * installed copy. 12: Swift for Android 10, without the URLhaus list and the pages Swift never shows.
      * 13: 3.2.5, the bridge's "ready" says when uBO's page started and how long its start took.
+     * 14: 3.3.1, uBO's "Disable pre-fetching" off (DataSaver.applyAhead says why).
      */
-    private const val UBO_BRIDGE_REV = 13
+    private const val UBO_BRIDGE_REV = 14
 
     private const val BRANCH = GeckoPreferenceController.PREF_BRANCH_USER
 
@@ -171,18 +172,27 @@ object Engine {
      */
     private fun applyPerformancePrefs(prefs: Prefs) {
         val list = listOf<SetGeckoPreference<*>>(
-            // Keep one previous page ready for an instant Back; each kept page holds its memory.
-            SetGeckoPreference.setIntPref("browser.sessionhistory.max_total_viewers", 1, BRANCH),
+            // Keep previous pages ready for an instant Back; each kept page holds its memory. 3.3.1: one
+            // on a 2 GB phone, as before, more on bigger phones (PhoneSize.backPages); the engine lets
+            // them go by itself when memory runs low.
+            SetGeckoPreference.setIntPref(
+                "browser.sessionhistory.max_total_viewers",
+                com.swiftbrowser.core.PhoneSize.backPages(com.swiftbrowser.core.PhoneSize.totalMemory(app)),
+                BRANCH,
+            ),
             // Decoded images held in memory per process: 48 MB is plenty for a 720p screen. 3.0.6: more
             // on sharper screens (PhoneSize), where 48 MB left pictures of big sites empty.
             SetGeckoPreference.setIntPref("image.mem.surfacecache.max_size_kb", pictureMemoryKb(), BRANCH),
-            // No guessing and prefetching of pages that may never be opened.
+            // No guessing of pages that may never be opened. 3.3.1: looking up the addresses of a page's
+            // links ahead, and fetching the next page a page asks for, follow Data saver
+            // (DataSaver.applyAhead): on, unless data is being saved.
             SetGeckoPreference.setBoolPref("network.predictor.enabled", false, BRANCH),
-            SetGeckoPreference.setBoolPref("network.prefetch-next", false, BRANCH),
-            SetGeckoPreference.setBoolPref("network.dns.disablePrefetch", true, BRANCH),
             SetGeckoPreference.setBoolPref("dom.ipc.processPrelaunch.enabled", false, BRANCH),
-            // Background workers of sites (mostly push-notification spam on these sites).
-            SetGeckoPreference.setBoolPref("dom.serviceWorkers.enabled", false, BRANCH),
+            // Background workers of sites. 3.3.1: on again (they were off as push-notification spam on a
+            // 2 GB phone): sites that work like apps keep their files in them and open sooner the next
+            // time, and some sites need them to work at all. They get no push messages: Swift takes
+            // none (it has no web push), so they can't send notifications on their own.
+            SetGeckoPreference.setBoolPref("dom.serviceWorkers.enabled", true, BRANCH),
             // Firefox's own tracker and Safe Browsing lists: uBlock Origin covers them. This stops
             // their downloads (over 10 MB, refreshed every hour).
             SetGeckoPreference.setBoolPref("browser.safebrowsing.update.enabled", false, BRANCH),

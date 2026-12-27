@@ -48,4 +48,18 @@ class DownloadGoingOnTest {
         assertFalse(DownloadRules.looksLikePage("%PDF-1.7".toByteArray()))
         assertFalse(DownloadRules.looksLikePage(ByteArray(0)))
     }
+
+    @Test
+    fun theNotificationShowsWhatDownloads() {
+        val order = listOf(
+            DownloadRules.shownOrder(Downloads.QUEUED, waiting = true),
+            DownloadRules.shownOrder(Downloads.QUEUED, waiting = false),
+            DownloadRules.shownOrder(Downloads.RUNNING, waiting = false),
+            DownloadRules.shownOrder(Downloads.CONVERTING, waiting = false),
+        )
+        assertEquals(listOf(3, 2, 0, 1), order)
+        assertEquals("Downloading 1 file · 2 waiting", DownloadRules.notificationTitle(1, 3))
+        assertEquals("Downloading 2 files", DownloadRules.notificationTitle(2, 2))
+        assertEquals("3 downloads waiting", DownloadRules.notificationTitle(0, 3))
+    }
 }

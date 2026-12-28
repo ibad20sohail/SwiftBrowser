@@ -26,7 +26,9 @@ object SelfCheck {
             val freed = deleteOldTemp(ctx, now)
             val newsGone = !prefs.newsEnabled && com.swiftbrowser.news.News.deleteKept(ctx)
             val usage = Storage.measure(ctx)
-            val data = (usage.total - usage.app - usage.kept).coerceAtLeast(0L)
+            // 3.4.0: nor the pages the user saved to read offline.
+            val saved = com.swiftbrowser.offline.SavedPages.all().sumOf { it.size }
+            val data = (usage.total - usage.app - usage.kept - saved).coerceAtLeast(0L)
             val grew = SelfCheckRules.growth(prefs.selfCheckBytes, data)
             prefs.selfCheckBytes = data
             if (grew > 0L) prefs.selfCheckGrew = grew

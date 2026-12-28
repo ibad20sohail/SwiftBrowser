@@ -24,6 +24,10 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.4.0 (versionCode 48).
+        Item(R.drawable.ic_offline, "Read pages offline", "⋮ → More tools → Save offline keeps the page itself, with its pictures. Find your pages in Downloads → Saved pages; Swift never deletes them by itself. Save as PDF is its own row now.", version = 48),
+        Item(R.drawable.ic_wifi, "No internet?", "When a page can't load and you have a copy, the offline page opens it with one tap. There's a small game to pass the time too.", version = 48),
+        Item(R.drawable.ic_news, "Save pages ahead", "Swift can save your home page's sites and the top news on Wi-Fi, to read later without a connection. Turn it on in Settings → Speed, data & battery. Each page is deleted after 7 days.", version = 48),
         // 3.3.1 (versionCode 47).
         Item(R.drawable.ic_fullscreen, "YouTube in the small window", "YouTube keeps playing in the small window when you leave Swift. Its picture no longer freezes.", version = 47),
         Item(R.drawable.ic_tab, "No more flashes", "Opening and leaving the tab grid, opening a new tab from it and starting Swift on a website no longer flash. The page shows in place, already drawn.", version = 47),

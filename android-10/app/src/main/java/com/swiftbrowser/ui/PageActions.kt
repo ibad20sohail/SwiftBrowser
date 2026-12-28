@@ -91,8 +91,39 @@ object PageActions {
 
     // ------------------------------------------------------------------ save for offline
 
-    /** Saves the page as a PDF in Downloads, to read without internet. */
+    /**
+     * 3.4.0: "Save offline": the page itself, with its pictures, in Swift's list of saved pages (it was
+     * a PDF: that is [savePdf]). An incognito tab's page is only ever saved as a PDF: the list would
+     * remember it.
+     */
     fun savePage(a: MainActivity, tab: Tab) {
+        if (tab.incognito) return savePdf(a, tab)
+        if (tab.session == null || !UrlUtils.isHttp(tab.url)) {
+            a.snack("This page can't be saved")
+            return
+        }
+        // A page the helper isn't in (a PDF on a site) is saved as before.
+        val page = com.swiftbrowser.media.Helper.topFrame(tab) ?: return savePdf(a, tab)
+        if (com.swiftbrowser.offline.PageSaver.saving(page)) {
+            a.snack("This page is being saved")
+            return
+        }
+        a.snack("Saving page…")
+        com.swiftbrowser.offline.PageSaver.save(page, tab.profileId, ahead = false, asked = null) { saved, problem ->
+            if (a.isFinishing || a.isDestroyed) return@save
+            when {
+                saved != null -> a.snack(
+                    if (saved.missing * 3 > saved.pictures) "Saved for offline reading, but some pictures couldn't be loaded" else "Saved for offline reading",
+                    "Open",
+                ) { com.swiftbrowser.tabs.TabManager.newTab(com.swiftbrowser.offline.SavedPages.fileUrl(saved.page), incognito = false) }
+                problem == com.swiftbrowser.offline.PageSaver.Problem.SPACE -> a.snack("There isn't enough space on your phone to save this page")
+                else -> a.snack("Couldn't save this page")
+            }
+        }
+    }
+
+    /** Saves the page as a PDF in Downloads. */
+    fun savePdf(a: MainActivity, tab: Tab) {
         val session = tab.session
         if (session == null || !UrlUtils.isHttp(tab.url)) {
             a.snack("This page can't be saved")
@@ -112,10 +143,10 @@ object PageActions {
                 }, incognito = tab.incognito) { item ->
                     when {
                         item == null -> a.snack("Couldn't save this page")
-                        tab.incognito -> a.snack("Saved for offline reading", "Open") {
+                        tab.incognito -> a.snack("Saved as a PDF in Downloads", "Open") {
                             com.swiftbrowser.tabs.TabManager.newTab(android.net.Uri.fromFile(File(item.filePath)).toString(), incognito = true)
                         }
-                        else -> a.snack("Saved for offline reading", "Open") { a.openFileInTab(item.filePath) }
+                        else -> a.snack("Saved as a PDF in Downloads", "Open") { a.openFileInTab(item.filePath) }
                     }
                 }
             }, { _ -> a.snack("Couldn't save this page") })

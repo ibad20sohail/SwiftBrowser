@@ -1090,6 +1090,9 @@ class DownloadsActivity : ListActivity() {
     /** All, Videos, Torrents or Files. */
     private object Filters
 
+    /** 3.4.0: the pages saved to read offline, a screen of their own; [text]: how many, and their size. */
+    private class SavedLink(val text: String)
+
     /** 3.2.1: a heading over a day's downloads ("Just now", "Today", "5 Dec 2026"). */
     private class Heading(val text: String)
 
@@ -1152,6 +1155,7 @@ class DownloadsActivity : ListActivity() {
     override fun onStart() {
         super.onStart()
         Downloads.addListener(listener)
+        com.swiftbrowser.offline.SavedPages.listeners += listener
         // The download folder may have been changed in Settings meanwhile.
         measureStorage()
         refresh()
@@ -1399,6 +1403,7 @@ class DownloadsActivity : ListActivity() {
 
     override fun onStop() {
         Downloads.removeListener(listener)
+        com.swiftbrowser.offline.SavedPages.listeners -= listener
         super.onStop()
     }
 
@@ -1418,6 +1423,7 @@ class DownloadsActivity : ListActivity() {
         is Downloads.Item -> "d${row.id}"
         is Heading -> "h${row.text}"
         is Usage -> "u"
+        is SavedLink -> "s"
         MagnetOffer -> "m"
         else -> "f"
     }
@@ -1425,6 +1431,7 @@ class DownloadsActivity : ListActivity() {
     private fun drawnOf(row: Any): String = when (row) {
         is Downloads.Item -> "${row.status}|${row.fileName}|$query"
         MagnetOffer -> magnetName
+        is SavedLink -> row.text
         // The filter chosen: the chips show it (it can change without a tap: a torrent added).
         Filters -> filter.toString()
         else -> ""
@@ -1445,6 +1452,7 @@ class DownloadsActivity : ListActivity() {
         if (!bar.searching) {
             rows += Usage(DownloadSections.usage(all.sumOf { it.done.coerceAtLeast(0L) }, storageTotal, UrlUtils::formatBytes))
             if (magnetOffered) rows += MagnetOffer
+            savedLink()?.let { rows += it }
             if (DownloadSections.filtersShow(kinds(all), filter != 0)) rows += Filters
         }
         val now = System.currentTimeMillis()
@@ -1463,6 +1471,13 @@ class DownloadsActivity : ListActivity() {
             rows += d
         }
         return rows
+    }
+
+    /** 3.4.0: the line that opens Saved pages, once there are any. */
+    private fun savedLink(): SavedLink? {
+        val pages = com.swiftbrowser.offline.SavedPages.of(Profiles.currentId)
+        if (pages.isEmpty()) return null
+        return SavedLink("${if (pages.size == 1) "1 page" else "${pages.size} pages"} · ${UrlUtils.formatBytes(pages.sumOf { it.size })}")
     }
 
     /** On its way, waiting or paused: not finished, and not given up. */
@@ -1567,6 +1582,7 @@ class DownloadsActivity : ListActivity() {
             is Downloads.Item -> FILE
             is Heading -> HEADING
             is Usage -> USAGE
+            is SavedLink -> SAVED
             MagnetOffer -> MAGNET
             else -> FILTERS_ROW
         }
@@ -1584,6 +1600,7 @@ class DownloadsActivity : ListActivity() {
                         addView(ListRows.space(ctx, ListRows.AFTER_NOTE))
                     }, text)
                 }
+                SAVED -> FileRow(ctx)
                 MAGNET -> magnetCard()
                 // 3.0.5: at the one side margin, lined up with the rows.
                 else -> PlainRow(Palette.paint(Sheets.chipRow(ctx, FILTER_NAMES, filter, sideDp = Ui.MARGIN) { i -> pickFilter(i) }).apply {
@@ -1607,10 +1624,25 @@ class DownloadsActivity : ListActivity() {
                 is Downloads.Item -> bindFile(holder as FileRow, row)
                 is Heading -> (holder as PlainRow).text?.text = row.text
                 is Usage -> (holder as PlainRow).text?.text = row.text
+                is SavedLink -> bindSaved(holder as FileRow, row)
                 MagnetOffer -> (holder as PlainRow).text?.text = magnetName
                 // The chips show the filter chosen (it can change without a tap).
                 else -> (((holder.itemView as? ViewGroup)?.getChildAt(0) as? ViewGroup)?.getChildAt(filter) as? Chip)?.let { if (!it.isChecked) it.isChecked = true }
             }
+        }
+
+        /** 3.4.0: "Saved pages", in the shape of a download's row. */
+        private fun bindSaved(h: FileRow, row: SavedLink) {
+            h.boundId = -1L
+            h.showKind(R.drawable.ic_offline)
+            h.name.text = "Saved pages"
+            h.placeStatus(barShows = false)
+            h.status.text = row.text
+            h.status.setTextColor(Ui.textSecondary(this@DownloadsActivity))
+            h.action.visibility = View.GONE
+            h.more.visibility = View.GONE
+            h.itemView.setOnLongClickListener(null)
+            h.itemView.setOnClickListener { startActivity(Intent(this@DownloadsActivity, SavedPagesActivity::class.java)) }
         }
 
         /** The bar and the status line, all a running download's progress changes. */
@@ -1912,6 +1944,7 @@ class DownloadsActivity : ListActivity() {
         private const val USAGE = 2
         private const val MAGNET = 3
         private const val FILTERS_ROW = 4
+        private const val SAVED = 5
 
         /** A row told only that its download moved on: just its bar and status are drawn again. */
         private const val PAYLOAD_TICK = "tick"

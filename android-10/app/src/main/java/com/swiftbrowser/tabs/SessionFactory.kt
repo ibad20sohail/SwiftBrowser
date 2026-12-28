@@ -16,6 +16,7 @@ import com.swiftbrowser.engine.NotificationRules
 import com.swiftbrowser.engine.SiteNotifications
 import com.swiftbrowser.media.Helper
 import com.swiftbrowser.media.Playback
+import com.swiftbrowser.offline.SavedPages
 import com.swiftbrowser.ui.ErrorPage
 import com.swiftbrowser.ui.Prompts
 import org.mozilla.geckoview.AllowOrDeny
@@ -192,6 +193,10 @@ class TabDelegates(private val tab: Tab) :
 
     override fun onLoadRequest(session: GeckoSession, request: LoadRequest): GeckoResult<AllowOrDeny>? {
         val url = request.uri
+        if (url.startsWith(ErrorPage.ASK)) {
+            onAsked(url)
+            return GeckoResult.deny()
+        }
         if (!UrlUtils.isWebScheme(url)) {
             // intent://, market://, tel:, whatsapp: ... Ask first; silent attempts are ad tricks.
             // 3.2.5: at every level (NavPolicy.mayAskForApp), and one question at a time.
@@ -301,7 +306,35 @@ class TabDelegates(private val tab: Tab) :
         // Failed while pages were paused for the VPN (Engine.setNetworkBlocked): loads once it's connected.
         tab.waitingForConnection = ErrorPage.waitsForConnection(error.code, com.swiftbrowser.engine.DataSaver.online) ||
             (com.swiftbrowser.engine.Engine.networkBlocked && error.category == WebRequestError.ERROR_CATEGORY_PROXY)
-        return GeckoResult.fromValue(ErrorPage.create(uri, error))
+        return GeckoResult.fromValue(ErrorPage.create(uri, error, offlineOffer(uri)))
+    }
+
+    /** 3.4.0: what the error page may offer of the pages saved for offline (nothing of them in an incognito tab). */
+    private fun offlineOffer(uri: String?): ErrorPage.Offline {
+        val best = SwiftApp.prefs.gameBest
+        if (tab.incognito) return ErrorPage.Offline(null, false, best)
+        val app = SwiftApp.instance
+        val copy = SavedPages.find(tab.profileId, uri)
+        val from = if (app == null || copy == null) null else com.swiftbrowser.ui.ShortDates(app).let {
+            if (it.dayKind(copy.time) == com.swiftbrowser.ui.ShortDates.TODAY) "today at ${it.time(copy.time)}" else "on ${it.text(copy.time)}"
+        }
+        return ErrorPage.Offline(from, SavedPages.of(tab.profileId).isNotEmpty(), best)
+    }
+
+    /**
+     * 3.4.0: a button of Swift's own error page (ErrorPage.ASK). Only while the tab's page is one that
+     * didn't load: nothing a website asks for.
+     */
+    private fun onAsked(url: String) {
+        val failed = failedUrl ?: return
+        if (failed != tab.url && UrlUtils.stripFragment(failed) != UrlUtils.stripFragment(tab.url)) return
+        when {
+            url == ErrorPage.ASK_COPY -> if (!tab.incognito) SavedPages.find(tab.profileId, failed)?.let { TabManager.load(tab, SavedPages.fileUrl(it)) }
+            url == ErrorPage.ASK_LIST -> if (!tab.incognito) ui?.activity?.let { it.startActivity(android.content.Intent(it, com.swiftbrowser.ui.SavedPagesActivity::class.java)) }
+            url.startsWith(ErrorPage.ASK_BEST) -> url.removePrefix(ErrorPage.ASK_BEST).toIntOrNull()?.takeIf { it in 1..9999 }?.let {
+                if (it > SwiftApp.prefs.gameBest) SwiftApp.prefs.gameBest = it
+            }
+        }
     }
 
     // ------------------------------------------------------------------ progress
@@ -321,6 +354,10 @@ class TabDelegates(private val tab: Tab) :
     }
 
     override fun onPageStart(session: GeckoSession, url: String) {
+        // 3.4.0: a button of the error page (see onAsked), not a page: Gecko says it starts all the same.
+        if (url.startsWith(ErrorPage.ASK)) return
+        // 3.4.0: a new load: an error page before it has no say any more (see onAsked).
+        failedUrl = null
         pageStartedAt = android.os.SystemClock.elapsedRealtime()
         pageSite = logSite(url)
         if (UrlUtils.isHttp(url)) L.d("Tab ${tab.id} loading $pageSite")
@@ -404,7 +441,8 @@ class TabDelegates(private val tab: Tab) :
 
     override fun onTitleChange(session: GeckoSession, title: String?) {
         tab.title = title.orEmpty()
-        if (UrlUtils.isHttp(tab.url) && tab.title.isNotBlank()) {
+        // 3.4.0: not the error page's ("You're offline"): history keeps the name the page had.
+        if (UrlUtils.isHttp(tab.url) && tab.title.isNotBlank() && failedUrl == null) {
             TabManager.setHistoryTitle(tab, tab.url, tab.title)
         }
         TabManager.scheduleSave(tab)

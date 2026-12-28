@@ -72,7 +72,7 @@ class MenuRowsTest {
         assertEquals(
             listOf(
                 Action.DARK, Action.FULL_SCREEN, null,
-                Action.SAVE, Action.HIDE_AD, Action.COPY, Action.PAGE_QR, Action.SCAN, null,
+                Action.SAVE, Action.SAVE_PDF, Action.HIDE_AD, Action.COPY, Action.PAGE_QR, Action.SCAN, null,
                 Action.SPEED, Action.SLEEP, null,
                 Action.CLOSE_ALL, Action.QUIT,
             ),
@@ -232,6 +232,15 @@ class MenuRowsTest {
         assertFalse(button(file, Action.DOWNLOAD).enabled)
         assertTrue(button(file.copy(videos = true), Action.DOWNLOAD).enabled)
         assertFalse(row(file, Action.SAVE).enabled)
+        assertFalse(row(file, Action.SAVE_PDF).enabled)
+    }
+
+    /** 3.4.0: the list of saved pages would remember an incognito tab's page: only a PDF there. */
+    @Test
+    fun incognitoSavesOnlyAPdf() {
+        val more = moreActions(page.copy(incognito = true))
+        assertFalse(Action.SAVE in more)
+        assertTrue(Action.SAVE_PDF in more)
     }
 
     @Test
@@ -241,7 +250,7 @@ class MenuRowsTest {
         assertTrue(row(reader, Action.READER).enabled)
         assertTrue(row(reader, Action.FIND).enabled)
         assertEquals(
-            listOf(Action.SITE, Action.ZOOM, Action.SHARE, Action.TRANSLATE, Action.SAVE, Action.HIDE_AD, Action.COPY, Action.PAGE_QR),
+            listOf(Action.SITE, Action.ZOOM, Action.SHARE, Action.TRANSLATE, Action.SAVE, Action.SAVE_PDF, Action.HIDE_AD, Action.COPY, Action.PAGE_QR),
             dimmed(reader),
         )
     }
@@ -249,7 +258,7 @@ class MenuRowsTest {
     @Test
     fun aPageTheEngineHasLetGoOfCanBeSharedButNotSearched() {
         val asleep = page.copy(live = false)
-        assertEquals(listOf(Action.FIND, Action.TRANSLATE, Action.READER, Action.SAVE, Action.HIDE_AD), dimmed(asleep))
+        assertEquals(listOf(Action.FIND, Action.TRANSLATE, Action.READER, Action.SAVE, Action.SAVE_PDF, Action.HIDE_AD), dimmed(asleep))
         assertTrue(row(asleep, Action.SHARE).enabled)
     }
 

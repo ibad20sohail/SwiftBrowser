@@ -10,11 +10,11 @@ phone is.
 
 ## Download
 
-Swift 3.3.1 for Android 10 and newer comes in two files:
+Swift 3.4.0 for Android 10 and newer comes in two files:
 
-- **[Swift-Android10-64bit-3.3.1.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.3.1-android10/Swift-Android10-64bit-3.3.1.apk)**
+- **[Swift-Android10-64bit-3.4.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.4.0-android10/Swift-Android10-64bit-3.4.0.apk)**
   (64-bit ARM, about 209 MB): for almost every Android 10 phone.
-- **[Swift-Android10-3.3.1.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.3.1-android10/Swift-Android10-3.3.1.apk)**
+- **[Swift-Android10-3.4.0.apk](https://github.com/ibad20sohail/SwiftBrowser/releases/download/v3.4.0-android10/Swift-Android10-3.4.0.apk)**
   (32-bit ARM, about 169 MB): for the few phones that run only 32-bit apps.
 
 Either installs over an earlier Swift, Swift for Android 7 too, and keeps tabs and settings. Swift
@@ -58,7 +58,7 @@ updates itself (Settings → About Swift → Check for updates) with the release
 - **Menu (⋮)** as Chrome's: it grows out of the three dots, with Back, Forward, Bookmark,
   Download and Refresh across the top, then Chrome's rows (New tab, New Incognito tab, History,
   Site controls, Downloads, Bookmarks, Recent tabs, Zoom, Share, Find in page, Translate, Reading
-  mode, Desktop site), the **VPN** on or off (as the new tab page's button), **More tools** (Dark mode, Full screen, Save offline, Hide an ad, the page's
+  mode, Desktop site), the **VPN** on or off (as the new tab page's button), **More tools** (Dark mode, Full screen, Save offline, Save as PDF, Hide an ad, the page's
   QR code, Scan a QR code, Playback speed, Sleep timer, Close all tabs and Quit) and Settings. On
   the new tab page it shows only what works there.
 - **Default browser** (Settings → Browsing & tabs): make Swift the browser that opens your links.
@@ -81,7 +81,12 @@ updates itself (Settings → About Swift → Check for updates) with the release
   own switch can keep it light.
 - **History** by day, with search and Delete day. **Bookmarks** with folders, search, and import from
   and export to Chrome or Firefox. Removing things can be undone while its message shows.
-- **Save offline** (a page as a PDF), **Add to Home screen**, **Scan QR codes**, **pull down to
+- **Save offline** keeps a page with its pictures, to read without a connection: Downloads → Saved
+  pages lists them, and they stay until you delete them. Without a connection, the offline page
+  opens your saved copy, and has a small game. **Save pages ahead** (Settings → Speed, data &
+  battery, off at first) saves your home page's sites and the top news on Wi-Fi; those go after 7
+  days, or sooner when they take over 300 MB or the phone is nearly full.
+- **Save as PDF**, **Add to Home screen**, **Scan QR codes**, **pull down to
   refresh**, **swipe from the edges** to go back and forward, **zoom** even on sites that turn it
   off, a text size for all sites or each one, and pages that load again by themselves when the
   connection comes back.
@@ -304,6 +309,7 @@ signed with the same key.
 | `.../vpn` | The VPN: WireGuard tunnel for Swift only, locations, encrypted setup files |
 | `.../news` | The home page's news |
 | `.../core` | Settings storage, the database, backups, logs and shared logic |
+| `.../offline` | Saved pages: saving a page, the list, and saving pages ahead |
 | `.../ui` | Activities, home page, tab grid, settings, bottom sheets and dialogs |
 | `app/src/main/assets/extensions/ublock` | uBlock Origin 1.77.0, patched by `tools/update_ublock.py` |
 | `app/src/main/assets/extensions/helper` | Small built-in extension used by the app |

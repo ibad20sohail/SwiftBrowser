@@ -420,6 +420,10 @@ browser.runtime.onMessage.addListener((msg, sender) => {
     startReader(sender.tab.id, sender.tab.incognito === true, sender.tab.url || from);
     return undefined;
   }
+  // 3.4.0: "Save offline": the page's own top frame gets the script that writes it down.
+  if (msg && msg.type === 'save-start' && sender.tab && sender.frameId === 0 && /^https?:/i.test(from)) {
+    return browser.tabs.executeScript(sender.tab.id, { file: '/save/capture.js', frameId: 0 }).then(() => true, () => false);
+  }
   if (msg && msg.type === 'reader-get') {
     if (!from.startsWith(READER_PAGE)) { return Promise.resolve(null); }
     const id = String(msg.id);

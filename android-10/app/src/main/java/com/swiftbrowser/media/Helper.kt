@@ -97,6 +97,7 @@ object Helper {
     /** A frame of [tab]'s page is gone (or no longer answers): 3.2.1: no video plays in it any more either. */
     private fun dropPort(tab: Tab, port: WebExtension.Port) {
         tab.helperPorts.remove(port)
+        com.swiftbrowser.offline.PageSaver.onPortGone(port)
         if (tab.lastVideoFrame === port) tab.lastVideoFrame = null
         if (tab.videoFrames.remove(port) != null) com.swiftbrowser.ui.PictureInPicture.onVideoChanged(tab)
     }
@@ -180,7 +181,10 @@ object Helper {
     fun extensionTabId(tab: Tab): Int? = tabsByExtId.entries.firstOrNull { it.value === tab }?.key
 
     fun detachTab(tab: Tab) {
+        val ports = tab.helperPorts.toList()
         tab.helperPorts.clear()
+        // 3.4.0: a copy being made of its page ends with it.
+        ports.forEach { com.swiftbrowser.offline.PageSaver.onPortGone(it) }
         // 3.2.1: nor does any video play in a page that is gone.
         tab.videoFrames.clear()
         tab.lastVideoFrame = null
@@ -279,6 +283,8 @@ object Helper {
             }
             // 3.0.11: the page sent a form with an address: Swift may offer to save it (never from incognito).
             "address-form" -> if (!tab.incognito) com.swiftbrowser.ui.AddressesUi.onFormSent(tab, msg)
+            // 3.4.0: the pieces of a page being saved for offline (PageSaver knows whose it waits for).
+            "save-part", "save-end", "save-failed" -> com.swiftbrowser.offline.PageSaver.onMessage(port, msg)
             "video-start" -> WatchPositions.onStart(tab, msg)
             "media-ended" -> SleepTimer.onMediaEnded(tab)
             // For the log (2.7): players failing or stopping to load. 3.0: a few per tab every ten
@@ -338,6 +344,33 @@ object Helper {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ pages saved for offline (3.4.0)
+
+    /** The frame of [tab]'s page itself (not one inside it), as its content script last connected; null: none answers. */
+    fun topFrame(tab: Tab): WebExtension.Port? = tab.helperPorts.lastOrNull { it.sender.isTopLevel && senderOf(it.sender) == HelperRules.Sender.CONTENT_SCRIPT }
+
+    /**
+     * A page loaded only to be saved ([com.swiftbrowser.offline.SaveAhead]), in no tab: nothing it says
+     * is taken but its copy. [onPage]: its own frame connected.
+     */
+    fun attachSaver(session: GeckoSession, onPage: (WebExtension.Port) -> Unit) {
+        val ext = extension ?: return
+        session.webExtensionController.setMessageDelegate(ext, object : WebExtension.MessageDelegate {
+            override fun onConnect(port: WebExtension.Port) {
+                if (!port.sender.isTopLevel || senderOf(port.sender) != HelperRules.Sender.CONTENT_SCRIPT) return
+                port.setDelegate(object : WebExtension.PortDelegate {
+                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                        val msg = message as? JSONObject ?: return
+                        if (msg.optString("type").startsWith("save-")) com.swiftbrowser.offline.PageSaver.onMessage(port, msg)
+                    }
+
+                    override fun onDisconnect(port: WebExtension.Port) = com.swiftbrowser.offline.PageSaver.onPortGone(port)
+                })
+                onPage(port)
+            }
+        }, NATIVE_APP)
     }
 
     // ------------------------------------------------------------------ reader view and Lite mode

@@ -45,6 +45,7 @@
       // 3.2.1: out of touch with Swift, this frame would never hear that the small window went;
       // and Swift has forgotten what plays here (it is said anew at the next look, see sayVideo).
       setPip(false);
+      stopSaving();
       videoSaid = '';
     });
     hello();
@@ -155,7 +156,31 @@
           break;
         }
       }
+    } else if (msg.type === 'save-page') {
+      // 3.4.0: "Save offline": the script that writes the page down (save/capture.js) is only loaded
+      // now, into this frame, where it finds what it needs to answer the app.
+      if (!isTop) { return; }
+      stopSaving();
+      const id = msg.id;
+      window.__swiftSave = { id, send, onAck: null, started: false, gone: false };
+      browser.runtime.sendMessage({ type: 'save-start' }).then(
+        ok => { if (!ok) { send({ type: 'save-failed', id, error: 'no script' }); } },
+        () => send({ type: 'save-failed', id, error: 'no script' }));
+    } else if (msg.type === 'save-ack') {
+      const job = window.__swiftSave;
+      if (job && job.id === msg.id && job.onAck) { job.onAck(Number(msg.n) || 0); }
+    } else if (msg.type === 'save-stop') {
+      stopSaving();
     }
+  }
+
+  // 3.4.0: a copy being written stops (another one starts, or Swift no longer waits for it).
+  function stopSaving() {
+    const job = window.__swiftSave;
+    if (!job) { return; }
+    window.__swiftSave = null;
+    job.gone = true;
+    if (job.onAck) { job.onAck(0); }
   }
 
   // The video shown full screen, if it is in this frame (only one frame has it).

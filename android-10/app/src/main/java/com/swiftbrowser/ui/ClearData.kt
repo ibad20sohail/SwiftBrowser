@@ -251,7 +251,7 @@ object ClearData {
     }
 
     /** The rows that take away bytes (the others are lists, shown by how many entries they lose). */
-    private val BYTES = listOf(Clearing.What.HISTORY, Clearing.What.COOKIES, Clearing.What.CACHE)
+    private val BYTES = listOf(Clearing.What.HISTORY, Clearing.What.COOKIES, Clearing.What.CACHE, Clearing.What.SAVED_PAGES)
 
     private fun number(n: Number): String = java.text.NumberFormat.getIntegerInstance().format(n)
 
@@ -265,6 +265,9 @@ object ClearData {
                 m.bytes > 0 -> UrlUtils.formatBytes(m.bytes)
                 else -> "None"
             }
+        }
+        if (w == Clearing.What.SAVED_PAGES && m.count > 0) {
+            return (if (m.count == 1) "1 page" else "${number(m.count)} pages") + " · " + UrlUtils.formatBytes(m.bytes)
         }
         if (m.bytes >= 0) return if (m.bytes == 0L) "None" else (if (m.about) "about " else "") + UrlUtils.formatBytes(m.bytes)
         if (m.count == 0) return "None"

@@ -34,10 +34,26 @@ object ErrorPage {
         else -> false
     }
 
-    fun create(uri: String?, error: WebRequestError): String {
+    /**
+     * 3.4.0: what the page offers of the pages saved for offline: when a copy of this page was saved
+     * ([copyFrom], null: there is none), whether there are any saved pages, and the game's best.
+     */
+    class Offline(val copyFrom: String?, val anySaved: Boolean, val gameBest: Int)
+
+    /** 3.4.0: how the page's own buttons ask Swift for something (SessionFactory.onLoadRequest). */
+    const val ASK = "swift-offline:"
+    const val ASK_COPY = ASK + "open"
+    const val ASK_LIST = ASK + "list"
+    const val ASK_BEST = ASK + "best?"
+
+    fun create(uri: String?, error: WebRequestError, offline: Offline? = null): String {
         val paused = com.swiftbrowser.engine.Engine.networkBlocked && error.category == WebRequestError.ERROR_CATEGORY_PROXY
         val online = com.swiftbrowser.engine.DataSaver.online
-        val (title, message) = if (paused) {
+        // 3.4.0: a saved page whose file is gone.
+        val savedGone = com.swiftbrowser.offline.SavedPages.isSavedUrl(uri)
+        val (title, message) = if (savedGone) {
+            "This saved page was deleted" to "It isn't on your phone any more. Your other saved pages are in Downloads."
+        } else if (paused) {
             "Waiting for the VPN" to "Swift holds pages back until the VPN is connected, so sites never see your own connection. Turn the VPN off to browse without it."
         } else {
             describe(error, online)
@@ -56,6 +72,8 @@ object ErrorPage {
         val certError = error.category == WebRequestError.ERROR_CATEGORY_SECURITY
         val site = TextUtils.htmlEncode(UrlUtils.siteName(uri).ifEmpty { uri ?: "" })
         val full = TextUtils.htmlEncode(uri ?: "")
+        // (Not a saved page's file name, which is only a number.)
+        val where = if (savedGone) "" else "<div class=\"site\" title=\"$full\">$site</div>"
         val icon = when (kind) {
             Kind.OFFLINE -> ICON_OFFLINE
             Kind.SECURITY -> ICON_SECURITY
@@ -72,12 +90,24 @@ object ErrorPage {
         } else {
             ""
         }
-        val buttons = if (lookFor != null) {
+        // 3.4.0: with no way to the site, the copy saved of it (first), or the list of saved pages.
+        val copy = offline?.copyFrom?.takeIf { kind != Kind.SECURITY }
+        val offlineNow = kind == Kind.OFFLINE && !online && !paused
+        val game = offline?.takeIf { offlineNow }?.let { game(it.gameBest) }.orEmpty()
+        val buttons = if (savedGone) {
+            ""
+        } else if (copy != null) {
+            "<a class=\"button\" href=\"$ASK_COPY\">Open saved copy</a>" +
+                "<button class=\"secondary\" onclick=\"location.reload()\">Try again</button>"
+        } else if (offlineNow && offline?.anySaved == true) {
+            "<button onclick=\"location.reload()\">Try again</button><a class=\"button secondary\" href=\"$ASK_LIST\">Saved pages</a>"
+        } else if (lookFor != null) {
             "<a class=\"button\" href=\"${TextUtils.htmlEncode(UrlUtils.searchUrl(lookFor))}\">Search for it</a>" +
                 "<button class=\"secondary\" onclick=\"location.reload()\">Try again</button>"
         } else {
             "<button onclick=\"location.reload()\">Try again</button>$extra"
         }
+        val saved = copy?.let { "<p class=\"wait\">You have a copy of this page, saved ${TextUtils.htmlEncode(it)}.</p>" }.orEmpty()
         val (light, dark) = accents()
         // The page, text and chips in the app's own colours (2.6): it sits under Swift's toolbar.
         val pl = com.swiftbrowser.media.Helper.pageColors(false)
@@ -105,16 +135,23 @@ object ErrorPage {
             .buttons{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
             button,a.button{padding:12px 24px;font-size:15px;font-weight:500;border:0;border-radius:24px;background:var(--a);color:var(--on);font-family:inherit;text-decoration:none;display:inline-block;line-height:normal;transition:transform 100ms}
             button:active,a.button:active{transform:scale(.97)}
-            button.secondary{background:transparent;color:var(--sub);border:1px solid var(--sub)}
+            button.secondary,a.secondary{background:transparent;color:var(--sub);border:1px solid var(--sub)}
+            #game{margin-top:20px;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+            #game canvas{display:block;width:min(100%,300px);margin:0 auto}
+            #game p{text-align:center;font-size:14px;margin:0 0 10px}
+            #play{margin-top:12px;background:transparent;color:var(--a);padding:12px 0}
+            [hidden]{display:none}
             </style></head><body>
             <div class="icon"><svg viewBox="0 -960 960 960"><path d="$icon"/></svg></div>
             <h1>${TextUtils.htmlEncode(title)}</h1>
             <p>${TextUtils.htmlEncode(message)}</p>
-            <div class="site" title="$full">$site</div>
+            $where
+            $saved
             $waiting
             <div class="buttons">$buttons</div>
+            <!--game-->
             </body></html>
-        """.trimIndent().replaceFirst("/*faces*/", faces)
+        """.trimIndent().replace("/*faces*/", faces).replace("<!--game-->", game)
         return "data:text/html;charset=utf-8;base64," + Base64.encodeToString(html.toByteArray(), Base64.NO_WRAP)
     }
 
@@ -140,6 +177,19 @@ object ErrorPage {
     private fun fontFace(app: Context, weight: Int, name: String): String {
         val data = Base64.encodeToString(app.assets.open("error_page/$name.woff2").use { it.readBytes() }, Base64.NO_WRAP)
         return "@font-face{font-family:'Swift Sans';font-weight:$weight;src:url(data:font/woff2;base64,$data) format('woff2')}\n"
+    }
+
+    /** 3.4.0: the small game to pass the time without a connection (assets/error_page/game.js), behind its own button. */
+    private fun game(best: Int): String {
+        val app: Context = SwiftApp.instance ?: return ""
+        val script = try {
+            app.assets.open("error_page/game.js").use { it.readBytes() }.toString(Charsets.UTF_8)
+        } catch (e: java.io.IOException) {
+            com.swiftbrowser.core.L.w("Couldn't read the offline game", e)
+            return ""
+        }
+        return "<button id=\"play\">Play while you wait</button><div id=\"game\" hidden><p></p><canvas></canvas></div>" +
+            "<script>const BEST=$best;\n$script</script>"
     }
 
     /** The accent (strong, on it, container) as CSS colours, for light and for dark pages. */

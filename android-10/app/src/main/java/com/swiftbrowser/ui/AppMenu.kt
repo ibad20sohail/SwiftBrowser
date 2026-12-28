@@ -40,7 +40,7 @@ object MenuRows {
         VPN,
         MORE,
         DARK, FULL_SCREEN,
-        SAVE, HIDE_AD, COPY, PAGE_QR, SCAN,
+        SAVE, SAVE_PDF, HIDE_AD, COPY, PAGE_QR, SCAN,
         MUTE, SPEED, SLEEP,
         CLOSE_ALL, QUIT,
         SETTINGS,
@@ -195,7 +195,9 @@ object MenuRows {
         add(Row(Action.DARK, R.drawable.ic_dark, "Dark mode", checked = s.dark))
         add(Row(Action.FULL_SCREEN, R.drawable.ic_fullscreen, "Full screen", checked = s.fullScreen))
         add(DIVIDER)
-        add(Row(Action.SAVE, R.drawable.ic_offline, "Save offline", enabled = s.web && s.page))
+        // 3.4.0: the page itself, for Saved pages, or a PDF in Downloads; from incognito only the PDF.
+        if (!s.incognito) add(Row(Action.SAVE, R.drawable.ic_offline, "Save offline", enabled = s.web && s.page))
+        add(Row(Action.SAVE_PDF, R.drawable.ic_documents, "Save as PDF", enabled = s.web && s.page))
         add(Row(Action.HIDE_AD, R.drawable.ic_block, "Hide an ad", enabled = s.web && s.page && s.adBlocker))
         add(Row(Action.COPY, R.drawable.ic_copy, "Copy address", enabled = s.web))
         add(Row(Action.PAGE_QR, R.drawable.ic_qr_code, "QR code for this page", enabled = s.web))
@@ -405,6 +407,7 @@ object AppMenu {
                 a.applySystemBars()
             }
             MenuRows.Action.SAVE -> PageActions.savePage(a, tab)
+            MenuRows.Action.SAVE_PDF -> PageActions.savePdf(a, tab)
             MenuRows.Action.HIDE_AD -> if (AdBlock.pickElement(tab)) {
                 a.snack("Tap the ad or banner you want gone, then Create. It stays hidden on this site.", long = true)
             } else {

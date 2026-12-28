@@ -25,6 +25,8 @@ object Clearing {
         DOWNLOADS("Downloads list", "The files themselves stay"),
         PLACES("Where you left off", "Videos and articles in Continue"),
         SITE_SETTINGS("Site settings", "Desktop version, text size, location, notifications, ad blocking"),
+        // 3.4.0: never ticked by itself (DEFAULTS).
+        SAVED_PAGES("Saved pages", "Pages saved to read offline"),
         // 3.2.5: no "Saved passwords": Google Password Manager keeps them, not Swift.
     }
 
@@ -174,6 +176,11 @@ object Clearing {
                 }
                 for (s in (if (all) emptySet() else sites)) asked += storage.clearDataFromBaseDomain(s, StorageController.ClearFlags.PERMISSIONS)
                 if (all) asked += storage.clearData(StorageController.ClearFlags.PERMISSIONS)
+            }
+            if (What.SAVED_PAGES in what) {
+                val gone = com.swiftbrowser.offline.SavedPages.inSpan(profileId, span).map { it.id }.toSet()
+                // On its own thread, one file job after the other; waited for (Quit closes Swift right after).
+                com.swiftbrowser.offline.SavedPages.io.submit { com.swiftbrowser.offline.SavedPages.deleteNow(gone) }.get()
             }
             for (r in asked) {
                 try {

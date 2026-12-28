@@ -99,6 +99,8 @@ object ClearSizes {
                 post(Clearing.What.PLACES, Measure(db.countPositions(profileId, from, to)))
                 val settings = if (all) withSettings.size else withSettings.count { s -> hosts.any { it == s || it.endsWith(".$s") } }
                 post(Clearing.What.SITE_SETTINGS, Measure(settings))
+                val saved = com.swiftbrowser.offline.SavedPages.inSpan(profileId, span)
+                post(Clearing.What.SAVED_PAGES, Measure(saved.size, saved.sumOf { it.size }))
 
                 // Finished downloads of that time whose files are still there.
                 val kept = entries.filter { it.status == Downloads.DONE }.mapNotNull { item ->

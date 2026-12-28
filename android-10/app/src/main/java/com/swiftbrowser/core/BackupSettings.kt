@@ -98,7 +98,7 @@ object BackupSettings {
         "lite_mode" to BOOLEAN, "lite_sites" to SET, "sites_as_designed" to BOOLEAN, "max_live_tabs" to STRING,
         // 3.0.7: Lite mode's level (lite_mode and sites_as_designed stay for older backups).
         "lite_level" to STRING,
-        "data_saver" to BOOLEAN, "battery_saver" to BOOLEAN, "battery_saver_level" to INT, "show_draw_speed" to BOOLEAN,
+        "data_saver" to BOOLEAN, "save_ahead" to BOOLEAN, "battery_saver" to BOOLEAN, "battery_saver_level" to INT, "show_draw_speed" to BOOLEAN,
         // Video & downloads
         "keep_playing" to BOOLEAN, "continue_watching" to BOOLEAN, "video_taps" to BOOLEAN, "video_gestures" to BOOLEAN,
         // 3.2.8: how far a double tap skips, and how fast a held video plays.

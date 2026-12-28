@@ -123,6 +123,8 @@
         <activity android:name=".ui.DownloadsActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden" />
         <!-- 3.2.3: recently closed tabs, a screen like History (it was a sheet). -->
         <activity android:name=".ui.RecentTabsActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden" />
+        <!-- 3.4.0: the pages saved to read offline. -->
+        <activity android:name=".ui.SavedPagesActivity" android:exported="false" android:windowSoftInputMode="stateAlwaysHidden" />
         <!-- 2.9.2: magnet links and .torrent files from other apps ("Open with Swift") are added to
              Downloads, which shows the torrent's panel. -->
         <activity-alias

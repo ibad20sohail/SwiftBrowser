@@ -696,6 +696,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         lifecycleScope.launch {
             val freed = withContext(Dispatchers.IO) { com.swiftbrowser.core.Storage.freeSpaceIfLow(this@MainActivity) }
             if (freed > 0) snack("Your phone is almost full: Swift freed ${UrlUtils.formatBytes(freed)} of saved files", long = true)
+            // 3.4.0: what Swift saved ahead goes when it is old or too much.
+            com.swiftbrowser.offline.SavedPages.tidy()
             // 3.0: history over a year old goes, once a week at most.
             withContext(Dispatchers.IO) { SwiftApp.db.pruneHistoryIfDue(prefs) }
             // Update APKs stay in the download folder after installing (about 150 MB each).
@@ -1261,6 +1263,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // The battery saver started (or ended) while Swift was away: said now (2.3).
         announceBattery()
         NightLight.attach(this)
+        com.swiftbrowser.offline.SaveAhead.onResume()
         // A change of theme rebuilds this screen behind Settings and leaves it started, so coming
         // back doesn't pass through onStart: colours chosen after that are caught here.
         if (appliedColors != null && appliedColors != Palette.signature) recreate()
@@ -1277,6 +1280,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     override fun onPause() {
         // A fresh picture for the tab switcher, also kept for the next start.
         if (built) current?.let { captureThumbnail(it, null) }
+        com.swiftbrowser.offline.SaveAhead.onPause()
         super.onPause()
     }
 
@@ -1512,8 +1516,19 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         intent.getStringExtra(EXTRA_OPEN_FILE)?.let { path ->
             intent.removeExtra(EXTRA_OPEN_FILE)
             // Only Swift's own downloads (another app could otherwise make Swift show its private files).
-            if (Downloads.all().none { it.filePath == path }) return
+            // 3.4.0: and the pages it saved for offline.
+            if (Downloads.all().none { it.filePath == path } && !com.swiftbrowser.offline.SavedPages.isSavedFile(path)) return
             openFileInTab(path)
+            return
+        }
+        // 3.4.0: a saved page's own address, from the list of saved pages.
+        intent.getStringExtra(EXTRA_OPEN_PAGE)?.let { page ->
+            intent.removeExtra(EXTRA_OPEN_PAGE)
+            if (UrlUtils.isHttp(page)) {
+                stopEditing()
+                switcherView?.close()
+                TabManager.newTab(page, parent = openedFrom(), incognito = false)
+            }
             return
         }
         val url = when (intent.action) {
@@ -1853,8 +1868,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
     fun openFileInTab(path: String) {
         stopEditing()
         switcherView?.close()
-        TabManager.newTab(android.net.Uri.fromFile(java.io.File(path)).toString(), incognito = false)
+        TabManager.newTab(android.net.Uri.fromFile(java.io.File(path)).toString(), parent = openedFrom(), incognito = false)
     }
+
+    /** 3.4.0: the tab a file or a saved page was opened from: Back closes it and shows that tab, instead of leaving Swift. */
+    private fun openedFrom(): com.swiftbrowser.tabs.Tab? = current?.takeIf { !it.incognito }
 
     override fun showMessage(text: String, action: String?, long: Boolean, urgent: Boolean, onAction: (() -> Unit)?) =
         snack(text, action, long, urgent, onAction)
@@ -2074,8 +2092,9 @@ class MainActivity : AppCompatActivity(), BrowserUi {
             blocked -> "Page blocked · " + UrlUtils.siteName(AdBlock.blockedPageTarget(url))
             // 3.2.5: the article's site, not the title its page chose (that could name any site).
             reader -> "Reader view" + UrlUtils.siteName(com.swiftbrowser.media.HelperRules.readerArticle(url)).let { if (it.isEmpty()) "" else " · $it" }
-            saved -> "Saved page · " +
-                Uri.decode(url.orEmpty().substringAfterLast('/')).removeSuffix(".pdf")
+            // 3.4.0: a page saved for offline: its site, and when it was saved.
+            saved -> savedPageLabel(url) ?: ("Saved page · " +
+                Uri.decode(url.orEmpty().substringAfterLast('/')).removeSuffix(".pdf"))
             // While reading, just the site (the whole address shows when the bar is tapped).
             // 3.0: a site name too long for the bar shows its end, where it says whose site it is.
             else -> query ?: UrlUtils.siteName(url).let { if (UrlUtils.isHttp(url)) fitSiteName(it) else it }
@@ -2110,6 +2129,15 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         urlIcon.contentDescription = if (icon == R.drawable.ic_not_secure) "Not secure. Site settings" else if (page) "Site settings" else null
         if (icon != shownUrlIcon) setUrlIcon(icon)
     }
+
+    /** 3.4.0: "Saved 28 Dec · bbc.com" over a page saved for offline; null for any other file. */
+    private fun savedPageLabel(url: String?): String? {
+        if (!com.swiftbrowser.offline.SavedPages.isSavedUrl(url)) return null
+        val page = com.swiftbrowser.offline.SavedPages.byUrl(url) ?: return "Saved page"
+        return "Saved ${savedDates.text(page.time)} · ${UrlUtils.siteName(page.url)}"
+    }
+
+    private val savedDates by lazy { ShortDates(this) }
 
     /** 3.2.1: the softer colour of the rest of the address after the site's name; it follows the bar's colours ([paintRest]). */
     private val restInk by lazy { InkSpan(color(R.color.text_secondary)) }
@@ -5159,6 +5187,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (!built) return super.dispatchTouchEvent(ev)
+        com.swiftbrowser.offline.SaveAhead.onTouched()
         // 3.3.0: a woken tab's picture waits for its page; a touch means the page is wanted now.
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) tabSwipe.onTouched()
         // 3.3.1: as does the start's cover, once its page has drawn.
@@ -5672,6 +5701,7 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         private const val NEW_TAB_COVER_MAX_MS = 6000L
 
         const val EXTRA_URL = "url"
+        const val EXTRA_OPEN_PAGE = "open_page"
         const val EXTRA_NEW_TAB = "new_tab"
 
         /** 3.2.1: from Settings' main page: show the profiles list (what the profile button opens). */

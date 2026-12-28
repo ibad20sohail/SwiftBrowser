@@ -826,6 +826,23 @@ class SettingsActivity : AppCompatActivity() {
                 "On mobile data: ${UrlUtils.formatBytes(today)} today · ${UrlUtils.formatBytes(month)} this month"
             }) { showDataUsage() }
         }
+        // 3.4.0: the home page's sites and the top news, saved for when there is no connection.
+        def(Topic.SPEED, "Offline", "Save pages ahead", "offline no internet read later saved pages news shortcuts wifi") {
+            switch(
+                R.drawable.ic_offline, "Save pages ahead",
+                { "On Wi-Fi, your home page's sites and top news are saved to read offline. Each is deleted after 7 days" },
+                checked = { prefs.saveAhead },
+            ) {
+                prefs.saveAhead = it
+                com.swiftbrowser.offline.SaveAhead.onSetting(it)
+            }
+        }
+        def(Topic.SPEED, "Offline", "Saved pages", "offline saved pages read later delete") {
+            action(R.drawable.ic_download_done, "Saved pages", {
+                val pages = com.swiftbrowser.offline.SavedPages.of(com.swiftbrowser.core.Profiles.currentId)
+                if (pages.isEmpty()) "None yet" else "${if (pages.size == 1) "1 page" else "${pages.size} pages"} · ${UrlUtils.formatBytes(pages.sumOf { it.size })}"
+            }) { startActivity(Intent(this@SettingsActivity, SavedPagesActivity::class.java)) }
+        }
         def(Topic.SPEED, "Battery", "Battery saver", "battery low power charge saver percent level") {
             action(R.drawable.ic_battery, "Battery saver", {
                 when {

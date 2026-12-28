@@ -69,6 +69,7 @@ object Profiles {
         if (list.size <= 1) return
         db.deleteProfile(id)
         prefs.sp.edit().remove("pinned_tiles_$id").apply()
+        com.swiftbrowser.offline.SavedPages.deleteProfile(id)
         GoogleAccounts.forget(id)
         reload()
         if (prefs.currentProfileId == id) prefs.currentProfileId = list.first().id

@@ -455,6 +455,25 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean(DATA_SAVER, false)
         set(v) = sp.edit { putBoolean(DATA_SAVER, v) }
 
+    /** 3.4.0: on Wi-Fi, Swift saves the home page's sites and top news to read offline (SaveAhead). */
+    var saveAhead: Boolean
+        get() = sp.getBoolean("save_ahead", false)
+        set(v) = sp.edit { putBoolean("save_ahead", v) }
+
+    /** 3.4.0: when the news stories saved ahead were last chosen, and which (kept: Android may close Swift before all are saved). */
+    var savedNewsAt: Long
+        get() = sp.getLong("saved_news_at", 0L)
+        set(v) = sp.edit { putLong("saved_news_at", v) }
+
+    var savedNews: List<String>
+        get() = sp.getString("saved_news", null)?.split('\n').orEmpty()
+        set(v) = sp.edit { putString("saved_news", v.joinToString("\n")) }
+
+    /** 3.4.0: the most blocks dodged in the offline page's game. */
+    var gameBest: Int
+        get() = sp.getInt("game_best", 0)
+        set(v) = sp.edit { putInt("game_best", v) }
+
     /** Remember where long videos were left off and offer to continue from there. */
     var continueWatching: Boolean
         get() = sp.getBoolean(CONTINUE_WATCHING, true)

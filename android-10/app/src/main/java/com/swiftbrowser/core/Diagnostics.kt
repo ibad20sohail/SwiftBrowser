@@ -222,7 +222,7 @@ object Diagnostics {
     fun memoryLow(): Boolean {
         if (!::app.isInitialized) return false
         val mi = memoryInfo()
-        return mi.lowMemory || mi.availMem < mi.threshold * 2
+        return MemoryGuard.isLow(mi.availMem, mi.threshold, mi.lowMemory, PhoneSize.isSmall(mi.totalMem))
     }
 
     // ------------------------------------------------------------------ engine crashes

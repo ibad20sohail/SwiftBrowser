@@ -122,7 +122,7 @@ object Health {
             val am = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
             val now = SystemClock.uptimeMillis()
-            when (MemoryGuard.decide(mi.availMem, mi.threshold, mi.lowMemory, now, lastRelief)) {
+            when (MemoryGuard.decide(mi.availMem, mi.threshold, mi.lowMemory, now, lastRelief, PhoneSize.isSmall(mi.totalMem))) {
                 MemoryGuard.Action.NONE -> Unit
                 MemoryGuard.Action.UNLOAD -> main.post { TabManager.trimLiveSessions() }
                 MemoryGuard.Action.RELIEVE -> {
@@ -193,7 +193,7 @@ object Health {
             // 3.0.11: memory that stays low (as Diagnostics.memoryLow counts it) lets background pages go
             // now, not at the next tab switch, warning or 5-minute check: in a problem report it stayed
             // under the line for minutes, with no warning from Android, until Android closed Swift.
-            val low = mi.lowMemory || mi.availMem < mi.threshold * 2
+            val low = MemoryGuard.isLow(mi.availMem, mi.threshold, mi.lowMemory, PhoneSize.isSmall(mi.totalMem))
             main.post {
                 val loaded = TabManager.tabs.count { it.session != null }
                 L.d("$text; tabs loaded $loaded of ${TabManager.tabs.size}")

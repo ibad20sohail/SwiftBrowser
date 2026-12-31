@@ -571,7 +571,7 @@ class SettingsActivity : AppCompatActivity() {
             if (Power.saving) "Saving battery now" else null,
             // 3.0.7: Lite mode's level (3.2.3: chosen on this topic's page).
             "Lite mode ${com.swiftbrowser.core.LiteLevel.effective(prefs.liteLevel, null, Power.saving).label}",
-            if (prefs.maxLiveTabs == 1 || Power.saving) "1 tab ready to open" else "${prefs.maxLiveTabs} tabs ready to open",
+            if (prefs.maxLiveTabs == 1 || Power.saving) "1 tab ready to open" else "Up to ${prefs.maxLiveTabs} tabs ready to open",
         ).joinToString(" · ")
         Topic.VIDEO -> listOfNotNull(
             if (prefs.keepPlaying) "Keeps playing in the background" else null,
@@ -2806,8 +2806,11 @@ class SettingsActivity : AppCompatActivity() {
     /** Settings → Speed & memory → Right now (3.0.1): cheap enough for every refresh of the list. */
     private fun rightNowSummary(): String {
         val (free, total, _) = com.swiftbrowser.core.RightNow.memory(this)
-        return com.swiftbrowser.core.RightNow.summary(free, total, TabManager.tabs.count { it.session != null }, TabManager.tabs.size)
+        return com.swiftbrowser.core.RightNow.summary(free, total, TabManager.tabs.count { it.session != null }, loadedUpTo() + TabManager.tabs.count { it.kept })
     }
+
+    /** 3.4.0: how many tabs may stay loaded now, besides those kept loaded. */
+    private fun loadedUpTo(): Int = if (Power.saving) 1 else prefs.maxLiveTabs
 
     /** Measured now: Swift's own memory is read off the main thread. Null when Settings has closed meanwhile. */
     private suspend fun measureRightNow(): com.swiftbrowser.core.RightNow.Snapshot? {
@@ -2827,10 +2830,16 @@ class SettingsActivity : AppCompatActivity() {
             loaded = tabs.count { it.session != null },
             kept = tabs.count { it.kept },
             limitedBy = when {
-                Power.saving -> "Battery saver is on"
-                prefs.maxLiveTabs > 1 && Diagnostics.memoryLow() -> "Memory is low"
+                Power.saving -> "Battery saver is on: only the open tab and tabs kept loaded stay loaded."
+                prefs.maxLiveTabs > 1 && Diagnostics.memoryLow() ->
+                    if (com.swiftbrowser.core.PhoneSize.isSmall(com.swiftbrowser.core.PhoneSize.totalMemory(this@SettingsActivity))) {
+                        "Memory is low: only the open tab and tabs kept loaded stay loaded."
+                    } else {
+                        "Memory is low: tabs are unloaded one at a time, the longest unused first."
+                    }
                 else -> null
             },
+            upTo = loadedUpTo(),
             crashesThisWeek = com.swiftbrowser.core.RightNow.crashesSince(crashes, System.currentTimeMillis()),
             lastUnloaded = TabManager.lastUnloaded?.let {
                 com.swiftbrowser.core.RightNow.unloadedText(it.count, System.currentTimeMillis() - it.time, it.why)
@@ -2907,10 +2916,11 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun liveTabsText(n: Int) = when (n) {
         1 -> "1 tab: uses the least memory; others load again when you open them"
-        2 -> "2 tabs (best for phones with little memory)"
-        in 3..4 -> "$n tabs: quicker to switch, uses more memory"
+        // 3.4.0: "up to": tabs load when they are opened, not by themselves.
+        2 -> "Up to 2 tabs (best for phones with little memory)"
+        in 3..4 -> "Up to $n tabs: quicker to switch, uses more memory"
         // 3.2.1: on a phone with plenty of memory more is no worry.
-        else -> if (prefs.autoLiveTabs >= n) "$n tabs: quicker to switch, uses more memory" else "$n tabs: uses a lot of memory"
+        else -> if (prefs.autoLiveTabs >= n) "Up to $n tabs: quicker to switch, uses more memory" else "Up to $n tabs: uses a lot of memory"
     }
 
     /** A single choice from [labels] (2.9); [picked] then the rows refresh, then [then] (a message about it). */

@@ -148,6 +148,39 @@ class TabRulesTest {
         for (level in listOf(40, 60, 80)) assertEquals(TabRules.Warning.BACKGROUND_TABS, TabRules.onWarning(level, memoryLow = false))
     }
 
+    @Test
+    fun onABiggerPhoneBeingInTheBackgroundIsNoReasonToUnload() {
+        // Android 14 sends 40 to every app in the background.
+        for (level in listOf(40, 60, 80)) {
+            assertEquals(TabRules.Warning.NONE, TabRules.onWarning(level, memoryLow = false, small = false))
+            assertEquals(TabRules.Warning.TRIM, TabRules.onWarning(level, memoryLow = true, small = false))
+        }
+        assertEquals(TabRules.Warning.NONE, TabRules.onWarning(20, memoryLow = true, small = false))
+        assertEquals(TabRules.Warning.TRIM, TabRules.onWarning(15, memoryLow = true, small = false))
+    }
+
+    @Test
+    fun theLastUsedPagesAreHeldWhileMemoryIsFine() {
+        val others = (1L..5L).map { TabRules.Loaded(it, lastUsed = it * 100) }
+        assertEquals(setOf(5L, 4L, 3L), TabRules.toHold(others, allowed = true))
+        assertEquals(emptySet<Long>(), TabRules.toHold(others, allowed = false))
+        assertEquals(emptySet<Long>(), TabRules.toHold(emptyList(), allowed = true))
+    }
+
+    @Test
+    fun lowMemoryOnABiggerPhoneTakesOneTabTheLongestUnused() {
+        val others = listOf(TabRules.Loaded(1, 500), TabRules.Loaded(2, 300), TabRules.Loaded(3, 400), TabRules.Loaded(4, 100, kept = true))
+        fun gone(onlyOpen: Boolean, oneLess: Boolean, list: List<TabRules.Loaded> = others) =
+            TabRules.toUnload(list, true, TabRules.mayStay(4, onlyOpen, oneLess, list, true), idleSince = 0)
+        assertEquals(emptyList<Long>(), gone(onlyOpen = false, oneLess = false))
+        assertEquals(listOf(2L), gone(onlyOpen = false, oneLess = true))
+        assertEquals(listOf(2L, 3L, 1L), gone(onlyOpen = true, oneLess = false))
+        // Playing, it stays, and the next one goes; with the open tab alone, nothing does.
+        val playing = listOf(TabRules.Loaded(1, 500), TabRules.Loaded(2, 300, spared = true))
+        assertEquals(listOf(1L), gone(onlyOpen = false, oneLess = true, list = playing))
+        assertEquals(emptyList<Long>(), gone(onlyOpen = false, oneLess = true, list = emptyList()))
+    }
+
     // ------------------------------------------------------------------ pinned tabs (3.0.4)
 
     private val pins = hashSetOf<String>()

@@ -15,6 +15,9 @@ object PhoneSize {
     /** More memory than this isn't a 2 GB phone (a 2 GB phone tells Android about 1.9 GB). */
     const val BIG_MEMORY = 2_500_000_000L
 
+    /** 3.4.0: a phone with 2 GB of memory or less. */
+    fun isSmall(totalMemory: Long): Boolean = totalMemory <= BIG_MEMORY
+
     /** 3.2.1: up to this much is a 3 or 4 GB phone (a 4 GB phone tells Android about 3.7 GB). */
     const val MID_MEMORY = 4_500_000_000L
 

@@ -40,8 +40,9 @@ class RightNowTest {
 
     @Test
     fun theRowSaysMemoryAndTabs() {
-        assertEquals("412 MB free of 1862 MB · 3 of 9 tabs loaded", RightNow.summary(412, 1862, 3, 9))
-        assertEquals("412 MB free of 1862 MB · 1 of 1 tab loaded", RightNow.summary(412, 1862, 1, 1))
+        assertEquals("412 MB free of 1862 MB · 3 pages loaded, up to 4", RightNow.summary(412, 1862, 3, 4))
+        assertEquals("412 MB free of 1862 MB · 1 page loaded, up to 2", RightNow.summary(412, 1862, 1, 2))
+        assertEquals("412 MB free of 1862 MB · 0 pages loaded, up to 4", RightNow.summary(412, 1862, 0, 4))
     }
 
     @Test
@@ -49,14 +50,16 @@ class RightNowTest {
         val text = RightNow.details(
             RightNow.Snapshot(
                 freeMb = 300, totalMb = 1862, low = true, parts = emptyList(), tabs = 7, loaded = 2, kept = 1,
-                limitedBy = "Battery saver", crashesThisWeek = 1, lastRun = null,
+                limitedBy = "Battery saver is on: only the open tab and tabs kept loaded stay loaded.", crashesThisWeek = 1, lastRun = null,
+                upTo = 1,
             ),
         )
         assertEquals(
             "Phone memory: 300 MB free of 1862 MB, low.\n" +
                 "Swift's own memory: not available.\n" +
-                "Tabs: 2 of 7 loaded, 1 kept loaded.\n" +
-                "Battery saver: only the open tab and tabs kept loaded stay loaded.\n" +
+                "Tabs: 2 of 7 loaded, up to 1, 1 kept loaded.\n" +
+                "A tab loads when you open it and then stays loaded. New tab pages have nothing to load.\n" +
+                "Battery saver is on: only the open tab and tabs kept loaded stay loaded.\n" +
                 "1 page crash in the last 7 days.",
             text,
         )

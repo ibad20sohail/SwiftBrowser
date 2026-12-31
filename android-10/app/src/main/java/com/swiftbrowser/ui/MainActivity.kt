@@ -77,7 +77,6 @@ import com.swiftbrowser.tabs.Thumbnails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mozilla.geckoview.GeckoResult
@@ -155,6 +154,15 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     /** 3.2.4: the search engine's suggestions on show, kept while the next ones are fetched (SearchSuggest). */
     private var engineShown: List<String> = emptyList()
+
+    /** 3.4.0: what was typed when [engineShown] was put on show. */
+    private var engineShownFor = ""
+
+    /** 3.4.0: questions the engine hasn't answered yet (their keys), see [askEngine]. */
+    private val asking = HashSet<String>()
+
+    /** 3.4.0: shows the engine's suggestions as they are now under what is typed; null until its own rows are read. */
+    private var redrawSuggestions: (() -> Unit)? = null
     private var editing = false
     private var fullscreenTab: Tab? = null
     private var volumeAccumulator = 0f
@@ -1758,6 +1766,10 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         if (!urlEdit.hasFocus()) urlEdit.requestFocus()
         showKeyboard(urlEdit)
         refreshSuggestions("")
+        // 3.4.0: the way to the search engine is open before the first letter (not in incognito, nor with Data saver).
+        if (!wasEditing && prefs.searchSuggestions && tab?.incognito != true && !com.swiftbrowser.engine.DataSaver.active) {
+            lifecycleScope.launch(Dispatchers.IO) { Suggestions.connect() }
+        }
         if (fromHomeSearch && !wasEditing && home.visibility == View.VISIBLE) slideSearchIntoBar()
     }
 
@@ -1823,6 +1835,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         editing = false
         // 3.2.4: the next typing starts with no suggestions of the last one.
         engineShown = emptyList()
+        engineShownFor = ""
+        redrawSuggestions = null
         // 3.0.4: back to the website's colour, if it has one.
         updateBarColours(animate = true)
         showGroupStrip()
@@ -1912,6 +1926,11 @@ class MainActivity : AppCompatActivity(), BrowserUi {
         // 3.0: what's typed in an incognito tab never goes to the search engine, nor a web address
         // being typed or pasted (it can say where you are, and who: links carry sign-in codes).
         val google = prefs.searchSuggestions && current?.incognito != true && !UrlUtils.looksLikeAddress(text)
+        // 3.4.0: asked at once, at every letter, next to the lookups below (it waited for them and for a
+        // pause in typing, and the next letter threw the answer away: none came until the typing stopped).
+        val key = if (google && text.isNotBlank()) Suggestions.engineKey(text) else null
+        redrawSuggestions = null
+        if (key != null) askEngine(text, key)
         suggestJob = lifecycleScope.launch {
             // 3.2.3: no row repeating what is typed (it read as an echo under the address bar): Enter
             // goes to it, or searches it, straight from the bar.
@@ -1938,28 +1957,37 @@ class MainActivity : AppCompatActivity(), BrowserUi {
                 SuggestionAdapter.Group(if (text.isBlank()) "Recent sites" else "History", local.filter { it.kind == Suggestion.Kind.HISTORY }),
             )
             fun rows(words: List<String>) = words.map { Suggestion(Suggestion.Kind.SEARCH, it, UrlUtils.searchUrl(it)) }
-            // 3.2.4: the engine's suggestions shown before stay while they still fit what is typed, or an
-            // answer fetched before comes back at once (they used to go at every letter and come back).
-            val key = if (google && text.isNotBlank()) Suggestions.engineKey(text) else null
-            val now = if (key == null) emptyList() else SearchSuggest.cached(key)?.let { SearchSuggest.shownOf(it, text) }
-                ?: SearchSuggest.carried(engineShown, text)
-            engineShown = now
-            suggestionsList.itemAnimator = null
-            suggestionAdapter.show(groups(rows(now)), text, page, tiles)
-            if (key != null && SearchSuggest.cached(key) == null) {
-                // A short pause in typing first (2.6): fast typing doesn't ask for every letter.
-                delay(70)
-                // Not on the lookups' own thread: a slow answer doesn't hold the next letter's up.
-                val answer = withContext(Dispatchers.IO) { Suggestions.fromEngine(text) }
-                SearchSuggest.remember(key, answer)
-                val fresh = SearchSuggest.shownOf(answer, text)
-                if (fresh != now && (fresh.isNotEmpty() || now.isEmpty())) {
-                    engineShown = fresh
-                    // The rows they push down move instead of jumping.
-                    suggestionsList.itemAnimator = Motion.listAnimator()
-                    suggestionAdapter.show(groups(rows(fresh)), text)
-                }
+            // 3.4.0: the best of what the engine has said so far (SearchSuggest.now), again as each answer
+            // comes; in place at once, as Chrome's (they faded in and slid at every letter).
+            fun engineNow() = if (key == null) emptyList() else SearchSuggest.now(text, key in asking, engineShown, engineShownFor) { typed ->
+                SearchSuggest.cached(Suggestions.engineKey(typed))
             }
+            fun show(words: List<String>) {
+                engineShown = words
+                engineShownFor = text
+                suggestionAdapter.show(groups(rows(words)), text, page, tiles)
+            }
+            show(engineNow())
+            redrawSuggestions = {
+                val words = engineNow()
+                if (words != engineShown) show(words)
+            }
+        }
+    }
+
+    /**
+     * 3.4.0: asks the engine for the suggestions of [text] ([key]) unless it did already. The answer is
+     * kept and shown whatever was typed meanwhile, as far as it still fits (SearchSuggest.now).
+     */
+    private fun askEngine(text: String, key: String) {
+        if (SearchSuggest.cached(key) != null || !asking.add(key)) return
+        lifecycleScope.launch {
+            try {
+                SearchSuggest.remember(key, withContext(Dispatchers.IO) { Suggestions.fromEngine(text) })
+            } finally {
+                asking.remove(key)
+            }
+            if (editing) redrawSuggestions?.invoke()
         }
     }
 
@@ -3213,7 +3241,8 @@ class MainActivity : AppCompatActivity(), BrowserUi {
 
     private fun prioritize(session: org.mozilla.geckoview.GeckoSession?) {
         if (highSession === session) return
-        highSession?.takeIf { it.isOpen }?.setPriorityHint(org.mozilla.geckoview.GeckoSession.PRIORITY_DEFAULT)
+        // 3.4.0: a page left stays held while memory is fine (TabManager.holdPages).
+        highSession?.takeIf { it.isOpen }?.let { it.setPriorityHint(TabManager.hintInBackground(it)) }
         highSession = session
         session?.setPriorityHint(org.mozilla.geckoview.GeckoSession.PRIORITY_HIGH)
     }

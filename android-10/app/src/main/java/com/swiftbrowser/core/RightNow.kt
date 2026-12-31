@@ -22,13 +22,15 @@ object RightNow {
         val tabs: Int,
         val loaded: Int,
         val kept: Int,
-        /** Why only the open tab stays loaded now, if it does. */
+        /** 3.4.0: a sentence on why fewer tabs than chosen stay loaded now, if so. */
         val limitedBy: String?,
         val crashesThisWeek: Int,
         /** How the previous run ended, if badly. */
         val lastRun: String?,
         /** When tabs were last unloaded and why (3.0.2), see [unloadedText]. */
         val lastUnloaded: String? = null,
+        /** 3.4.0: how many may be loaded (those kept loaded come on top). */
+        val upTo: Int = 1,
     )
 
     /** When tabs last let go of their pages and why (3.0.2), [agoMs] ago. */
@@ -77,9 +79,12 @@ object RightNow {
     /** Page engine crashes in the week before [now]. */
     fun crashesSince(times: List<Long>, now: Long): Int = times.count { it in (now - WEEK)..now }
 
-    /** The row's line in Settings. */
-    fun summary(freeMb: Long, totalMb: Long, loaded: Int, tabs: Int): String =
-        "$freeMb MB free of $totalMb MB · $loaded of $tabs ${if (tabs == 1) "tab" else "tabs"} loaded"
+    /**
+     * The row's line in Settings. 3.4.0: how many may be loaded ([upTo]), not how many tabs there are:
+     * "0 of 10 loaded" next to "4 tabs ready to open" read as if something was wrong.
+     */
+    fun summary(freeMb: Long, totalMb: Long, loaded: Int, upTo: Int): String =
+        "$freeMb MB free of $totalMb MB · $loaded ${if (loaded == 1) "page" else "pages"} loaded, up to $upTo"
 
     /** A line of the details: what is measured ([label], null for a sentence of its own) and how it stands. */
     class Row(val label: String?, val value: String)
@@ -100,8 +105,9 @@ object RightNow {
             "Swift uses ${s.parts.sumOf { it.second }} MB: " + s.parts.joinToString(", ") { "${it.first} ${it.second} MB" } + "."
         }
         val kept = if (s.kept > 0) ", ${s.kept} kept loaded" else ""
-        lines += "Tabs: ${s.loaded} of ${s.tabs} loaded$kept."
-        s.limitedBy?.let { lines += "$it: only the open tab and tabs kept loaded stay loaded." }
+        lines += "Tabs: ${s.loaded} of ${s.tabs} loaded, up to ${s.upTo}$kept."
+        lines += "A tab loads when you open it and then stays loaded. New tab pages have nothing to load."
+        s.limitedBy?.let { lines += it }
         s.lastUnloaded?.let { lines += it }
         lines += when (s.crashesThisWeek) {
             0 -> "No page crashes in the last 7 days."

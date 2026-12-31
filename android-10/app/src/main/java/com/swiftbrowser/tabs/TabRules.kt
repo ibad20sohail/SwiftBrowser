@@ -142,6 +142,30 @@ object TabRules {
         return out
     }
 
+    /**
+     * 3.4.0: how many pages may stay loaded now. [chosen]: the setting's number; [onlyOpen]: only the
+     * open tab's (battery saver, or on a 2 GB phone low memory or a video); [oneLess]: memory is low on
+     * a bigger phone: one page fewer than are loaded, so the tab unused longest goes and the rest stay.
+     */
+    fun mayStay(chosen: Int, onlyOpen: Boolean, oneLess: Boolean, others: List<Loaded>, openCounts: Boolean): Int {
+        if (onlyOpen) return 1
+        if (!oneLess) return chosen
+        val live = others.count { !it.kept } + if (openCounts) 1 else 0
+        return minOf(chosen, live - 1).coerceAtLeast(1)
+    }
+
+    /** 3.4.0: how many background pages Swift asks Android to keep, see [toHold]. */
+    const val HOLD_MOST = 3
+
+    /**
+     * 3.4.0: the loaded background tabs, by id, whose page process Android is asked to treat as in use:
+     * the last used ones, unless memory is low or battery is saved ([allowed]). The engine marks the
+     * process of every page that isn't shown as one Android may close at any moment, and on a 4 GB phone
+     * it closed one a second after leaving Swift, with 1.2 GB free.
+     */
+    fun toHold(others: List<Loaded>, allowed: Boolean): Set<Long> =
+        if (!allowed) emptySet() else others.sortedByDescending { it.lastUsed }.take(HOLD_MOST).mapTo(HashSet()) { it.id }
+
     // ------------------------------------------------------------------ Android's memory warnings (3.0.2)
 
     /** What a memory warning does to tabs: nothing, the usual limits for low memory, or all background tabs go. */
@@ -153,10 +177,13 @@ object TabRules {
      * free memory: on a phone where Swift is the main app they come with most of the memory free (5
      * with 1574 of 2002 MB free on the test phone), and every background tab used to reload. So they
      * count only when the memory really is low ([memoryLow]), and then through the usual limits
-     * (TRIM: one tab, plus kept and playing ones). In the background (40 and up) background tabs go.
+     * (TRIM: one tab, plus kept and playing ones). In the background (40 and up) background tabs go;
+     * 3.4.0: with more than 2 GB (not [small]) only through those limits too, when memory really is low:
+     * Android 14 sends 40 to every app that is in the background, however much memory is free.
      */
-    fun onWarning(level: Int, memoryLow: Boolean): Warning = when {
-        level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> Warning.BACKGROUND_TABS
+    fun onWarning(level: Int, memoryLow: Boolean, small: Boolean = true): Warning = when {
+        level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ->
+            if (small) Warning.BACKGROUND_TABS else if (memoryLow) Warning.TRIM else Warning.NONE
         level in android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE..android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ->
             if (memoryLow) Warning.TRIM else Warning.NONE
         else -> Warning.NONE

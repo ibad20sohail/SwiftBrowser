@@ -490,7 +490,8 @@ class BottomGlide(private val root: View, private val shift: (Float) -> Unit) {
  * foreground, so the button stays as it is; nothing is drawn once [fraction] is null.
  */
 class ProgressRing(ctx: Context) : android.graphics.drawable.Drawable() {
-    private val stroke = 2.5f * ctx.resources.displayMetrics.density
+    // 3.4.0: slimmer (it was 2.5).
+    private val stroke = 1.75f * ctx.resources.displayMetrics.density
     private val inset = 5f * ctx.resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

@@ -27,7 +27,7 @@ android {
         minSdk = 29
         // 36: every screen is laid out behind Android's bars (EdgeToEdge).
         targetSdk = 36
-        versionCode = 48
+        versionCode = 49
         versionName = "3.4.0"
     }
 

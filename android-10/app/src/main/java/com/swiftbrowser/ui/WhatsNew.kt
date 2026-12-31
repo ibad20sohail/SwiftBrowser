@@ -24,6 +24,9 @@ object WhatsNew {
     private class Item(val icon: Int, val title: String, val text: String, val version: Int = 19)
 
     private val NEW = listOf(
+        // 3.4.0 again, in place of the first one (versionCode 49).
+        Item(R.drawable.ic_tab, "Tabs stay loaded", "On phones with more than 2 GB of memory, tabs keep their pages when you leave Swift, and only the longest unused ones go when memory runs low. Settings says how many pages are loaded, and up to how many.", version = 49),
+        Item(R.drawable.ic_search, "Faster search suggestions", "Google's suggestions come at every letter while you type, instead of after you stop.", version = 49),
         // 3.4.0 (versionCode 48).
         Item(R.drawable.ic_offline, "Read pages offline", "⋮ → More tools → Save offline keeps the page itself, with its pictures. Find your pages in Downloads → Saved pages; Swift never deletes them by itself. Save as PDF is its own row now.", version = 48),
         Item(R.drawable.ic_wifi, "No internet?", "When a page can't load and you have a copy, the offline page opens it with one tap. There's a small game to pass the time too.", version = 48),

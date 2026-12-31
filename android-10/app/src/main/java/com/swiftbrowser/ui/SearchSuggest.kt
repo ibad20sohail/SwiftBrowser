@@ -8,7 +8,7 @@ package com.swiftbrowser.ui
  */
 object SearchSuggest {
     /** How many answers are kept (a few minutes of typing). */
-    private const val KEPT = 40
+    private const val KEPT = 80
 
     /** At most this many of the engine's suggestions are shown. */
     const val SHOWN = 5
@@ -26,6 +26,25 @@ object SearchSuggest {
         val t = typed.trim()
         if (t.isEmpty()) return emptyList()
         return shown.filter { it.startsWith(t, ignoreCase = true) && !it.equals(t, ignoreCase = true) }.take(SHOWN)
+    }
+
+    /**
+     * 3.4.0: what to show for [typed] now. The engine's answer to it, if it came ([answerTo] gives the
+     * answers kept, by what was typed); else what still fits of the answer to the most letters of it so
+     * far, or of what is on show ([shown], for [shownFor]); else, while the answer is on its way
+     * ([pending]) and the typing just goes on, what is on show stays, so the list never empties between
+     * two letters.
+     */
+    fun now(typed: String, pending: Boolean, shown: List<String>, shownFor: String, answerTo: (String) -> List<String>?): List<String> {
+        answerTo(typed)?.let { return shownOf(it, typed) }
+        for (n in typed.length - 1 downTo 1) {
+            val fits = carried(answerTo(typed.substring(0, n)) ?: continue, typed)
+            if (fits.isNotEmpty()) return fits
+        }
+        carried(shown, typed).takeIf { it.isNotEmpty() }?.let { return it }
+        val goesOn = shownFor.isNotBlank() && typed.isNotBlank() &&
+            (typed.startsWith(shownFor, ignoreCase = true) || shownFor.startsWith(typed, ignoreCase = true))
+        return if (pending && goesOn) shownOf(shown, typed) else emptyList()
     }
 
     /** What to show from an engine's answer to [typed]: not the typed words themselves, at most [SHOWN]. */

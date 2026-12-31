@@ -192,12 +192,14 @@ class SwiftApp : Application() {
             // 3.0.4: and the home page's picture, read again when it shows.
             com.swiftbrowser.ui.HomeBackground.trim()
         }
+        // 3.4.0: Swift is among the apps Android may close now: its pages go before Swift itself.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) TabManager.onMayBeClosed()
         // Android is about to start closing apps: Swift could be next, so pages of other tabs go
         // (they reload when opened) and the log is saved. Merely leaving the app (UI_HIDDEN) isn't a
         // reason. 3.0.2: while Swift is on screen, only when the memory really is low, through the
         // usual limits (TabRules.onWarning): these warnings come with most of the memory free, and
         // every background tab used to reload after a visit to Settings.
-        when (com.swiftbrowser.tabs.TabRules.onWarning(level, Diagnostics.memoryLow())) {
+        when (com.swiftbrowser.tabs.TabRules.onWarning(level, Diagnostics.memoryLow(), com.swiftbrowser.core.PhoneSize.isSmall(totalMemory()))) {
             com.swiftbrowser.tabs.TabRules.Warning.TRIM -> {
                 TabManager.trimLiveSessions()
                 L.flushNow()

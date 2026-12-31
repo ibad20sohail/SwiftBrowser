@@ -16,7 +16,9 @@ enum class SearchEngine(
 ) {
     GOOGLE(
         "google", "Google", "https://www.google.com/search?q=",
-        "https://suggestqueries.google.com/complete/search?client=firefox&ie=utf-8&oe=utf-8&q=", R.drawable.ic_google_g,
+        // 3.4.0: at www.google.com, as Chrome asks: the engine made a new connection to
+        // suggestqueries.google.com for every letter (0.39 s an answer on the Redmi, 0.16 s here).
+        "https://www.google.com/complete/search?client=firefox&ie=utf-8&oe=utf-8&q=", R.drawable.ic_google_g,
     ),
     DUCKDUCKGO("duckduckgo", "DuckDuckGo", "https://duckduckgo.com/?q=", "https://ac.duckduckgo.com/ac/?type=list&q=", R.drawable.ic_engine_duckduckgo),
     BING("bing", "Bing", "https://www.bing.com/search?q=", "https://api.bing.com/osjson.aspx?query=", R.drawable.ic_engine_bing),

@@ -56,6 +56,9 @@ object TabManager {
         SwiftApp.instance?.let { com.swiftbrowser.core.PhoneSize.idleUnloadMs(com.swiftbrowser.core.PhoneSize.totalMemory(it)) } ?: (30 * 60_000L)
     }
 
+    /** 3.4.0: [IDLE_UNLOAD_MS] in words (it said 30 minutes on every phone). */
+    private val IDLE_TEXT: String by lazy { (IDLE_UNLOAD_MS / 60_000L).let { if (it < 60) "$it minutes" else "${it / 60} hours" } }
+
     /** How many recently closed tabs each profile keeps. */
     private const val CLOSED_KEEP = 50
     private const val DAY_MS = 24L * 3600 * 1000
@@ -479,13 +482,16 @@ object TabManager {
     }
 
     fun trimLiveSessions() {
-        // Whatever the setting says, when the phone is close to running out of memory only the
+        // Whatever the setting says, when a 2 GB phone is close to running out of memory only the
         // open tab keeps its page: otherwise Android closes Swift altogether. Same on low battery.
+        // 3.4.0: a bigger phone lets one go at a time, the one unused longest, and looks again: they all
+        // went at one short dip, and had to load again.
         val low = prefs.maxLiveTabs > 1 && Diagnostics.memoryLow()
+        val now = android.os.SystemClock.elapsedRealtime()
+        val oneLess = low && !smallPhone && now - lastLowUnload >= LOW_STEP_MS
         // 3.0.13: and while a video plays on a 2 GB phone (the playing tab stays too): on one that
         // crashed, a paused video tab and a third tab were loaded next to the playing video.
         val video = prefs.maxLiveTabs > 1 && smallPhone && tabs.any { it.playing && it.videoPlaying }
-        val max = if (low || video || com.swiftbrowser.engine.Power.saving) 1 else prefs.maxLiveTabs
         val others = tabs.filter { it.session != null && it !== current }
         // Tabs not opened for half an hour let go of their page too (2.7), whatever the number:
         // their scripts would otherwise keep sharing the engine with the page on screen.
@@ -494,32 +500,78 @@ object TabManager {
         // 3.0.1: tabs kept loaded stay whatever happens, and leave room for others (TabRules.toUnload).
         val loaded = others.map { TabRules.Loaded(it.id, it.lastUsed, it.playing || it.sessionOpening || opensPopup(it), it.kept) }
         val openCounts = current?.session != null && current?.kept != true
+        val onlyOpen = (low && smallPhone) || video || com.swiftbrowser.engine.Power.saving
+        val max = TabRules.mayStay(prefs.maxLiveTabs, onlyOpen, oneLess, loaded, openCounts)
         var count = 0
         var idleOnly = true
         val unload = TabRules.toUnload(loaded, openCounts, max, idleSince)
         // 3.0.11: said only when there is something to let go (it was logged at every check, 177 times
         // in one problem report with nothing left to unload).
-        if (low && unload.isNotEmpty()) L.d("Memory low (${Diagnostics.memoryText()}): keeping only the open tab loaded")
+        if (oneLess && unload.isNotEmpty()) {
+            lastLowUnload = now
+            L.d("Memory low (${Diagnostics.memoryText()}): the tab unused longest lets go of its page")
+        } else if (low && smallPhone && unload.isNotEmpty()) L.d("Memory low (${Diagnostics.memoryText()}): keeping only the open tab loaded")
         else if (video && unload.isNotEmpty()) L.d("A video plays: keeping only it and the open tab loaded")
         for (id in unload) {
             val t = others.firstOrNull { it.id == id } ?: continue
             val idle = t.lastUsed < idleSince
             if (!idle) idleOnly = false
-            L.d("Unloading tab ${t.id} (${if (idle) "not opened for 30 minutes" else "the limit is $max loaded"})")
+            L.d("Unloading tab ${t.id} (${if (idle) "not opened for $IDLE_TEXT" else "the limit is $max loaded"})")
             suspend(t)
             if (t.session == null) count++
         }
+        holdPages(low)
         noteUnloaded(
             count,
             when {
-                low -> "the phone's memory was low"
+                low && (smallPhone || oneLess) -> "the phone's memory was low"
                 video -> "a video played"
                 com.swiftbrowser.engine.Power.saving -> "battery saver keeps one tab loaded"
-                idleOnly -> "they weren't opened for 30 minutes"
+                idleOnly -> "they weren't opened for $IDLE_TEXT"
                 else -> "more than $max tabs were loaded"
             },
         )
     }
+
+    /** 3.4.0: Android put Swift among the apps it may close (out of sight): no page is held then, so Swift itself isn't closed for one. */
+    private var letGoWhileAway = false
+
+    /** 3.4.0: the tabs whose pages are held now, see [holdPages]. */
+    private var heldTabs: Set<Long> = emptySet()
+
+    /**
+     * 3.4.0: on a phone with more than 2 GB the last used pages count as in use for Android
+     * (TabRules.toHold) while memory is fine; once it is low ([low]) it may close them again before Swift.
+     */
+    private fun holdPages(low: Boolean) {
+        if (smallPhone) return
+        val others = tabs.filter { it !== current && it.session?.isOpen == true }
+        heldTabs = TabRules.toHold(
+            others.map { TabRules.Loaded(it.id, it.lastUsed) },
+            allowed = !low && !letGoWhileAway && !com.swiftbrowser.engine.Power.saving,
+        )
+        for (t in others) t.session?.setPriorityHint(hintInBackground(t.session))
+    }
+
+    /** 3.4.0: the priority of a page that isn't shown (any more): held by [holdPages], or the engine's own. */
+    fun hintInBackground(session: GeckoSession?): Int {
+        val tab = tabs.firstOrNull { it.session === session }
+        val held = tab != null && (tab.id in heldTabs || (tab === current && heldTabs.isNotEmpty()))
+        return if (held) GeckoSession.PRIORITY_HIGH else GeckoSession.PRIORITY_DEFAULT
+    }
+
+    /** 3.4.0: Android's warning 40 and up: Swift is among the apps it may close now ([letGoWhileAway]). */
+    fun onMayBeClosed() {
+        if (smallPhone || letGoWhileAway) return
+        letGoWhileAway = true
+        holdPages(low = false)
+    }
+
+    /** 3.4.0: when a page last went for low memory on a phone with more than 2 GB (elapsedRealtime), see [trimLiveSessions]. */
+    private var lastLowUnload = -LOW_STEP_MS
+
+    /** 3.4.0: after a page went for low memory, this long to see what it freed before the next one goes. */
+    private const val LOW_STEP_MS = 4_000L
 
     /** The last time pages were let go, and why (3.0.2: for Settings → Speed & memory → Right now). */
     class Unloaded(val time: Long, val count: Int, val why: String)
@@ -536,20 +588,39 @@ object TabManager {
      * player...). Before, Settings or the player in front of the browser counted as Swift being away,
      * and a minute later every background tab let go of its page. A minute really out of sight,
      * other tabs let go of their pages so Android is less likely to close Swift on a 2 GB phone; a
-     * short trip to another app keeps everything.
+     * short trip to another app keeps everything. 3.4.0: only on a 2 GB phone: with more memory the
+     * pages stay (they went with over 1 GB free), unless memory is low ([watchWhileAway]).
      */
     fun inSight(visible: Boolean) {
         main.removeCallbacks(freeAfterLeaving)
+        main.removeCallbacks(watchWhileAway)
+        letGoWhileAway = false
         if (!visible) main.postDelayed(freeAfterLeaving, 60_000)
     }
 
     private val freeAfterLeaving = Runnable {
-        L.d("Out of sight for a minute: keeping only the open (or playing, or kept) tab loaded")
-        suspendBackgroundTabs("Swift was out of sight for a minute")
+        if (smallPhone) {
+            L.d("Out of sight for a minute: keeping only the open (or playing, or kept) tab loaded")
+            suspendBackgroundTabs("Swift was out of sight for a minute")
+        } else {
+            L.d("Out of sight for a minute: ${heldTabs.size} pages held, ${tabs.count { it.session != null }} pages stay loaded (${Diagnostics.memoryText()})")
+            watchWhileAway.run()
+        }
         // 3.0.11: the ad blocker's list updates (every 6 h) wait for this too, and not while something
         // plays or memory is short: rebuilding the filters takes 100-250 MB for a while.
         if (tabs.none { it.playing } && !com.swiftbrowser.core.Diagnostics.memoryLow()) {
             com.swiftbrowser.adblock.AdBlock.updateInBackground()
+        }
+    }
+
+    /**
+     * 3.4.0: out of sight on a phone with more than 2 GB: the usual limits once a minute, and every 10
+     * seconds while memory is low (one page goes each time), so Android needn't close Swift for it.
+     */
+    private val watchWhileAway = object : Runnable {
+        override fun run() {
+            trimLiveSessions()
+            main.postDelayed(this, if (Diagnostics.memoryLow()) 10_000L else 60_000L)
         }
     }
 
@@ -630,7 +701,7 @@ object TabManager {
 
     /** 3.0.13: a phone with 2 GB of memory or less, where a playing video keeps other pages from staying loaded. */
     private val smallPhone: Boolean by lazy {
-        SwiftApp.instance?.let { com.swiftbrowser.core.PhoneSize.totalMemory(it) <= com.swiftbrowser.core.PhoneSize.BIG_MEMORY } ?: true
+        SwiftApp.instance?.let { com.swiftbrowser.core.PhoneSize.isSmall(com.swiftbrowser.core.PhoneSize.totalMemory(it)) } ?: true
     }
 
     /** 3.0.13: a page's video started playing: on a 2 GB phone the other pages go now (see [trimLiveSessions]). */

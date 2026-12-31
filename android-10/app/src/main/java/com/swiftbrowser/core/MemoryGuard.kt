@@ -29,14 +29,18 @@ object MemoryGuard {
 
     /**
      * [free] and [line] (where Android starts closing apps) in bytes; [low]: Android says memory is
-     * low now; [now] and [lastRelief] in the same clock (ms). Under twice the line other tabs go (as
-     * Diagnostics.memoryLow counts low); under one and a half times it, or when Android says low, the
-     * clean-up too, at most every [RELIEVE_EVERY_MS].
+     * low now; [now] and [lastRelief] in the same clock (ms); [small]: a 2 GB phone. There, under twice
+     * the line other tabs go, and under one and a half times it, or when Android says low, the clean-up
+     * too, at most every [RELIEVE_EVERY_MS]. 3.4.0: on a bigger phone 1.5 and 1.2 times: its line is
+     * higher (322 MB on a 4 GB Redmi), and four ordinary pages already came under twice that.
      */
-    fun decide(free: Long, line: Long, low: Boolean, now: Long, lastRelief: Long): Action {
+    fun decide(free: Long, line: Long, low: Boolean, now: Long, lastRelief: Long, small: Boolean = true): Action {
         if (line <= 0L || free <= 0L) return Action.NONE
-        val critical = low || free < line * 3 / 2
+        val critical = low || free < if (small) line * 3 / 2 else line * 6 / 5
         if (critical) return if (now - lastRelief >= RELIEVE_EVERY_MS) Action.RELIEVE else Action.UNLOAD
-        return if (free < line * 2) Action.UNLOAD else Action.NONE
+        return if (isLow(free, line, low, small)) Action.UNLOAD else Action.NONE
     }
+
+    /** 3.4.0: free memory is so low that other tabs let go of their pages (see [decide] for the numbers). */
+    fun isLow(free: Long, line: Long, low: Boolean, small: Boolean): Boolean = low || free < if (small) line * 2 else line * 3 / 2
 }

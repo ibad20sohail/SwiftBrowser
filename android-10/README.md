@@ -234,9 +234,10 @@ VPN. Only Swift's traffic goes through it; other apps keep their own connection.
 - **Keep Swift running** (Settings → Speed, data & battery → Battery): asks Android to leave Swift
   running in the background so downloads and music carry on, and on Xiaomi, Redmi and POCO phones
   opens Autostart and the app's battery saver too.
-- **Memory**: one engine process for all tabs (two on phones with more than 2 GB), decoded pictures capped at 48 MB, and when memory
-  runs low, or a minute after Swift goes to the background, only the open or playing tab and those
-  you keep loaded stay. Swift checks the phone's memory every 2 seconds and frees some (other pages,
+- **Memory**: one engine process for all tabs (two on phones with more than 2 GB), decoded pictures capped at 48 MB. When memory
+  runs low, tabs let go of their pages one at a time, the longest unused first, and in the background
+  the last used ones are kept while there is room. On 2 GB phones only the open or playing tab and
+  those you keep loaded stay then, and a minute after Swift goes to the background. Swift checks the phone's memory every 2 seconds and frees some (other pages,
   its own pictures, the engine's caches) before it runs out; on 2 GB phones a playing video keeps
   only itself and the open tab loaded, and a page frozen by its script is stopped. **Right now**
   shows free memory, Swift's own, loaded tabs and recent crashes.
